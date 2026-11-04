@@ -290,6 +290,11 @@ function renderReports(){
     let inner='';
     if(d&&d.hist){ inner+='<p class="rule">🏛️ '+escapeHtml(d.hist.fig||'History')+': '+(d.hist.stage==='done'?(d.hist.tries>1?'passed on try '+d.hist.tries+' (first try '+(d.hist.s1==null?0:d.hist.s1)+'/10, final '+d.hist.final+'/10)':'passed first try '+(d.hist.s1==null?0:d.hist.s1)+'/10'):'in progress'+(d.hist.tries?' (try '+d.hist.tries+' failed)':''))+'</p>'; }
     if(d&&d.values){ inner+='<p class="rule">🌟 Character lesson'+(d.values.value?' ('+escapeHtml(d.values.value)+')':'')+': '+(d.values.stage==='done'?(d.values.score||0)+' of 3':'in progress')+'</p>'; }
+    if(d&&d.trainRec){ inner+='<p class="rule">⚡ Morning training: '+d.trainRec.done+' of '+d.trainRec.drills+' drills checked ('+Math.round(d.trainRec.fill||0)+'%)'+(d.trainRec.actual==null?'':' · '+d.trainRec.actual+' min vs '+d.trainRec.planned+' planned')+(d.trainRec.ok?' · full marks':'')+'</p>'; }
+    if(d&&d.answers&&d.answers.length){
+      const okN=d.answers.filter(a=>a.ok).length;
+      inner+='<details><summary class="rule">📝 Answers: '+okN+' of '+d.answers.length+' right</summary>'+d.answers.map(a=>'<p class="rule" style="margin:4px 0">'+(a.ok?'✅':'❌')+' <span class="tiny">'+escapeHtml(a.title||a.kind)+'</span><br>'+escapeHtml(a.q)+'<br><span class="tiny">His answer: '+escapeHtml(a.pick)+(a.ok?'':' · Right answer: '+escapeHtml(a.right))+'</span></p>').join('')+'</details>';
+    }
     if(g){
       inner+=Object.keys(g.stars||{}).map(id=>'<div class="crd" style="display:flex;justify-content:space-between"><span>'+escapeHtml(catName(id))+'</span><span>'+'★'.repeat(g.stars[id]||0)+'☆'.repeat(5-(g.stars[id]||0))+'</span></div>').join('');
       if(g.note) inner+='<p class="rule">💬 '+escapeHtml(g.note)+'</p>';

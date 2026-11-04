@@ -489,7 +489,7 @@ const DAYS_TOTAL=30;
 // must survive every future update instead of getting wiped. Any new state
 // field a future round adds gets backfilled by an explicit migration line
 // below (state.x = state.x || ...) instead of relying on a full reset.
-const BUILD_VERSION='v31-game-day-mode';
+const BUILD_VERSION='v32-points-rewards-weekends';
 const FORCE_RESET_ON_UPDATE=false;
 const baseWeight=0;
 
@@ -626,7 +626,7 @@ function defaultState(){
   practiceInfo:{start:'18:50',durationMin:120,driveMinutes:30},
   weekPattern:{0:'sunday',1:'practiceDay',2:'normalHome',3:'trainerDay',4:'gameDay',5:'trainerDay',6:'saturday'},
   readingBook:'',essays:{},nightlyGrades:{},schoolXPGoal:0,schoolXP:{},dogName:'',
-  gradeTiers:{aMin:4.5,bMin:3.5,aMinutes:180,bMinutes:120,belowMinutes:0},
+  gradeTiers:{aMin:4.5,bMin:3.5,aMinutes:240,bMinutes:150,belowMinutes:0},
   academic:defaultAcademicProfile(),
   responsibilityAssignment:{},accountabilityLog:{},
   trainingGateDate:'',nutritionGateDate:'',nutritionGoal:'',
@@ -874,6 +874,37 @@ state.points = (state.points&&typeof state.points==='object') ? state.points : {
  if(!(P.rate.game>=1)) P.rate.game=40;
  if(!(P.weekendMult>=1)) P.weekendMult=2;
 })();
+/* v32 state: ranked point values, weekend purchase limits, rewards, make-up meal logging, answer log, weekend game blocks, morning-training records */
+(function(){ const P=state.points;
+ if(!P.v||typeof P.v!=='object') P.v={};
+ if(!P.cap||typeof P.cap!=='object') P.cap={};
+ if(!(P.cap.game>=30)) P.cap.game=480;
+ if(!(P.cap.phone>=10)) P.cap.phone=360;
+ if(!(P.cap.nudge>=0)) P.cap.nudge=50;
+ if(!(P.cap.mustSpend>=0)) P.cap.mustSpend=120;
+ if(!P.train||typeof P.train!=='object') P.train={};
+ if(!(P.train.minPct>=50)) P.train.minPct=98;
+ if(!(P.train.tolMin>=1)) P.train.tolMin=12;
+})();
+state.rewards = (state.rewards&&typeof state.rewards==='object') ? state.rewards : {};
+if(!Array.isArray(state.rewards.menu)) state.rewards.menu=[
+ {id:'m_drink',name:'A drink I pick (store or drive-thru)',cost:120,on:true},
+ {id:'m_snack',name:'A snack I pick',cost:200,on:true},
+ {id:'m_treat',name:'Dessert or a treat run',cost:350,on:true},
+ {id:'m_gear1',name:'Small gear (up to about $15)',cost:1500,on:true},
+ {id:'m_gear2',name:'Gear (up to about $30)',cost:3000,on:true},
+ {id:'m_gear3',name:'Big gear (up to about $60)',cost:6000,on:true}
+];
+if(!Array.isArray(state.rewards.wishes)) state.rewards.wishes=[];
+if(!Array.isArray(state.rewards.claims)) state.rewards.claims=[];
+state.answerLog = Array.isArray(state.answerLog) ? state.answerLog : [];
+state.catchup = (state.catchup&&typeof state.catchup==='object') ? state.catchup : {};
+if(!/^\d{4}-\d{2}-\d{2}$/.test(state.catchup.graceDate||'')) state.catchup.graceDate=localDateKey(); // install day: every missed meal can be logged until midnight tonight
+if(!state.catchup.meals||typeof state.catchup.meals!=='object') state.catchup.meals={};
+if(!state.catchup.notified||typeof state.catchup.notified!=='object') state.catchup.notified={};
+state.gameBlocks = (state.gameBlocks&&typeof state.gameBlocks==='object') ? state.gameBlocks : {};
+state.recapSeen = (state.recapSeen&&typeof state.recapSeen==='object') ? state.recapSeen : {};
+state.trainLog = (state.trainLog&&typeof state.trainLog==='object') ? state.trainLog : {};
 state.parentComments = (state.parentComments && typeof state.parentComments==='object') ? state.parentComments : {};
 // v24: weekend/any-day games to watch (LSU, Ole Miss, Saints, Ravens) + one-time bump of the submit window to 10 minutes.
 state.watchGames = Array.isArray(state.watchGames) ? state.watchGames.filter(g=>g&&g.id&&g.date&&g.start) : [];
@@ -883,7 +914,9 @@ state.watchOn = (state.watchOn&&typeof state.watchOn==='object') ? state.watchOn
 (function(){ const E=state.evo; if(!E.win10){ E.win10=true; if(E.windowMin===5) E.windowMin=10; } })();
 state.evoDone = (state.evoDone && typeof state.evoDone==='object') ? state.evoDone : {};
 state.gradeTiers = (state.gradeTiers && typeof state.gradeTiers==='object') ? state.gradeTiers : {};
-(function(){ const D={aMin:4.5,bMin:3.5,aMinutes:180,bMinutes:120,belowMinutes:0}; Object.keys(D).forEach(function(k){ if(typeof state.gradeTiers[k]!=='number' || isNaN(state.gradeTiers[k])) state.gradeTiers[k]=D[k]; }); })();
+(function(){ const D={aMin:4.5,bMin:3.5,aMinutes:240,bMinutes:150,belowMinutes:0}; Object.keys(D).forEach(function(k){ if(typeof state.gradeTiers[k]!=='number' || isNaN(state.gradeTiers[k])) state.gradeTiers[k]=D[k]; });
+ // v32: B = 2.5 hours, A = 4 hours a day. Only moves tiers that were still the old defaults (3 h / 2 h) so a parent's own numbers are kept.
+ if(!state.v32Tiers){ state.v32Tiers=true; if(state.gradeTiers.aMinutes===180&&state.gradeTiers.bMinutes===120){ state.gradeTiers.aMinutes=240; state.gradeTiers.bMinutes=150; } } })();
 state.academic = state.academic || defaultAcademicProfile();
 Object.keys(defaultAcademicProfile()).forEach(k=>{ if(!state.academic[k]) state.academic[k]=defaultAcademicProfile()[k]; });
 state.portionDay = state.portionDay || {morning:state.day,strength:state.day,touches:state.day};
@@ -1896,6 +1929,7 @@ function enterApp(screen){
  navStack=['today'];
  save();
  if(hypeOpenAfterEntry){ hypeOpenAfterEntry=false; setTimeout(function(){ try{ hypeOpen(); }catch(e){} },400); }
+ try{ v32AfterEntry(); }catch(e){}
  if(screen==='home' && trainingGateNeeded()){ openTrainingGate(false); return; }
  if(screen==='nutrition' && nutritionGateNeeded()){ openNutritionGate(false); return; }
  state.screen=screen;
@@ -2114,7 +2148,7 @@ function renderTiles(){
 function setLogHTML(e,type){
  const l=portionLogFor(type), sets=adjustedSets(e.sets), body=athleteWeight();
  if(type==='morning'){
-   return `<div class="inner"><div class="small">No logging needed during speed work. Rest, breathe, and attack the next rep. Tap Save Morning Work when the session is finished.</div></div>`;
+   return morningDrillLogHTML(e);
  }
  if(type==='strength'){
    let rows='';
@@ -2131,7 +2165,7 @@ function setLogHTML(e,type){
 }
 function renderExercise(e,i,type){
  const sets=adjustedSets(e.sets);
- const logHTML = type==='morning' ? '' : setLogHTML(e,type);
+ const logHTML = setLogHTML(e,type);
  return `<div class="exercise">
   <div class="num">${i+1}</div>
   <div>
@@ -2162,6 +2196,7 @@ function stageInput(el){
  const key=el.dataset.log;
  const l = key.indexOf('strength_')===0 ? portionLogFor('strength')
          : key.indexOf('touch_')===0 ? portionLogFor('touches')
+         : key.indexOf('morning_')===0 ? portionLogFor('morning')
          : logFor();
  l[key]=el.value; save(); updateCompleteButton();
 }
@@ -2173,8 +2208,9 @@ function saveSection(name){
   const day=state.portionDay.morning;
   portionLogFor('morning').morningComplete=true;
   state.trainDays[localDateKey()]=Date.now(); evoPartCache={at:0,wk:null,ov:null};
+  let trMsg=''; try{ trMsg=trainResultText(trainRecordSave()); }catch(err){ console.error('trainRecordSave',err); }
   save(); render();
-  alert('Speed & Agility saved and complete for Day '+day+'. This session moves forward on its own — tap "Start Day '+Math.min(day+1,DAYS_TOTAL)+'" below whenever you are ready, no need to wait on Workout or Touches.');
+  alert((trMsg?trMsg+'\n\n':'')+'Speed & Agility saved and complete for Day '+day+'. This session moves forward on its own — tap "Start Day '+Math.min(day+1,DAYS_TOTAL)+'" below whenever you are ready, no need to wait on Workout or Touches.');
   return;
  }
  if(name==='Strength work'){
@@ -2297,7 +2333,7 @@ function renderMorning(){
  ${equipmentNoteHTML()}
  <details class="clean"><summary>Why this workout</summary><div class="detailBody"><p class="small">The coach cycle changes every day and progresses every week. ${modeNotice()} ${levelNotice()} This session now includes a dedicated footwork, lateral quickness, and quick-feet block every day${state.offPos==='RB'?' with extra Running Back cut-and-vision work':''}. No time, rep, or completed boxes during speed work — train straight through, rest like an athlete, then tap Save once at the end.</p></div></details>
  <details class="clean"><summary>See full plan (${list.length} drills)</summary><div class="detailBody">${list.map(outlineRow).join('')}</div></details>`;
- document.getElementById('screen_morning').innerHTML=header+renderGuidedCard('morning',list)+`<button class="green full" style="margin-top:10px" onclick="saveSection('Morning work')">Save Morning Work</button>`+(reqWorkoutComplete('morning')?portionAdvanceHTML('morning',md,'Speed, Agility & Plyos'):'')+dayProgressFooterHTML();
+ document.getElementById('screen_morning').innerHTML=header+renderGuidedCard('morning',list)+morningProgressHTML()+`<button class="green full" style="margin-top:10px" onclick="saveSection('Morning work')">Save Morning Work</button>`+(reqWorkoutComplete('morning')?portionAdvanceHTML('morning',md,'Speed, Agility & Plyos'):'')+dayProgressFooterHTML();
  flushMediaBoxes();
 }
 function renderStrength(){
@@ -2998,7 +3034,7 @@ function pad2(n){ return String(n).padStart(2,'0'); }
 function localDateKey(d=new Date()){ return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
 function parseClock(str){ const parts=String(str).split(':'); return (Number(parts[0])||0)*60+(Number(parts[1])||0); }
 function minToHHMM(mins){ mins=((Math.round(mins)%1440)+1440)%1440; return Math.floor(mins/60)+':'+pad2(mins%60); }
-function clock12(str){ const mins=parseClock(str); let h=Math.floor(mins/60), m=mins%60; const ap=h>=12?'PM':'AM'; let h12=h%12; if(h12===0)h12=12; return h12+':'+pad2(m)+' '+ap; }
+function clock12(str){ const mins=((parseClock(str)%1440)+1440)%1440; let h=Math.floor(mins/60), m=mins%60; const ap=h>=12?'PM':'AM'; let h12=h%12; if(h12===0)h12=12; return h12+':'+pad2(m)+' '+ap; }
 function nowMinutes(d=new Date()){ return d.getHours()*60+d.getMinutes(); }
 function seededRandom(seed){ const x=Math.sin(seed)*10000; return x-Math.floor(x); }
 
@@ -3190,10 +3226,31 @@ function weekGradeSummary(d=new Date()){
 }
 function weekendGameMinutes(d=new Date()){ return weekGradeSummary(d).minutes; }
 function videoGamesTask(d){
- const earned=weekendGameMinutes(d), bonus=bonusGameMinutes(localDateKey(d));
+ const key=localDateKey(d), earned=weekendGameMinutes(d), bonus=bonusGameMinutes(key);
  const m=earned+bonus;
  if(m<=0) return null;
- return task('videoGames',bonus?'Video Game Time (Earned + Bonus)':'Video Game Time (Earned)','Recovery','6:00',m,{priority:2,completionType:'games',instructions:[earned?'Earned from this week’s star average.':'Bought with bonus points.']});
+ const nm=bonus?'Video Game Time (Earned + Bonus)':'Video Game Time (Earned)';
+ const ins=[earned?'Earned from this week’s star average.':'Bought with bonus points.'];
+ let s=null; try{ s=gameStartMin(key,m); }catch(e){ s=null; }
+ // v32: once he has picked a block it is a fixed part of the day that ends by midnight
+ if(s!=null) return task('videoGames',nm,'Recovery',minToHHMM(s),m,{priority:2,fixed:true,chosenBlock:true,completionType:'games',instructions:ins.concat(['Your game block: '+clock12(minToHHMM(s))+' to '+clock12(minToHHMM(s+m))+'. It ends by midnight.'])});
+ return task('videoGames',nm,'Recovery','6:00',m,{priority:2,completionType:'games',instructions:ins});
+}
+/* v32: put a chosen game block where it belongs in the day (by its clock time) and keep Lights Out after it. List items are plain tasks in order. */
+function placeGameBlock(list,games,startClock,nightIds){
+ const flat=list.filter(Boolean).filter(function(t){return t.id!=='videoGames';});
+ if(!games||!games.chosenBlock) return flow(list.filter(Boolean),startClock);
+ const gs=parseClock(games.start);
+ let c=parseClock(startClock||'6:00'); const starts=[];
+ flat.forEach(function(t){ if(t.fixed){ starts.push(parseClock(t.start)); c=parseClock(t.start)+t.duration; return; } if(t.startAt) c=Math.max(c,parseClock(t.startAt)); starts.push(c); c+=t.duration; });
+ let at=-1;
+ for(let i=1;i<flat.length;i++){ if(!flat[i].fixed&&starts[i]>=gs){ at=i; break; } }
+ const bedAt=flat.findIndex(function(t){return t.id==='bedtime';});
+ if(at<0) at=bedAt>=0?bedAt:flat.length;
+ while(at<bedAt&&nightIds.indexOf(flat[at].id)!==-1) at++;      // night routine and TV stay before the game block
+ if(bedAt>=0&&at>bedAt) at=bedAt;
+ const out=flat.slice(0,at).concat([games]).concat(flat.slice(at));
+ return flow(out,startClock);
 }
 
 /* ---------------------------------------------------------------
@@ -3373,7 +3430,8 @@ function gameDayTasks(d){
 function saturdayTasks(d){
  d=asDate(d);
  const games=videoGamesTask(d);
- return flow([
+ const bedMin=(games&&games.chosenBlock)?Math.max(22*60,parseClock(games.start)+games.duration):0;
+ return placeGameBlock([
   task('wake','Wake Up','Hygiene','7:00',15,{priority:1,fixed:true,instructions:WAKE_CHECKLIST}),
   ...morningShowerTasks(d),
   task('hygieneRoom','Hygiene And Room','Hygiene','6:00',15,{instructions:['Get ready for the day','Quick room tidy']}),
@@ -3390,19 +3448,20 @@ function saturdayTasks(d){
   filmStudyTask(25),
   task('afternoon','Football, Volunteering, Or Family Time','Training','6:00',120,{priority:3,instructions:['Football development, volunteering, youth group, family activities, recovery, household projects, or other approved activities.','No recreational electronics during the reset period.']}),
   showerAfterTask('Shower After Activity'),
-  games,
+  (games&&!games.chosenBlock)?games:null,
   task('dinner','Dinner','Meal','6:00',40,{instructions:['Family dinner']}),
   houseInspectionTask(),
   task('screenTime',games?'Screen Time (TV)':'Screen Time (TV Only)','Recovery','6:00',30,{priority:2,instructions:['Earned Screen Time — TV only.','Every chore and academic block approved clean this week adds minutes to today’s balance.','This is a privilege, not a right — it locks automatically if anything is still waiting on a correction.']}),
   task('nightRoutine','Night Routine','Hygiene','6:00',20,{instructions:NIGHT_CHECKLIST}),
-  task('bedtime','Lights Out','Sleep',games?'22:00':'21:30',0,{priority:1,fixed:true,instructions:['Protected — this does not move.']})
- ],'7:00');
+  task('bedtime','Lights Out','Sleep',bedMin?Math.floor(bedMin/60)+':'+pad2(bedMin%60):(games?'22:00':'21:30'),0,{priority:1,fixed:true,instructions:['Protected — this does not move.']})
+ ],games,'7:00',['screenTime','nightRoutine']);
 }
 
 function sundayTasks(d){
  d=asDate(d);
  const games=videoGamesTask(d);
- return flow([
+ const bedMin=(games&&games.chosenBlock)?Math.max(21*60+45,parseClock(games.start)+games.duration):0;
+ return placeGameBlock([
   task('wake','Wake Up','Hygiene','7:30',15,{priority:1,fixed:true,instructions:WAKE_CHECKLIST}),
   ...morningShowerTasks(d),
   task('hygieneBreakfast','Hygiene And Breakfast','Meal','6:00',40,{instructions:BREAKFAST_CHECKLIST}),
@@ -3418,11 +3477,11 @@ function sundayTasks(d){
   task('weeklyPlanning','Weekly Planning','Accountability','6:00',30,{priority:1,completionType:'weeklyplan'}),
   task('dinner','Dinner','Meal','6:00',40,{instructions:['Family dinner']}),
   houseInspectionTask(),
-  games,
+  (games&&!games.chosenBlock)?games:null,
   task('screenTime',games?'Screen Time (TV)':'Screen Time (TV Only)','Recovery','6:00',30,{priority:2,instructions:['Earned Screen Time — TV only.','Every chore and academic block approved clean this week adds minutes to today’s balance.','This is a privilege, not a right — it locks automatically if anything is still waiting on a correction.']}),
   task('nightRoutine','Night Routine','Hygiene','6:00',20,{instructions:NIGHT_CHECKLIST}),
-  task('bedtime','Lights Out','Sleep',games?'21:45':'21:30',0,{priority:1,fixed:true,instructions:['Lights out — 9:30 PM, or up to 10:00 PM when the day started late. Protected.']})
- ],'7:30');
+  task('bedtime','Lights Out','Sleep',bedMin?Math.floor(bedMin/60)+':'+pad2(bedMin%60):(games?'21:45':'21:30'),0,{priority:1,fixed:true,instructions:['Lights out — 9:30 PM, or up to 10:00 PM when the day started late. Protected.']})
+ ],games,'7:30',['screenTime','nightRoutine']);
 }
 
 const WATCH_TEAMS=[
@@ -4848,8 +4907,8 @@ function gamesTaskHTML(t){
  const earnedM=weekendGameMinutes(), bonusM=bonusGameMinutes(localDateKey()), m=earnedM+bonusM, ws=weekGradeSummary();
  let ctl;
  if(t.status==='completed') ctl='<div class="coachBubble" style="margin-top:8px"><strong>Game time done ✅</strong></div><button class="orange full" style="margin-top:6px" onclick="reopenScheduleTask(\''+t.id+'\')">Reopen</button>';
- else ctl='<button class="gold full" style="margin-top:8px" onclick="startTimer('+(m*60)+',\'Video games\',\'Earned from this week’s star average\',null)">▶ Start the '+m+'-minute game timer</button><button class="green full" style="margin-top:8px" onclick="quickComplete(\''+t.id+'\')">Done playing</button>';
- return '<div class="inner"><h3>🎮 Video Game Time — earned</h3><p class="small">'+(earnedM>0&&ws.avg!=null?'This week’s Monday–Friday average was <b>'+ws.avg.toFixed(2)+' ★ ('+ws.letter+')</b>. That earns <b>'+earnedM+' minutes</b> today and the same tomorrow.':'')+(bonusM>0?' <b>'+bonusM+' bonus minutes</b> were bought with points.':'')+'</p><p class="tiny">When the timer ends, the game goes off. Games only — screen time for TV is separate.</p></div>'+ctl;
+ else ctl='<button class="gold full" style="margin-top:8px" onclick="startTimer('+(m*60)+',\'Video games\',\'Earned from this week’s star average\',null)">▶ Start the '+m+'-minute game timer</button><button class="green full" style="margin-top:8px" onclick="quickComplete(\''+t.id+'\')">Done playing</button>'+((t.chosenBlock&&t.entry&&t.entry.status!=='inProgress')?'<button class="chip full" style="margin-top:8px" onclick="blockOpen(\''+localDateKey()+'\')">🕒 Change my game time</button>':(t.chosenBlock?'':'<button class="gold full" style="margin-top:8px" onclick="blockOpen(\''+localDateKey()+'\')">🕒 Pick my game block</button>'));
+ return '<div class="inner"><h3>🎮 Video Game Time — earned</h3><p class="small">'+(earnedM>0&&ws.avg!=null?'This week’s Monday–Friday average was <b>'+ws.avg.toFixed(2)+' ★ ('+ws.letter+')</b>. That earns <b>'+earnedM+' minutes</b> ('+hrsText(earnedM)+') on Saturday and the same on Sunday.':'')+(t.chosenBlock?' Your block: <b>'+clock12(minToHHMM(t.schedStart!=null?t.schedStart:parseClock(t.start)))+' to '+clock12(minToHHMM((t.schedStart!=null?t.schedStart:parseClock(t.start))+m))+'</b>.':'')+(bonusM>0?' <b>'+bonusM+' bonus minutes</b> were bought with points.':'')+'</p><p class="tiny">When the timer ends, the game goes off. Games only — screen time for TV is separate.</p></div>'+ctl;
 }
 
 /* ---- Screen time: quality (approvals) + how early he finished ---- */
@@ -5597,7 +5656,8 @@ function fitFeedCards(){
  const navH=(nav && !nav.classList.contains('hidden'))?nav.getBoundingClientRect().height:0;
  const top=feed.getBoundingClientRect().top+(window.pageYOffset||0);
  const vh=(window.visualViewport?window.visualViewport.height:window.innerHeight);
- const room=Math.max(240,Math.floor(vh-top-navH-14));
+ const bn=document.getElementById('v32Banners'); const bnH=bn?Math.round(bn.getBoundingClientRect().height):0;
+ const room=Math.max(Math.max(150,240-bnH),Math.floor(vh-top-navH-14)); // v32: a banner above the cards gives up its own height
  feed.querySelectorAll('.feedCard').forEach(c=>{ c.style.maxHeight=room+'px'; });
 }
 function onTodayFeedScroll(el){
@@ -5704,6 +5764,7 @@ function renderToday(){
  </div>
  ${dayTypePickerHTML(sched.dayType)}
  ${hypeBannerHTML()}
+ ${v32BannersHTML()}
  <div class="feedDots">${sched.tasks.map((t,i)=>`<span class="feedDot ${i===todayCardIndex?'on':''} ${t.status==='completed'?'done':''}" onclick="todayGoTo(${i})"></span>`).join('')}</div>
  <div class="todayFeed" id="todayFeed" onscroll="onTodayFeedScroll(this)">
   ${sched.tasks.map((t,i)=>feedCardHTML(t,i,total,sched.tasks)).join('')}
@@ -5877,6 +5938,7 @@ function compartmentalize(screenId){
 }
 const COMP_SCREENS=['home','morning','strength','touches','nutrition','settings'];
 function render(){
+ if(typeof catchOpenOn!=='undefined'&&catchOpenOn){ try{ catchRender(); }catch(err){ console.error(err); } return; }
  ensureGlobalTaskAlarmTimer();
  renderShell();
  (screenRenderers[state.screen]||renderHome)();
@@ -5885,6 +5947,7 @@ function render(){
  if(COMP_SCREENS.indexOf(state.screen)!==-1) compartmentalize('screen_'+state.screen);
  save();
  try{ evoAfterRender(); }catch(err){ console.error('evoAfterRender',err); }
+ try{ v32Fit(); }catch(err){}
 }
 function toggleMusic(){
  state.musicOpen=!state.musicOpen;save();
@@ -6958,6 +7021,7 @@ function frSubmitAnswer(answerId){
  const hinted=!!(scenario.hint && (item.hintUsed || item.scaffold));
  const {correct, xpGain}=frScoreAnswer(scenario, answerId, responseTimeMs, item.stage, hinted);
  filmDayRecord(correct,s);
+ try{ const q=scenario.question, pk=(q.options||[]).find(function(x){return x.id===answerId;}), rt=(q.options||[]).find(function(x){return x.id===q.correctAnswerId;}); alog({kind:'film',title:(CONCEPTS[scenario.concept]&&CONCEPTS[scenario.concept].label)||scenario.concept||'',q:q.prompt||'',pick:pk?(pk.label||pk.id):String(answerId),right:rt?(rt.label||rt.id):String(q.correctAnswerId),ok:!!correct,att:1}); }catch(err){ console.error('filmlog',err); }
  item.hinted=hinted;
  item.answeredId=answerId; item.correct=correct; item.xpGain=xpGain; item.responseTimeMs=responseTimeMs;
  if(!correct) frQueueHelpers(s,item,scenario);
@@ -7752,7 +7816,7 @@ function evoPre(taskId,opts){
   return false;
  }
  if(opts.soft) return {tracked:true,soft:true};
- const miss=(i.xp?evoMissing(t2):[]).concat(mealMissing(t2));
+ const miss=(i.xp?evoMissing(t2):[]).concat(mealMissing(t2)).concat(quizMissing(t2));
  const late=(i.phase==='late');
  const pw=peekScheduleEntry(taskId).win; let lateStartMin=0;
  if(pw && pw.ready!=null){ const st=(peekScheduleEntry(taskId).actualStart!=null)?peekScheduleEntry(taskId).actualStart:pw.s; lateStartMin=Math.round(st-pw.ready); }
@@ -7866,11 +7930,6 @@ function pctToLetter(p){ return p==null?'—':letterForAvg(p/20); }
 /* ---------- v25: Film Study score + Nutrition logging, the other two parts of his grade ---------- */
 const FILM_MIN=15; // a Film Room session has at least 15 questions; unanswered ones count as misses
 const NUTRI_SLOTS=['breakfast','lunch','dinner','shake1','shake2'];
-function nutriStamp(slot,on){
- const k=localDateKey(); state.nutriDays[k]=state.nutriDays[k]||{};
- if(on) state.nutriDays[k][slot]={at:Date.now(),min:nowMinutes()}; else delete state.nutriDays[k][slot];
- evoPartCache={at:0,wk:null,ov:null}; evoQueue('day',k);
-}
 function filmDayRecord(correct,sess){
  const k=localDateKey(); const d=state.filmDays[k]=state.filmDays[k]||{right:0,answered:0,planned:0};
  d.answered++; if(correct) d.right++;
@@ -8051,6 +8110,8 @@ function evoDayDoc(date){
   hist:(function(){ const h=state.histDays[date]; if(!h) return null; const p=histPlan(date); const ff=histFigures().find(function(f){return f.id===h.fig;}); return {fig:ff?ff.name:(h.fig||''),stage:h.stage||'',tries:h.tries||0,s1:(h.s1==null?null:h.s1),final:(h.stage==='done'?histFinal(h):null)}; })(),
   values:(function(){ const v=state.valDays[date]; if(!v) return null; const p=valPlan(date); return {value:p?p.lesson.value:'',title:p?p.lesson.title:'',stage:v.stage||'',score:(v.score==null?null:v.score)}; })(),
   points:(function(){ try{ return pointsDay(date,null).total; }catch(err){ return null; } })(),
+  answers:answersForDay(date).slice(0,80).map(function(a){ return {kind:a.kind,title:a.title||'',q:a.q||'',pick:a.pick||'',right:a.right||'',ok:!!a.ok,att:a.att||1}; }),
+  trainRec:(function(){ const r=state.trainLog[date]; return r?{done:r.done,drills:r.drills,fill:r.fill,planned:r.planned,actual:r.actual,ok:!!r.ok}:null; })(),
   rows:st.rows.map(r=>({name:r.name,state:r.state,reasons:r.reasons||[]})),updatedAt:Date.now()};
 }
 async function evoSendKey(key){
@@ -8416,7 +8477,7 @@ function renderGrades(){
   +'<button class="gold full" style="margin:8px 0" onclick="tutorialOpen(0)">❓ How this app and my grade work</button>'
   +grBox('gr_how','🧮 How my grade is built','what each part is worth',gradeBuildHTML(ov),true)
   +grBox('gr_week','📅 This week',ws.nights+' of 5 nights graded',tonight+weekChartHTML(),false)
-  +grBox('gr_pts','⭐ My Bonus Points',pointsBalance(sched)+' points · cash in',ptsBoxHTML(),false)
+  +grBox('gr_pts','⭐ My Bonus Points',fmtPts(pointsBalance(sched))+' points · shop & cash in',ptsBoxHTML(),false)
   +grBox('gr_film','🎬 Film Study score','today '+evoPctLabel(filmDayStats(todayKey,sched).pct)+' · week '+evoPctLabel(ov.film.pct),filmBoxHTML(ov,sched),false)
   +grBox('gr_nut','🍽️ Nutrition logging','today '+evoPctLabel(nutriDayStats(todayKey,sched).pct)+' · week '+evoPctLabel(ov.nutri.pct),nutriBoxHTML(ov,sched),false)
   +grBox('gr_train','⚡ Speed, Agility & Footwork','today '+(function(){ const t=trainDayStats(todayKey,sched); return t.done?'done ✅':(t.pending?'waiting':(t.required?'missed':'no session')); })()+' · week '+evoPctLabel(ov.train.pct),trainBoxHTML(ov,sched),false)
@@ -8696,7 +8757,9 @@ function renderParent(){
    ['checkins','🔍','Check-ins waiting',pend?pend+' to check':'none waiting'],
    ['sync','📲','Sync to phones',syncConnected()?'connected':'not connected'],
    ['lessons','📚','Daily lessons',(function(){ const p=histPlan(localDateKey()); return p?p.fig.name+' · day '+(p.di+1)+' of 5':'weekend, no lessons'; })()],
-   ['points','⭐','Bonus points',pointsBalance(sched)+' points'],
+   ['points','⭐','Bonus points',fmtPts(pointsBalance(sched))+' points'],
+   ['rewards','🎁','Rewards shop',(state.rewards.wishes.filter(function(w){return w.status==='pending';}).length+state.rewards.claims.filter(function(c){return c.status==='open';}).length)+' waiting for you'],
+   ['answers','📝','Answers & training log',state.answerLog.length+' answers saved'],
    ['hype','🔥','Game Day Mode',(state.hype.on?'on':'off')+' · hype, drive, highlights'],
    ['supp','💊','Vitamins & supplements',state.supp.enabled?suppItems().filter(function(i){return i.on;}).length+' items on his schedule':'off'],
    ['games','🏈','Games to watch',activeWatchGames().filter(g=>g.date>=localDateKey()).length+' on his schedule'],
@@ -8706,12 +8769,14 @@ function renderParent(){
   el.innerHTML=top+'<p class="small">Pick a box. Everything is its own small section so nothing is overwhelming.</p><div class="parentTiles">'+tiles.map(t=>'<button class="pTile" onclick="openParentBox(\''+t[0]+'\')"><span class="pIcon">'+t[1]+'</span><b>'+t[2]+'</b><small>'+t[3]+'</small></button>').join('')+'</div>';
   return;
  }
- const titles={hype:'🔥 Game Day Mode',supp:'💊 Vitamins & supplements',lessons:'📚 Daily lessons',points:'⭐ Bonus points',games:'🏈 Games to watch',grades:'📊 Grades by day',cards:'🗂 Card review',part:'🎯 Participation',comments:'💬 Comments',checkins:'🔍 Check-ins waiting',sync:'📲 Sync to phones',logs:'📜 Strikes & saved logs',settings:'⚙️ App settings'};
+ const titles={hype:'🔥 Game Day Mode',supp:'💊 Vitamins & supplements',lessons:'📚 Daily lessons',points:'⭐ Bonus points',rewards:'🎁 Rewards shop',answers:'📝 Answers & training log',games:'🏈 Games to watch',grades:'📊 Grades by day',cards:'🗂 Card review',part:'🎯 Participation',comments:'💬 Comments',checkins:'🔍 Check-ins waiting',sync:'📲 Sync to phones',logs:'📜 Strikes & saved logs',settings:'⚙️ App settings'};
  let body='';
  if(parentBox==='hype') body=hypeBoxHTML();
  else if(parentBox==='supp') body=suppBoxHTML();
  else if(parentBox==='lessons') body=lessonsBoxHTML();
  else if(parentBox==='points') body=pointsBoxHTML();
+ else if(parentBox==='rewards') body=rewardsBoxHTML();
+ else if(parentBox==='answers') body=answersBoxHTML();
  else if(parentBox==='games') body=gamesBoxHTML();
  else if(parentBox==='grades') body=pgBoxHTML();
  else if(parentBox==='cards') body=cardsBoxHTML();
@@ -8783,7 +8848,12 @@ function tutSteps(){
    +'<p>The weekend is a bit more relaxed on school, but not on <b>responsibility and accountability</b>. Stay on schedule and finish your cards: <b>everything you earn on Saturday and Sunday counts double</b> in bonus points.</p>'},
   {icon:'🏈',title:'Game day mode',html:
    '<p>On game days you get a fresh <b>hype line every time you open the app</b>. Tap <b>Game Day Mode</b> on the Today screen for four things: <b>🔥 Hype</b> lines, <b>🚗 Drive</b> mode with breathing, <b>🎬 Highlights</b> (truck sticks, hit sticks, jukes, running backs, linebackers and edge rushers) and your <b>🧠 Mindset</b> plan.</p>'
-   +'<p class="tiny">The highlight buttons open YouTube searches. Fill in the Mindset tab before you get out of the car: three things you control, one focus word, and what you do after a mistake.</p>'}
+   +'<p class="tiny">The highlight buttons open YouTube searches. Fill in the Mindset tab before you get out of the car: three things you control, one focus word, and what you do after a mistake.</p>'},
+  {icon:'🏆',title:'Points, make-up logs and weekends',html:
+   '<p><b>⏰ Missed a meal log?</b> You can still earn <b>half points</b>. Log it before the next meal. Halfway through, the app reminds you. Tap the orange bar on the Today screen to see what you can still collect.</p>'
+   +'<p><b>⚡ Morning training:</b> check off each drill. Finish with '+state.points.train.minPct+'%+ of the drills checked and a time within '+state.points.train.tolMin+' minutes of the plan for full points. Only <b>right answers</b> earn points in lessons and Film Study.</p>'
+   +'<p><b>🎮 Weekend games:</b> a B average earns 2.5 hours and an A earns 4 hours on Saturday <i>and</i> Sunday. You pick the block and it ends by midnight.</p>'
+   +'<p><b>🎁 Rewards:</b> save points for snacks, drinks or gear. Add things to your wish list and a parent sets the price. You can save as many points as you want, but only buy up to '+hrsText(state.points.cap.game)+' of games and '+hrsText(state.points.cap.phone)+' of phone each weekend.</p>'}
  ];
 }
 function tutorialOpen(i){ tutIdx=Math.max(0,Math.min(tutSteps().length-1,i||0)); tutorialRender(); }
@@ -8798,7 +8868,7 @@ function tutorialRender(){
   +'<div class="tutBtns">'+(tutIdx>0?'<button class="tutBack" onclick="tutorialOpen('+(tutIdx-1)+')">Back</button>':'<span></span>')
   +(tutIdx<n-1?'<button class="gold" onclick="tutorialOpen('+(tutIdx+1)+')">Next</button>':'<button class="green" onclick="tutorialClose()">Got it</button>')+'</div></div></div>';
 }
-const TUT_VER=31, TUT_NEW_FROM=10; // v26 added steps 7+, v28 added the vitamin/flexible-day step
+const TUT_VER=32, TUT_NEW_FROM=12; // v26 added steps 7+, v28 added the vitamin/flexible-day step
 function tutorialClose(){ tutIdx=-1; tutorialRender(); if(!state.tutorialSeen||state.tutorialVer<TUT_VER){ state.tutorialSeen=true; state.tutorialVer=TUT_VER; save(); } }
 function tutorialMaybeAuto(){
  if(tutIdx>=0||!appEntered||!state.onboarded) return;
@@ -8889,11 +8959,6 @@ function lsCountRight(att){ return att.picks.filter(function(x){return x===0;}).
 
 /* ---------- HISTORY lesson ---------- */
 const HIST_MAX_MISS=2, HIST_LABELS=['WHO','WHAT','WHEN','WHY','HOW'];
-function histPoints(R){
- if(!R||R.stage!=='done') return 0;
- const fin=(R.sFinal!=null?R.sFinal:(R.s1||0)); const tries=R.tries||1;
- return tries<=1?Math.round(fin/2):Math.round(fin/4); // up to 5 for a first-try pass, half that after retakes
-}
 function histFinal(R){ return (R.sFinal!=null?R.sFinal:(R.s1||0)); }
 function histStart(){ const R=histRec(); if(!R||R.stage!=='intro') return; R.stage='read'; R.readStart=Date.now(); save(); render(); lsFocus('.lsHead'); }
 function histReadDone(){
@@ -8914,7 +8979,9 @@ function histStartTest(){ const R=histRec(); if(!R||R.stage!=='verify') return; 
 function histPick(o){
  const R=histRec(); if(!R||R.stage!=='test') return;
  const att=R.att[R.cur]; const qi=att.order[R.pos]; if(att.picks[qi]!=null) return;
- att.picks[qi]=o; save(); render(); lsFocus('.lsFb');
+ att.picks[qi]=o;
+ try{ const hp=histPlan(localDateKey()); if(hp) alogQuiz('history',hp.fig.name,hp.day.quiz,qi,o,R.cur+1); }catch(err){}
+ save(); render(); lsFocus('.lsFb');
 }
 function histNext(){
  const R=histRec(); if(!R||R.stage!=='test') return;
@@ -8993,7 +9060,6 @@ function histTaskHTML(t){
 }
 
 /* ---------- CHARACTER (values) lesson ---------- */
-function valPoints(R){ if(!R||R.stage!=='done') return 0; return R.score>=3?3:(R.score===2?1:0); }
 function valStart(){ const R=valRec(); if(!R||R.stage!=='intro') return; R.stage='read'; R.readStart=Date.now(); save(); render(); }
 function valReadDone(){
  const R=valRec(); if(!R||R.stage!=='read') return;
@@ -9001,7 +9067,9 @@ function valReadDone(){
  if(el<VAL_MIN_READ_SEC){ alert('Take your time and read it all first. Try again in about '+Math.ceil(VAL_MIN_READ_SEC-el)+' seconds.'); return; }
  R.stage='test'; R.pos=0; R.picks=[null,null,null]; R.readAt=Date.now(); save(); render(); lsFocus('.lsHead');
 }
-function valPick(o){ const R=valRec(); if(!R||R.stage!=='test') return; if(R.picks[R.pos]!=null) return; R.picks[R.pos]=o; save(); render(); lsFocus('.lsFb'); }
+function valPick(o){ const R=valRec(); if(!R||R.stage!=='test') return; if(R.picks[R.pos]!=null) return; R.picks[R.pos]=o;
+ try{ const vp=valPlan(localDateKey()); if(vp) alogQuiz('values',vp.lesson.title,vp.lesson.quiz,R.pos,o,1); }catch(err){}
+ save(); render(); lsFocus('.lsFb'); }
 function valNext(){
  const R=valRec(); if(!R||R.stage!=='test'||R.picks[R.pos]==null) return;
  R.pos++;
@@ -9028,34 +9096,6 @@ function valTaskHTML(t){
    v26 BONUS POINTS — earned from what he already does, spent on phone call time
    or extra video game time. Weekends count double. Parents hold the code.
    ===================================================================== */
-const PTS_RULES=[
- ['🗂','Every card submitted on time','1 point each'],
- ['🎬','Film Study score','score ÷ 20, up to 5 (needs 50%+)'],
- ['🍽️','Meals logged','1 each, +1 when all 5 are logged'],
- ['🏛️','History test','up to 5 (best first try; retake counts half)'],
- ['🌟','Character lesson','3 of 3 = 3, 2 of 3 = 1'],
- ['⭐','Mom & Dad nightly grade','4.5★+ = 8 · 4★+ = 5 · 3.5★+ = 2'],
- ['🌤️','Saturday and Sunday','everything counts double']
-];
-function pointsDay(key,sched){
- const P=state.points; const parts=[];
- if(key<P.start) return {total:0,parts:parts,mult:1};
- const dt=(key===localDateKey()&&sched)?sched.dayType:resolvedDayType(keyToLocalDate(key));
- if(EVO_SKIP_DAYTYPES.indexOf(dt)!==-1) return {total:0,parts:parts,mult:1};
- const st=evoDayStats(key,key===localDateKey()?sched:null);
- if(st.cnt) parts.push(['On-time cards ('+st.cnt+')',st.cnt]);
- const fs=filmDayStats(key,null);
- if(fs&&fs.done&&fs.pct!=null&&fs.pct>=50) parts.push(['Film Study '+Math.round(fs.pct)+'%',Math.round(fs.pct/20)]);
- const nu=state.nutriDays[key]||{}; const nc=NUTRI_SLOTS.filter(function(s){return !!nu[s];}).length;
- if(nc){ parts.push(['Meals logged ('+nc+')',nc]); if(nc>=NUTRI_SLOTS.length) parts.push(['All meals logged',1]); }
- const hp=histPoints(state.histDays[key]); if(hp) parts.push(['History test',hp]);
- const vp=valPoints(state.valDays[key]); if(vp) parts.push(['Character lesson',vp]);
- const g=state.nightlyGrades[key]; if(g&&typeof g.avg==='number'){ const gp=g.avg>=4.5?8:(g.avg>=4?5:(g.avg>=3.5?2:0)); if(gp) parts.push(['Mom & Dad grade '+g.avg.toFixed(1)+'★',gp]); }
- const sub=parts.reduce(function(a,x){return a+x[1];},0);
- const mult=isWeekendKey(key)?(P.weekendMult||2):1;
- if(mult>1&&sub) parts.push(['Weekend bonus ×'+mult,sub*(mult-1)]);
- return {total:sub*mult,parts:parts,mult:mult};
-}
 function pointsRollover(){
  const P=state.points;
  for(let i=3;i<=40;i++){ const k=dkAgo(i); if(k<P.start) break; if(P.banked[k]==null) P.banked[k]=pointsDay(k,null).total; }
@@ -9068,13 +9108,10 @@ function pointsEarned(sched){
  return sum;
 }
 function pointsAdjTotal(){ return state.points.adj.reduce(function(a,x){return a+(Number(x.pts)||0);},0); }
-function pointsSpent(){ return state.points.vouchers.reduce(function(a,v){ return a+(v.status==='void'?0:(Number(v.cost)||0)); },0); }
 function pointsBalance(sched){ return Math.max(0,pointsEarned(sched||computeTodaySchedule())+pointsAdjTotal()-pointsSpent()); }
 function bonusGameMinutes(key){
  return state.points.vouchers.reduce(function(a,v){ return a+((v.type==='game'&&v.status!=='void'&&v.date===key)?(Number(v.min)||0):0); },0);
 }
-function ptsCost(type,min){ const r=state.points.rate[type==='game'?'game':'call']; return Math.ceil(min/10*r); }
-let ptsUI={type:'call',min:10,date:'',err:'',msg:''};
 function ptsWeekendDates(){
  const out=[]; for(let i=0;i<14&&out.length<4;i++){ const d=new Date(); d.setDate(d.getDate()+i); const w=d.getDay(); if(w===0||w===6) out.push(localDateKey(d)); }
  return out;
@@ -9082,38 +9119,6 @@ function ptsWeekendDates(){
 function ptsSetType(t){ ptsUI.type=t; ptsUI.err=''; ptsUI.msg=''; render(); }
 function ptsSetMin(m){ ptsUI.min=m; ptsUI.err=''; ptsUI.msg=''; render(); }
 function ptsSetDate(v){ ptsUI.date=v; }
-function ptsCashIn(){
- const inp=document.getElementById('ptsCode'); const code=inp?inp.value.trim():'';
- ptsUI.msg='';
- if(code!==APPROVAL_CODE){ ptsUI.err='Mom or Dad has to type the parent code to cash in.'; render(); return; }
- const cost=ptsCost(ptsUI.type,ptsUI.min), bal=pointsBalance();
- if(cost>bal){ ptsUI.err='Not enough points: this costs '+cost+' and you have '+bal+'.'; render(); return; }
- let date='';
- if(ptsUI.type==='game'){ date=ptsUI.date||ptsWeekendDates()[0]; if(!date){ ptsUI.err='Pick a weekend day for the game time.'; render(); return; } }
- state.points.vouchers.push({id:'v'+Date.now(),at:Date.now(),type:ptsUI.type,min:ptsUI.min,cost:cost,status:'open',date:date});
- ptsUI.err=''; ptsUI.msg='Cashed in! '+(ptsUI.type==='game'?'The extra game time is on your '+dkLabel(date)+' schedule.':'Show Mom or Dad this voucher when you want to call.');
- save(); evoDirty=true; render();
-}
-function ptsVoucherLabel(v){ return (v.type==='game'?'🎮 +'+v.min+' min video games on '+(v.date?dkLabel(v.date):'a weekend day'):'📞 '+v.min+' min phone call'); }
-function ptsBoxHTML(){
- const sched=computeTodaySchedule(); const bal=pointsBalance(sched); const td=pointsDay(localDateKey(),sched);
- const rows=td.parts.length?td.parts.map(function(x){ return '<div class="checkItem"><span>'+escapeHTML(x[0])+'</span><b style="color:var(--accent)">+'+x[1]+'</b></div>'; }).join(''):'<p class="small">Nothing earned yet today. Submit cards on time and finish your lessons.</p>';
- const R=state.points.rate;
- const types='<div class="grid" style="margin-top:6px"><button class="'+(ptsUI.type==='call'?'gold':'')+'" onclick="ptsSetType(\'call\')">📞 Phone call</button><button class="'+(ptsUI.type==='game'?'gold':'')+'" onclick="ptsSetType(\'game\')">🎮 Video games</button></div>';
- const mins=[10,20,30,45,60].map(function(m){ return '<button class="chip'+(ptsUI.min===m?' on':'')+'" onclick="ptsSetMin('+m+')" style="'+(ptsUI.min===m?'background:var(--accent);color:#000':'')+'">'+m+' min · '+ptsCost(ptsUI.type,m)+' pts</button>'; }).join(' ');
- let dateSel='';
- if(ptsUI.type==='game'){ const ds=ptsWeekendDates(); if(!ptsUI.date||ds.indexOf(ptsUI.date)===-1) ptsUI.date=ds[0]||''; dateSel='<div class="label" style="margin-top:8px">Which weekend day?</div><select onchange="ptsSetDate(this.value)">'+ds.map(function(k){ return '<option value="'+k+'"'+(k===ptsUI.date?' selected':'')+'>'+dkLong(k)+'</option>'; }).join('')+'</select>'; }
- const open=state.points.vouchers.filter(function(v){return v.status==='open';});
- const vh=open.length?'<div class="label">My vouchers</div>'+open.map(function(v){ return '<div class="coachBubble" style="margin:6px 0"><strong>'+ptsVoucherLabel(v)+'</strong><p class="tiny">'+(v.type==='game'?'Already on your schedule.':'Show this to Mom or Dad. They mark it used.')+'</p></div>'; }).join(''):'';
- return '<div class="grHero"><div class="grBig" style="font-size:26px">⭐</div><div><div class="grPct">'+bal+' <small>points</small></div><div class="tiny">Today so far: +'+td.total+(td.mult>1?' (weekend ×'+td.mult+')':'')+'</div></div></div>'
-  +'<div class="label">What I earned today</div>'+rows
-  +'<div class="label" style="margin-top:10px">Cash in</div><p class="tiny">10 minutes of phone call costs '+R.call+' points. 10 extra video game minutes cost '+R.game+' points.</p>'+types+'<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">'+mins+'</div>'+dateSel
-  +'<div class="label" style="margin-top:8px">Parent code</div><input type="password" id="ptsCode" placeholder="Mom or Dad types the code" inputmode="numeric">'
-  +(ptsUI.err?'<p class="tiny" style="color:var(--orange)">'+escapeHTML(ptsUI.err)+'</p>':'')+(ptsUI.msg?'<p class="tiny" style="color:#22c55e">'+escapeHTML(ptsUI.msg)+'</p>':'')
-  +'<button class="gold full" style="margin-top:8px" onclick="ptsCashIn()">Cash in '+ptsUI.min+' min for '+ptsCost(ptsUI.type,ptsUI.min)+' points</button>'+vh
-  +'<details class="clean" style="margin-top:10px"><summary>How points are earned</summary><div class="detailBody">'+PTS_RULES.map(function(r){ return '<div class="checkItem"><span>'+r[0]+' '+r[1]+'</span><span class="tiny">'+r[2]+'</span></div>'; }).join('')+'</div></details>';
-}
-
 /* ---------- parent boxes: lessons and points ---------- */
 function lessonsBoxHTML(){
  const figs=histFigures(); const key=localDateKey(); const p=histPlan(key);
@@ -9131,22 +9136,6 @@ function lessonsBoxHTML(){
  return h;
 }
 function lessonSetStartFig(v){ state.hist.startFig=Math.max(0,parseInt(v,10)||0); save(); render(); }
-function pointsBoxHTML(){
- const sched=computeTodaySchedule(); const P=state.points;
- let h='<div class="inner"><b>Balance: '+pointsBalance(sched)+' points</b><div class="tiny">Earned '+pointsEarned(sched)+' · adjustments '+pointsAdjTotal()+' · spent '+pointsSpent()+'</div></div>';
- h+='<div class="label" style="margin-top:8px">Rates (points for 10 minutes)</div><div class="grid"><div><div class="tiny">📞 Phone call</div><input type="number" inputmode="numeric" min="1" value="'+P.rate.call+'" onchange="ptsSetRate(\'call\',this.value)"></div><div><div class="tiny">🎮 Video games</div><input type="number" inputmode="numeric" min="1" value="'+P.rate.game+'" onchange="ptsSetRate(\'game\',this.value)"></div></div>';
- h+='<div class="label" style="margin-top:8px">Give or take points</div><div class="grid"><input type="number" inputmode="numeric" id="ptsAdjN" placeholder="Points"><input type="text" id="ptsAdjNote" placeholder="Reason"></div><div class="grid" style="margin-top:6px"><button class="green" onclick="ptsAdjust(1)">+ Add</button><button class="orange" onclick="ptsAdjust(-1)">− Take</button></div>';
- const vs=P.vouchers.slice().reverse().slice(0,12).map(function(v){
-  return '<div class="inner" style="margin-top:6px"><b>'+ptsVoucherLabel(v)+'</b><div class="tiny">'+v.cost+' points · '+(v.status==='open'?'open':(v.status==='used'?'used':'cancelled and refunded'))+' · '+new Date(v.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+'</div>'
-   +(v.status==='open'?'<div class="grid" style="margin-top:6px">'+(v.type==='call'?'<button class="green" onclick="ptsVoucherSet(\''+v.id+'\',\'used\')">Mark used</button>':'<span></span>')+'<button class="orange" onclick="ptsVoucherSet(\''+v.id+'\',\'void\')">Cancel and refund</button></div>':'')+'</div>';
- }).join('');
- h+='<div class="label" style="margin-top:10px">Vouchers</div>'+(vs||'<p class="small">Nothing cashed in yet.</p>');
- const days=[]; for(let i=0;i<7;i++){ const k=dkAgo(i); if(k<P.start) break; const d=pointsDay(k,i===0?sched:null); days.push('<div class="checkItem"><span>'+dkLabel(k)+'</span><b>'+d.total+'</b></div>'); }
- h+='<div class="label" style="margin-top:10px">Points earned, last 7 days</div>'+(days.join('')||'<p class="small">Starts today.</p>');
- const adj=P.adj.slice().reverse().slice(0,8).map(function(a){ return '<div class="checkItem"><span>'+(a.pts>0?'+':'')+a.pts+' · '+escapeHTML(a.note||'adjustment')+'</span><span class="tiny">'+new Date(a.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+'</span></div>'; }).join('');
- if(adj) h+='<div class="label" style="margin-top:10px">Adjustments</div>'+adj;
- return h;
-}
 function ptsSetRate(k,v){ const n=Math.max(1,Math.min(500,parseInt(v,10)||0)); if(n) state.points.rate[k]=n; save(); render(); }
 function ptsAdjust(sign){
  const n=parseInt((document.getElementById('ptsAdjN')||{}).value,10); if(!n||n<0&&sign>0) return;
@@ -9343,15 +9332,15 @@ function mealTotalLine(t){
 }
 /* ---------- drafts (a meal he is still building) ---------- */
 function mealDraft(slot){
- const k=localDateKey(); state.mealDraft=state.mealDraft||{};
- Object.keys(state.mealDraft).forEach(function(d){ if(d<k) delete state.mealDraft[d]; });
+ const k=mealKey(); state.mealDraft=state.mealDraft||{};
+ Object.keys(state.mealDraft).forEach(function(d){ if(d<dkAgo(8)) delete state.mealDraft[d]; });
  state.mealDraft[k]=state.mealDraft[k]||{};
  return (state.mealDraft[k][slot]=state.mealDraft[k][slot]||[]);
 }
 /* ---------- the panel ---------- */
-function mealIsLogged(slot){ return !!mealLogFor()[slot]; }
+function mealIsLogged(slot){ return !!mealGet(slot); }
 function mealSuppItems(slot){ return suppItemsForSlot(MEAL_GROUP[slot]); }
-function mealSuppsDone(slot){ const d=suppDay(); return mealSuppItems(slot).every(function(i){return !!d[i.id];}); }
+function mealSuppsDone(slot){ const d=suppDay(mealKey()); return mealSuppItems(slot).every(function(i){return !!d[i.id];}); }
 function mealMissing(t){
  const slot=mealSlotForTask(t); if(!slot||!state.supp.enabled) return [];
  return mealSuppsDone(slot)?[]:['Vitamins and supplements for this meal not ticked'];
@@ -9361,8 +9350,8 @@ function mealPanelHTML(slot,opts){
  return '<div class="lsWrap"><div class="mealPanel" data-slot="'+slot+'">'+mealPanelInner(slot,opts)+'</div></div>';
 }
 function mealPanelInner(slot,opts){
- opts=opts||{}; const info=MEAL_INFO[slot]; const logged=mealLogFor()[slot]; const u=mealU(slot);
- let h='<div class="inner mlHead"><div class="tiny">'+(opts.fromNutrition?'Log what you ate':'Eat, log it, take your vitamins')+'</div><h3 style="margin:2px 0">'+info.icon+' '+escapeHTML(info.name)+'</h3><div class="tiny" style="opacity:.85">'+escapeHTML(info.tip)+'</div></div>';
+ opts=opts||{}; const info=MEAL_INFO[slot]; const logged=mealGet(slot); const u=mealU(slot);
+ let h='<div class="inner mlHead"><div class="tiny">'+(opts.catch?'Make-up log for '+escapeHTML(dkLabel(mealKey()))+' · half points':(opts.fromNutrition?'Log what you ate':'Eat, log it, take your vitamins'))+'</div><h3 style="margin:2px 0">'+info.icon+' '+escapeHTML(info.name)+'</h3><div class="tiny" style="opacity:.85">'+escapeHTML(info.tip)+'</div></div>';
  // ---- what he ate
  h+='<div class="inner"><div class="label" style="margin-top:0">🍽️ What did you eat or drink?</div>';
  if(logged){
@@ -9381,6 +9370,7 @@ function mealPanelInner(slot,opts){
  h+='</div>';
  // ---- vitamins that go with this meal
  h+=mealSuppsHTML(slot);
+ if(opts.catch&&logged){ const st=((state.nutriDays[mealKey()]||{})[slot]||{}).st; h+='<div class="coachBubble" style="margin-top:8px"><strong>'+(st==='void'?'Saved, but the window had closed so it earns no points':(st==='late'?'+'+fmtPts(ptsV('meal')/2)+' points (half, logged late)':'+'+fmtPts(ptsV('meal'))+' points'))+'</strong></div><button class="gold full" style="margin-top:8px" onclick="catchBack()">← Back to the list</button>'; }
  return h;
 }
 function mealItemRowHTML(i,ix,slot){
@@ -9434,7 +9424,7 @@ function mealCustomHTML(slot){
 function mealSuppsHTML(slot){
  if(!state.supp.enabled) return '';
  const items=mealSuppItems(slot); if(!items.length) return '';
- const d=suppDay(); const all=items.every(function(i){return !!d[i.id];});
+ const d=suppDay(mealKey()); const all=items.every(function(i){return !!d[i.id];});
  let h='<div class="inner"><div class="label" style="margin-top:0">💊 Take with this meal</div><div class="tiny">Based on your age'+((function(){ try{ return athleteWeight(); }catch(e){ return null; } })()?' and weight':'')+' for a twice-a-day athlete. Check anything new with the doctor.'+(state.age?'':' <b>Add your age in Nutrition so the amounts fit you.</b>')+'</div>';
  h+=items.map(function(i){
   const on=!!d[i.id];
@@ -9446,8 +9436,8 @@ function mealSuppsHTML(slot){
 /* ---------- actions ---------- */
 function mealRefresh(slot){
  document.querySelectorAll('.mealPanel[data-slot="'+slot+'"]').forEach(function(el){
-  const fromN=el.getAttribute('data-from')==='nutrition';
-  el.innerHTML=mealPanelInner(slot,{fromNutrition:fromN});
+  const fromN=el.getAttribute('data-from')==='nutrition', isCatch=el.getAttribute('data-from')==='catch';
+  el.innerHTML=mealPanelInner(slot,{fromNutrition:fromN,catch:isCatch});
  });
 }
 function mealSearchInput(slot,v){
@@ -9485,19 +9475,21 @@ function mealAddCustom(slot){
 function mealCommit(slot){
  const items=mealDraft(slot); if(!items.length) return;
  const t=mealTotals(items);
+ if(catchCommitPast(slot,items,t)){ if(catchOpenOn) catchRender(); else render(); return; }
  mealLogFor()[slot]={macros:{cal:t.cal,protein:t.protein,carb:t.carb,fat:t.fat,sugar:t.sugar,fiber:t.fiber},summary:items.map(function(i){ return (i.q!=null&&i.q!==''?r1(i.q)+' '+i.u+' ':'')+i.n; }).join(', ')+'.',items:items.slice()};
- state.mealDraft[localDateKey()][slot]=[];
+ state.mealDraft[mealKey()][slot]=[];
  nutriStamp(slot,true); recalcNutritionRollup(); save(); render();
 }
 function mealEdit(slot){
- const e=mealLogFor()[slot]; if(!e) return;
+ const e=mealGet(slot); if(!e) return;
  const items=(e.items&&e.items.length)?e.items.slice():[];
+ if(mealCtx&&mealCtx!==localDateKey()){ catchUnlogPast(slot); mealDraft(slot); state.mealDraft[mealKey()][slot]=items; save(); mealRefresh(slot); return; }
  unlogMeal(slot);               // removes the entry + the grade stamp and re-rolls the totals
- mealDraft(slot); state.mealDraft[localDateKey()][slot]=items;
+ mealDraft(slot); state.mealDraft[mealKey()][slot]=items;
  save(); render();
 }
 function mealSuppTick(slot,id){
- const d=suppDay(); if(d[id]) delete d[id]; else d[id]=Date.now();
+ const d=suppDay(mealKey()); if(d[id]) delete d[id]; else d[id]=Date.now();
  save(); mealRefresh(slot);
 }
 /* USDA FoodData Central search (online only). Falls back to a clear message when offline or rate-limited. */
@@ -9814,6 +9806,591 @@ function hypeAddLine(){
  state.hype.lines.push(v.slice(0,120)); save(); render();
 }
 function hypeRemoveLine(i){ state.hype.lines.splice(i,1); save(); render(); }
+
+
+/* =====================================================================
+   v32 — ranked points, make-up meal logging, answer log, morning-training
+   records, purchase limits and the rewards shop.
+   Every new piece of saved data has a default and a migration (see the
+   state setup near the top). Nothing here wipes anything.
+   ===================================================================== */
+const PTS_DEF={card:1,perfect:5,filmMax:10,meal:3,mealAll:5,gradeMax:25,trainBase:4,trainBonus:6};
+function ptsV(k){ const v=state.points.v[k]; return (typeof v==='number'&&v>=0)?v:PTS_DEF[k]; }
+function fmtPts(n){ n=Math.round((Number(n)||0)*2)/2; return Number.isInteger(n)?String(n):n.toFixed(1); }
+function gradePtsFor(avg){ const m=ptsV('gradeMax'); return avg>=4.5?m:(avg>=4?Math.round(m*0.7):(avg>=3.5?Math.round(m*0.4):(avg>=3?Math.round(m*0.15):0))); }
+function ptsRules(){
+ const m=ptsV('gradeMax'), mt=ptsV('meal');
+ return [
+  ['⭐','Mom & Dad nightly grade (the biggest one)','4.5★+ = '+m+' · 4★+ = '+Math.round(m*0.7)+' · 3.5★+ = '+Math.round(m*0.4)+' · 3★+ = '+Math.round(m*0.15)],
+  ['🍽️','Log every meal on time','+'+mt+' each, half if logged late · +'+ptsV('mealAll')+' when all 5 are logged'],
+  ['⚡','Morning Speed, Agility & Footwork','+'+ptsV('trainBase')+' for finishing · +'+ptsV('trainBonus')+' more when '+state.points.train.minPct+'%+ of the drills are checked off AND your time is within '+state.points.train.tolMin+' min of the plan'],
+  ['🎬','Film Study','your score ÷ '+(100/ptsV('filmMax'))+' (up to '+ptsV('filmMax')+', needs 50%+). Only right answers count'],
+  ['🏛️','History test','up to 6 (first try); retakes earn half. Only right answers count'],
+  ['🌟','Character lesson','3 of 3 = 4 · 2 of 3 = 2 · the card needs 2 of 3 to count'],
+  ['🗂','Every card on time','+'+ptsV('card')+' each · +'+ptsV('perfect')+' for a perfect day (every card counted)'],
+  ['🌤️','Saturday and Sunday','everything counts double']
+ ];
+}
+const MEAL_ORDER=['breakfast','lunch','shake1','dinner','shake2'];
+function dayStartMs(key){ const d=keyToLocalDate(key); d.setHours(0,0,0,0); return d.getTime(); }
+/* The window a meal log counts in: on time until the meal's due time; after that it still counts for half until the next meal's due time
+   (halfway through that stretch he gets a reminder). On the day this version was installed, every missed meal can be logged until midnight. */
+function mealDueMin(slot,sched){ // like nutriDueMin, but a meal card he has not started does not float forward with the clock
+ const ids={breakfast:['breakfast','hygieneBreakfast'],lunch:['lunch'],dinner:['dinner'],shake1:['snackPrep','trainPrep'],shake2:['postSnack','recoveryShake']};
+ if(ids[slot]&&sched){ for(let i=0;i<ids[slot].length;i++){ const t=sched.tasks.find(function(x){return x.id===ids[slot][i]&&x.schedEnd!=null;}); if(t){ const e=t.entry||{}; const started=e.status==='completed'||e.actualStart!=null; return (started?t.schedEnd:(parseClock(t.start)+(t.nominalDuration||t.duration)))+45; } } }
+ return nutriDueMin(slot,null);
+}
+function mealWindowMs(key,slot,sched){
+ const base=dayStartMs(key); const s=(key===localDateKey())?(sched||null):null;
+ const due=mealDueMin(slot,s); const i=MEAL_ORDER.indexOf(slot);
+ let endMin=(i>=0&&i<MEAL_ORDER.length-1)?mealDueMin(MEAL_ORDER[i+1],s):(1440+mealDueMin('breakfast',null));
+ endMin=Math.max(endMin,due+30);
+ let end=base+endMin*60000;
+ const g=state.catchup.graceDate;
+ if(g&&key<=g){ const gEnd=dayStartMs(g)+1440*60000; if(gEnd>end) end=gEnd; }
+ const dueMs=base+due*60000;
+ return {dueMs:dueMs,endMs:end,halfMs:Math.round((dueMs+end)/2)};
+}
+function mealStampStatus(key,slot,atMs,sched){
+ const w=mealWindowMs(key,slot,sched);
+ return atMs<=w.dueMs?'ontime':(atMs<=w.endMs?'late':'void');
+}
+function nutriStamp(slot,on,key){
+ const k=key||localDateKey(); state.nutriDays[k]=state.nutriDays[k]||{};
+ if(on){
+  let st='ontime';
+  try{ st=mealStampStatus(k,slot,Date.now(),k===localDateKey()?computeTodaySchedule():null); }catch(e){}
+  state.nutriDays[k][slot]={at:Date.now(),min:nowMinutes(),st:st};
+  const P=state.points; if(P.banked[k]!=null) P.banked[k]=pointsDay(k,null).total; // a late log on a day that was already banked updates that day
+ } else delete state.nutriDays[k][slot];
+ evoPartCache={at:0,wk:null,ov:null}; evoQueue('day',k);
+}
+function mealSlotPts(rec){ if(!rec) return 0; if(rec.st==='void') return 0; return rec.st==='late'?ptsV('meal')/2:ptsV('meal'); }
+function trainPtsFor(key){
+ const r=state.trainLog[key];
+ if(r) return ptsV('trainBase')+(r.ok?ptsV('trainBonus'):0);
+ return state.trainDays[key]?ptsV('trainBase'):0;
+}
+function histPoints(R){
+ if(!R||R.stage!=='done') return 0;
+ const fin=(R.sFinal!=null?R.sFinal:(R.s1||0)); const tries=R.tries||1;
+ return tries<=1?Math.round(fin*0.6):Math.round(fin*0.3); // only right answers count: up to 6 first try, half after retakes
+}
+function valPoints(R){ if(!R||R.stage!=='done') return 0; return R.score>=3?4:(R.score===2?2:0); }
+function pointsDay(key,sched){
+ const P=state.points; const parts=[];
+ if(key<P.start) return {total:0,parts:parts,mult:1};
+ const dt=(key===localDateKey()&&sched)?sched.dayType:resolvedDayType(keyToLocalDate(key));
+ if(EVO_SKIP_DAYTYPES.indexOf(dt)!==-1) return {total:0,parts:parts,mult:1};
+ const st=evoDayStats(key,key===localDateKey()?sched:null);
+ if(st.cnt) parts.push(['On-time cards ('+st.cnt+')',st.cnt*ptsV('card')]);
+ if(st.req>=4&&st.cnt===st.req&&!(st.rows||[]).some(function(r){return r.state==='upcoming'||r.state==='active';})) parts.push(['Perfect day: every card counted',ptsV('perfect')]);
+ const gp=gradePtsFor; const g=state.nightlyGrades[key]; if(g&&typeof g.avg==='number'){ const x=gp(g.avg); if(x) parts.push(['Mom & Dad grade '+g.avg.toFixed(1)+'★',x]); }
+ const nu=state.nutriDays[key]||{}; let mp=0,mn=0,late=0;
+ NUTRI_SLOTS.forEach(function(s){ const r=nu[s]; if(!r) return; const x=mealSlotPts(r); if(x>0){ mp+=x; mn++; if(r.st==='late') late++; } });
+ if(mn){ parts.push(['Meals logged ('+mn+(late?', '+late+' late at half':'')+')',mp]); if(mn>=NUTRI_SLOTS.length) parts.push(['All meals logged',ptsV('mealAll')]); }
+ const tp=trainPtsFor(key); if(tp){ const r=state.trainLog[key]; parts.push(['Speed, Agility & Footwork'+(r&&r.ok?' (full marks)':''),tp]); }
+ const fs=filmDayStats(key,null);
+ if(fs&&fs.done&&fs.pct!=null&&fs.pct>=50) parts.push(['Film Study '+Math.round(fs.pct)+'%',Math.round(fs.pct/100*ptsV('filmMax'))]);
+ const hp=histPoints(state.histDays[key]); if(hp) parts.push(['History test',hp]);
+ const vp=valPoints(state.valDays[key]); if(vp) parts.push(['Character lesson',vp]);
+ const sub=parts.reduce(function(a,x){return a+x[1];},0);
+ const mult=isWeekendKey(key)?(P.weekendMult||2):1;
+ if(mult>1&&sub) parts.push(['Weekend bonus ×'+mult,sub*(mult-1)]);
+ return {total:sub*mult,parts:parts,mult:mult};
+}
+function pointsClaimsTotal(){ return (state.rewards.claims||[]).reduce(function(a,c){ return a+(c.status==='void'?0:(Number(c.cost)||0)); },0); }
+function pointsSpent(){ return state.points.vouchers.reduce(function(a,v){ return a+(v.status==='void'?0:(Number(v.cost)||0)); },0)+pointsClaimsTotal(); }
+
+/* ---------- weekend purchase limits (banking has no limit; buying time does) ---------- */
+function weekendIdOf(key){ const d=keyToLocalDate(key); const w=d.getDay(); d.setDate(d.getDate()+(w===6?0:(w===0?-1:6-w))); return localDateKey(d); }
+function boughtInWeekend(type,wid){
+ return state.points.vouchers.reduce(function(a,v){
+  if(v.status==='void'||v.type!==type) return a;
+  const k=v.date||localDateKey(new Date(v.at||Date.now()));
+  return a+(weekendIdOf(k)===wid?(Number(v.min)||0):0);
+ },0);
+}
+function capMin(type){ return type==='game'?state.points.cap.game:state.points.cap.phone; }
+function hrsText(m){ m=Math.round(m); const h=Math.floor(m/60), r=m%60; return (h?h+' hr'+(r?' ':''):'')+(r?r+' min':(h?'':'0 min')); }
+function ptsNudge(){ // stacked up near the top: remind him to spend some this weekend
+ const P=state.points; const top=ptsCost('game',P.cap.game); const bal=pointsBalance();
+ if(bal<top-P.cap.nudge) return null;
+ const w=new Date().getDay(); if(!(w===5||w===6||w===0)) return null;
+ return {bal:bal,top:top,must:P.cap.mustSpend};
+}
+function ptsCost(type,min){ const r=state.points.rate[type==='game'?'game':'call']; return Math.ceil(min/10*r); }
+let ptsUI={type:'call',min:10,date:'',err:'',msg:''};
+function ptsCashIn(){
+ const inp=document.getElementById('ptsCode'); const code=inp?inp.value.trim():'';
+ ptsUI.msg='';
+ if(code!==APPROVAL_CODE){ ptsUI.err='Mom or Dad has to type the parent code to cash in.'; render(); return; }
+ const cost=ptsCost(ptsUI.type,ptsUI.min), bal=pointsBalance();
+ if(cost>bal){ ptsUI.err='Not enough points: this costs '+cost+' and you have '+fmtPts(bal)+'.'; render(); return; }
+ const ds=ptsWeekendDates(); const date=ptsUI.date||ds[0]||'';
+ if(!date){ ptsUI.err='Pick a weekend day.'; render(); return; }
+ const wid=weekendIdOf(date), t=ptsUI.type==='game'?'game':'call';
+ const bought=boughtInWeekend(t,wid), cap=capMin(t);
+ if(bought+ptsUI.min>cap){ ptsUI.err='Weekend limit: you can buy at most '+hrsText(cap)+' of '+(t==='game'?'video games':'phone time')+' per weekend. You already bought '+hrsText(bought)+' for that weekend'+(cap-bought>0?', so '+hrsText(cap-bought)+' is left.':'.'); render(); return; }
+ state.points.vouchers.push({id:'v'+Date.now(),at:Date.now(),type:t,min:ptsUI.min,cost:cost,status:'open',date:date});
+ ptsUI.err=''; ptsUI.msg='Cashed in! '+(t==='game'?'The extra game time is on your '+dkLabel(date)+' schedule.':'Show Mom or Dad this voucher when you want to call on '+dkLabel(date)+'.');
+ save(); evoDirty=true; render();
+}
+function ptsVoucherLabel(v){ return (v.type==='game'?'🎮 +'+v.min+' min video games on '+(v.date?dkLabel(v.date):'a weekend day'):'📞 '+v.min+' min phone call'+(v.date?' ('+dkLabel(v.date)+')':'')); }
+
+/* ---------- rewards: parent menu + his wish list ---------- */
+let rwUI={msg:'',err:''};
+function rwClaim(kind,id){
+ const inp=document.getElementById('ptsCode'); const code=inp?inp.value.trim():'';
+ rwUI.msg=''; rwUI.err='';
+ if(code!==APPROVAL_CODE){ rwUI.err='Mom or Dad has to type the parent code first.'; render(); return; }
+ const item=(kind==='menu'?state.rewards.menu:state.rewards.wishes).find(function(x){return x.id===id;});
+ if(!item){ render(); return; }
+ const cost=Number(item.cost)||0; const bal=pointsBalance();
+ if(!cost){ rwUI.err='A parent has to set the points price first.'; render(); return; }
+ if(cost>bal){ rwUI.err='Not enough points yet: it costs '+cost+' and you have '+fmtPts(bal)+'.'; render(); return; }
+ state.rewards.claims.push({id:'c'+Date.now(),at:Date.now(),kind:kind,ref:id,name:item.name,cost:cost,status:'open'});
+ if(kind==='wish') item.status='claimed';
+ rwUI.msg='Done! "'+item.name+'" is claimed. Mom or Dad will get it for you.'; save(); render();
+}
+function rwWishAdd(){
+ const n=(document.getElementById('rwWishName')||{}).value||'', p=(document.getElementById('rwWishPrice')||{}).value||'', note=(document.getElementById('rwWishNote')||{}).value||'';
+ if(!n.trim()){ rwUI.err='Type what you want first.'; render(); return; }
+ state.rewards.wishes.push({id:'w'+Date.now(),at:Date.now(),name:n.trim().slice(0,80),price:Math.max(0,Number(p)||0),note:note.trim().slice(0,160),status:'pending',cost:null});
+ rwUI.err=''; rwUI.msg='Added to your wish list. A parent will set the points price.'; save(); render();
+}
+function rwWishRemove(id){ state.rewards.wishes=state.rewards.wishes.filter(function(w){return w.id!==id||w.status==='claimed';}); save(); render(); }
+function rwSuggestCost(price){ return Math.max(100,Math.round((Number(price)||0)*100/50)*50); }
+function rewardsShopHTML(bal){
+ const menu=state.rewards.menu.filter(function(m){return m.on!==false&&m.cost>0;}).sort(function(a,b){return a.cost-b.cost;});
+ const bar=function(c){ const p=Math.max(0,Math.min(100,Math.round(bal/c*100))); return '<div class="lsProg" style="margin:6px 0 2px"><i><u style="width:'+p+'%"></u></i></div>'; };
+ let h='<div class="label" style="margin-top:12px">🎁 Rewards shop</div><p class="tiny">Save up for something you want. Mom or Dad types the code to claim it.</p>';
+ h+=menu.map(function(m){ const ok=bal>=m.cost; return '<div class="inner" style="margin-top:6px"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><b class="small">'+escapeHTML(m.name)+'</b><span class="tiny"><b>'+m.cost+'</b> pts</span></div>'+bar(m.cost)+'<div class="row" style="justify-content:space-between;align-items:center"><span class="tiny">'+(ok?'You can claim this':(m.cost-Math.floor(bal))+' more points')+'</span><button class="chip'+(ok?' gold':'')+'" '+(ok?'':'disabled ')+'onclick="rwClaim(\'menu\',\''+m.id+'\')">Claim</button></div></div>'; }).join('')||'<p class="small">A parent has not added rewards yet.</p>';
+ h+='<div class="label" style="margin-top:12px">⭐ My wish list</div><p class="tiny">Something from the store, Temu, Shein… Add it. A parent sets the points price.</p>';
+ const wl=state.rewards.wishes.filter(function(w){return w.status!=='declined'&&w.status!=='claimed';});
+ h+=wl.map(function(w){
+  if(w.status==='pending') return '<div class="inner" style="margin-top:6px"><b class="small">'+escapeHTML(w.name)+'</b>'+(w.price?' <span class="tiny">(about $'+w.price+')</span>':'')+'<div class="tiny">Waiting for a parent to set the price.</div><button class="chip" style="margin-top:6px" onclick="rwWishRemove(\''+w.id+'\')">Remove</button></div>';
+  const ok=bal>=w.cost;
+  return '<div class="inner" style="margin-top:6px"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><b class="small">'+escapeHTML(w.name)+'</b><span class="tiny"><b>'+w.cost+'</b> pts</span></div>'+bar(w.cost)+'<div class="row" style="justify-content:space-between;align-items:center"><span class="tiny">'+(ok?'You can claim this':(w.cost-Math.floor(bal))+' more points')+'</span><button class="chip'+(ok?' gold':'')+'" '+(ok?'':'disabled ')+'onclick="rwClaim(\'wish\',\''+w.id+'\')">Claim</button></div></div>';
+ }).join('')||'<p class="tiny">Nothing on your list yet.</p>';
+ h+='<div class="inner" style="margin-top:8px"><input type="text" id="rwWishName" placeholder="What do you want?"><input type="number" inputmode="decimal" id="rwWishPrice" placeholder="About how much does it cost ($)" style="margin-top:6px"><input type="text" id="rwWishNote" placeholder="Where to find it (store, Temu, Shein…) optional" style="margin-top:6px"><button class="gold full" style="margin-top:8px" onclick="rwWishAdd()">Add to my wish list</button></div>';
+ const open=state.rewards.claims.filter(function(c){return c.status==='open';});
+ if(open.length) h+='<div class="label" style="margin-top:12px">My claims</div>'+open.map(function(c){ return '<div class="coachBubble" style="margin:6px 0"><strong>🎁 '+escapeHTML(c.name)+'</strong><p class="tiny">'+c.cost+' points · waiting for Mom or Dad to get it</p></div>'; }).join('');
+ return h;
+}
+
+/* ---------- Jr's points box (Grades → My Bonus Points) ---------- */
+function ptsBoxHTML(){
+ const sched=computeTodaySchedule(); const bal=pointsBalance(sched); const td=pointsDay(localDateKey(),sched);
+ const rows=td.parts.length?td.parts.map(function(x){ return '<div class="checkItem"><span>'+escapeHTML(x[0])+'</span><b style="color:var(--accent)">+'+fmtPts(x[1])+'</b></div>'; }).join(''):'<p class="small">Nothing earned yet today. Log your meals, finish training, and submit your cards on time.</p>';
+ const R=state.points.rate;
+ const types='<div class="grid" style="margin-top:6px"><button class="'+(ptsUI.type==='call'?'gold':'')+'" onclick="ptsSetType(\'call\')">📞 Phone call</button><button class="'+(ptsUI.type==='game'?'gold':'')+'" onclick="ptsSetType(\'game\')">🎮 Video games</button></div>';
+ const mins=[10,20,30,60,90,120,180,240].map(function(m){ return '<button class="chip'+(ptsUI.min===m?' on':'')+'" onclick="ptsSetMin('+m+')" style="'+(ptsUI.min===m?'background:var(--accent);color:#000':'')+'">'+hrsText(m)+' · '+ptsCost(ptsUI.type,m)+'</button>'; }).join(' ');
+ const ds=ptsWeekendDates(); if(!ptsUI.date||ds.indexOf(ptsUI.date)===-1) ptsUI.date=ds[0]||'';
+ const dateSel='<div class="label" style="margin-top:8px">Which weekend day?</div><select onchange="ptsSetDate(this.value);render()">'+ds.map(function(k){ return '<option value="'+k+'"'+(k===ptsUI.date?' selected':'')+'>'+dkLong(k)+'</option>'; }).join('')+'</select>';
+ const t=ptsUI.type==='game'?'game':'call', wid=ptsUI.date?weekendIdOf(ptsUI.date):'', bought=wid?boughtInWeekend(t,wid):0;
+ const lim='<p class="tiny" style="margin-top:6px">Bought for that weekend: <b>'+hrsText(bought)+'</b> of the <b>'+hrsText(capMin(t))+'</b> limit.</p>';
+ const open=state.points.vouchers.filter(function(v){return v.status==='open';});
+ const vh=open.length?'<div class="label">My vouchers</div>'+open.map(function(v){ return '<div class="coachBubble" style="margin:6px 0"><strong>'+ptsVoucherLabel(v)+'</strong><p class="tiny">'+(v.type==='game'?'Already on your schedule.':'Show this to Mom or Dad. They mark it used.')+'</p></div>'; }).join(''):'';
+ const nd=ptsNudge();
+ const nudge=nd?'<div class="coachBubble" style="border-color:var(--orange);margin-top:8px"><strong>💰 Your points are stacked high</strong><p class="small">You are within '+state.points.cap.nudge+' points of a full weekend of time. Spend at least <b>'+nd.must+' points</b> this weekend on time or a reward so they do not just sit there.</p></div>':'';
+ const cl=catchList();
+ const catchBtn=cl.length?'<button class="orange full" style="margin-top:8px" onclick="catchOpen()">⏰ '+cl.length+' missed meal log'+(cl.length===1?'':'s')+' you can still collect</button>':'';
+ return '<div class="grHero"><div class="grBig" style="font-size:26px">⭐</div><div><div class="grPct">'+fmtPts(bal)+' <small>points</small></div><div class="tiny">Today so far: +'+fmtPts(td.total)+(td.mult>1?' (weekend ×'+td.mult+')':'')+'</div></div></div>'
+  +catchBtn+nudge
+  +'<div class="label">What I earned today</div>'+rows
+  +'<div class="label" style="margin-top:10px">Buy time</div><p class="tiny">10 minutes of phone call costs '+R.call+' points. 10 extra video game minutes cost '+R.game+' points. Save up as long as you like. You can buy up to '+hrsText(state.points.cap.game)+' of games and '+hrsText(state.points.cap.phone)+' of phone each weekend.</p>'+types+'<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">'+mins+'</div>'+dateSel+lim
+  +'<div class="label" style="margin-top:8px">Parent code</div><input type="password" id="ptsCode" placeholder="Mom or Dad types the code" inputmode="numeric">'
+  +(ptsUI.err?'<p class="tiny" style="color:var(--orange)">'+escapeHTML(ptsUI.err)+'</p>':'')+(ptsUI.msg?'<p class="tiny" style="color:#22c55e">'+escapeHTML(ptsUI.msg)+'</p>':'')
+  +'<button class="gold full" style="margin-top:8px" onclick="ptsCashIn()">Cash in '+hrsText(ptsUI.min)+' for '+ptsCost(ptsUI.type,ptsUI.min)+' points</button>'+vh
+  +(rwUI.err?'<p class="tiny" style="color:var(--orange);margin-top:10px">'+escapeHTML(rwUI.err)+'</p>':'')+(rwUI.msg?'<p class="tiny" style="color:#22c55e;margin-top:10px">'+escapeHTML(rwUI.msg)+'</p>':'')
+  +rewardsShopHTML(bal)
+  +'<details class="clean" style="margin-top:10px"><summary>How points are earned</summary><div class="detailBody">'+ptsRules().map(function(r){ return '<div class="checkItem"><span>'+r[0]+' '+r[1]+'</span><span class="tiny">'+r[2]+'</span></div>'; }).join('')+'</div></details>';
+}
+
+/* ---------- make-up meal logging ---------- */
+let mealCtx=null, catchOpenOn=false, catchSel=null, catchIntro=false;
+function mealKey(){ return mealCtx||localDateKey(); }
+function mealGet(slot){
+ const k=mealKey();
+ if(k===localDateKey()) return mealLogFor()[slot];
+ return (state.catchup.meals[k]||{})[slot];
+}
+function catchList(){
+ const out=[]; const now=Date.now(); let sched=null; try{ sched=computeTodaySchedule(); }catch(e){}
+ for(let i=0;i<=7;i++){
+  const k=dkAgo(i); if(k<state.points.start) break;
+  const s=(i===0)?sched:null;
+  if(!evoScoreActive(k,s)) continue;
+  const rec=state.nutriDays[k]||{};
+  NUTRI_SLOTS.forEach(function(slot){
+   if(rec[slot]) return;
+   const w=mealWindowMs(k,slot,s);
+   if(now<=w.dueMs||now>w.endMs) return;
+   out.push({key:k,slot:slot,dueMs:w.dueMs,endMs:w.endMs,halfMs:w.halfMs,half:now>=w.halfMs,pts:ptsV('meal')/2,left:w.endMs-now});
+  });
+ }
+ out.sort(function(a,b){ return (a.endMs-b.endMs)||(a.key<b.key?1:a.key>b.key?-1:0)||(MEAL_ORDER.indexOf(a.slot)-MEAL_ORDER.indexOf(b.slot)); });
+ return out;
+}
+function leftText(ms){ const m=Math.max(0,Math.round(ms/60000)); if(m>=1440) return 'about '+Math.round(m/1440)+' day'+(Math.round(m/1440)===1?'':'s'); const h=Math.floor(m/60), r=m%60; return h?h+'h '+r+'m':r+' min'; }
+function catchBannerHTML(){
+ const L=catchList(); if(!L.length) return '';
+ const pts=L.reduce(function(a,x){return a+x.pts;},0); const urgent=L.some(function(x){return x.half;});
+ return '<button class="v32Bn'+(urgent?' hot':'')+'" onclick="catchOpen()"><span class="v32BnT">⏰ '+L.length+' meal log'+(L.length===1?'':'s')+' you can still collect</span><span class="tiny">'+(urgent?'Time is running out. ':'')+'Worth '+fmtPts(pts)+' points (half value). Closes soonest in '+leftText(L[0].left)+'.</span></button>';
+}
+function catchOpen(intro){
+ let root=document.getElementById('catchRoot');
+ if(!root){ root=document.createElement('div'); root.id='catchRoot'; document.body.appendChild(root); }
+ catchOpenOn=true; catchSel=null; mealCtx=null; catchIntro=!!intro; catchRender();
+}
+function catchClose(){
+ catchOpenOn=false; catchSel=null; mealCtx=null; const root=document.getElementById('catchRoot'); if(root) root.innerHTML='';
+ render(); v32Chain(3);
+}
+function catchPick(i){ const L=catchList(); const x=L[i]; if(!x) return; catchSel={key:x.key,slot:x.slot}; mealCtx=x.key; catchRender(); }
+function catchBack(){ catchSel=null; mealCtx=null; catchRender(); }
+function catchRender(){
+ const root=document.getElementById('catchRoot'); if(!root||!catchOpenOn) return;
+ const L=catchList(); let h='<div class="hypeOv"><div class="hypeIn">';
+ h+='<div class="hypeTop"><div><div class="hypeTag">⏰ Points you can still collect</div><div class="tiny">Log a missed meal and still earn half points.</div></div><button class="chip" onclick="catchClose()">✕ Close</button></div>';
+ if(catchSel){
+  const info=MEAL_INFO[catchSel.slot];
+  h+='<button class="chip" style="margin:8px 0" onclick="catchBack()">← Back to the list</button>'
+   +'<div class="lsWrap"><div class="mealPanel" data-slot="'+catchSel.slot+'" data-from="catch">'+mealPanelInner(catchSel.slot,{catch:true})+'</div></div>';
+ } else {
+  if(catchIntro) h+='<div class="coachBubble" style="margin:10px 0"><strong>New: make-up logging</strong><p class="small">If you forget to log a meal, you can still do it. Log it before the next meal and you keep <b>half the points</b>. Halfway through, the app reminds you. Today, every missed meal from the last week stays open until midnight.</p></div>';
+  if(!L.length) h+='<div class="inner" style="margin-top:12px"><h3>Nothing to catch up on 🎉</h3><p class="small">Every meal that is open for logging is already logged. Keep logging on time for full points.</p></div>';
+  else h+='<div class="label">Tap one to log it</div>'+L.map(function(x,i){ return '<button class="mlPick" style="width:100%;margin:6px 0;display:block;text-align:left" onclick="catchPick('+i+')"><b style="display:block">'+escapeHTML(MEAL_INFO[x.slot].icon+' '+MEAL_INFO[x.slot].name)+' · '+escapeHTML(dkLabel(x.key))+'</b><span class="tiny" style="display:block"> +'+fmtPts(x.pts)+' pts · closes in '+leftText(x.left)+(x.half?' · ⏳ time is running out':'')+'</span></button>'; }).join('');
+  h+='<button class="gold full" style="margin-top:14px" onclick="catchClose()">Done</button>';
+ }
+ h+='</div></div>';
+ root.innerHTML=h;
+}
+const catchToastSeen={};
+function catchTick(){
+ if(!appEntered||!state.onboarded) return;
+ const L=catchList(); const now=Date.now();
+ L.forEach(function(x){
+  const id=x.key+'|'+x.slot; if(!x.half||state.catchup.notified[id]) return;
+  state.catchup.notified[id]=now; save();
+  const msg='⏳ Halfway: log your '+MEAL_INFO[x.slot].name+' ('+dkLabel(x.key)+') for half points. '+leftText(x.left)+' left.';
+  catchToast(msg);
+  try{ if(document.hidden&&'Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker) navigator.serviceWorker.ready.then(function(r){ r.showNotification('Meal log reminder',{body:msg,tag:'catch-'+id,vibrate:[200,100,200]}); }); }catch(e){}
+ });
+ Object.keys(state.catchup.notified).forEach(function(k){ if(now-state.catchup.notified[k]>10*86400000) delete state.catchup.notified[k]; });
+}
+function catchToast(msg){
+ let el=document.getElementById('v32Toast');
+ if(!el){ el=document.createElement('div'); el.id='v32Toast'; el.className='v32Toast'; document.body.appendChild(el); }
+ el.innerHTML='<span>'+escapeHTML(msg)+'</span><button class="chip" onclick="catchOpen()">Log it</button><button class="chip" onclick="this.parentNode.remove()">✕</button>';
+ clearTimeout(catchToast._t); catchToast._t=setTimeout(function(){ try{ el.remove(); }catch(e){} },20000);
+}
+setInterval(function(){ try{ catchTick(); }catch(e){ console.error('catchTick',e); } },30000);
+function catchCommitPast(slot,items,t){
+ const k=mealCtx; if(!k||k===localDateKey()) return false;
+ state.catchup.meals[k]=state.catchup.meals[k]||{};
+ state.catchup.meals[k][slot]={at:Date.now(),macros:{cal:t.cal,protein:t.protein,carb:t.carb,fat:t.fat,sugar:t.sugar,fiber:t.fiber},summary:items.map(function(i){ return (i.q!=null&&i.q!==''?r1(i.q)+' '+i.u+' ':'')+i.n; }).join(', ')+'.',items:items.slice()};
+ state.mealDraft[k][slot]=[];
+ nutriStamp(slot,true,k); save();
+ return true;
+}
+function catchUnlogPast(slot){ const k=mealCtx; if(!k||k===localDateKey()) return false; if(state.catchup.meals[k]) delete state.catchup.meals[k][slot]; nutriStamp(slot,false,k); save(); return true; }
+
+/* ---------- answer log: every quiz / film answer, with credit only for right ones ---------- */
+function alog(e){
+ e.id='a'+Date.now()+Math.floor(Math.random()*1000); e.t=Date.now(); e.date=e.date||localDateKey();
+ const L=state.answerLog; L.push(e); if(L.length>900) L.splice(0,L.length-900);
+ try{ evoQueue('day',e.date); }catch(err){}
+}
+function alogQuiz(kind,title,quiz,qi,picked,attNo){
+ try{ const q=quiz[qi]; if(!q) return; alog({kind:kind,title:title,q:q[0],pick:q[1+picked],right:q[1],ok:picked===0,att:attNo||1}); }catch(err){ console.error('alogQuiz',err); }
+}
+function answersForDay(date){ return (state.answerLog||[]).filter(function(a){return a.date===date;}); }
+function quizMissing(t){
+ if(!t) return [];
+ if(t.id==='values'){ const R=state.valDays[localDateKey()]; if(R&&R.stage==='done'&&(R.score||0)<2) return ['Character lesson: at least 2 of 3 answers must be right']; }
+ return [];
+}
+
+/* ---------- morning Speed, Agility & Footwork: check off drills, time it, keep a growth record ---------- */
+function morningDrillLogHTML(e){
+ const l=portionLogFor('morning'); const done=!!l['morning_'+e.id+'_done'];
+ return '<div class="inner" style="margin-top:8px">'
+  +(done?'<div class="coachBubble"><strong>✅ Drill checked off</strong></div><button class="chip" style="margin-top:6px" onclick="morningDrillTick(\''+e.id+'\')">Undo</button>':'<button class="green full" onclick="morningDrillTick(\''+e.id+'\')">✅ I finished this drill</button>')
+  +'<input type="text" value="'+escapeHTML(l['morning_'+e.id+'_note']||'')+'" data-log="morning_'+e.id+'_note" placeholder="Best time, reps or how it felt (optional)" oninput="stageInput(this)" style="margin-top:6px">'
+  +'</div>';
+}
+function morningStats(){
+ let list=[]; try{ list=morningPlanForSession(); }catch(e){}
+ const l=portionLogFor('morning'); const done=list.filter(function(e){return !!l['morning_'+e.id+'_done'];}).length;
+ return {n:list.length,done:done,pct:list.length?Math.round(done/list.length*1000)/10:0,list:list};
+}
+function morningDrillTick(id){
+ const l=portionLogFor('morning'); const k='morning_'+id+'_done';
+ if(l[k]) delete l[k]; else { l[k]=Date.now(); if(!l.morningFirstTick) l.morningFirstTick=Date.now(); }
+ save(); render();
+}
+function morningProgressHTML(){
+ const s=morningStats(); if(!s.n) return '';
+ const need=state.points.train.minPct;
+ return '<div class="inner" style="margin-top:10px"><div class="small"><b>Drills checked off: '+s.done+' of '+s.n+' ('+Math.round(s.pct)+'%)</b></div><div class="lsProg" style="margin:6px 0"><i><u style="width:'+Math.round(s.pct)+'%"></u></i></div><p class="tiny">Check off '+need+'%+ of the drills and finish within '+state.points.train.tolMin+' minutes of the plan to earn full points. Your times are saved so you can watch yourself get faster.</p></div>';
+}
+function trainRecordSave(){
+ const key=localDateKey(); const st=morningStats(); const l=portionLogFor('morning');
+ let planned=45, startMin=null;
+ try{
+  const sched=computeTodaySchedule(); const t=sched.tasks.find(function(x){return x.id==='movement'&&x.trainingFocus==='morning';});
+  if(t) planned=t.nominalDuration||t.duration||45;
+ }catch(e){}
+ const en=(state.scheduleLogs[key]||{}).movement||{};
+ const ft=l.morningFirstTick; const ftMin=ft?(function(){ const d=new Date(ft); return d.getHours()*60+d.getMinutes(); })():null;
+ if(en.actualStart!=null&&(ftMin==null||ftMin-en.actualStart<=15)) startMin=en.actualStart; else if(ftMin!=null) startMin=Math.max(0,ftMin-3);
+ const actual=startMin==null?null:Math.max(0,nowMinutes()-startMin);
+ const tol=state.points.train.tolMin;
+ const timeOk=actual!=null&&Math.abs(actual-planned)<=tol;
+ const fillOk=st.pct>=state.points.train.minPct;
+ const rec={at:Date.now(),day:state.portionDay.morning,drills:st.n,done:st.done,fill:st.pct,planned:planned,actual:actual,timeOk:timeOk,fillOk:fillOk,ok:timeOk&&fillOk,
+  items:st.list.map(function(e){ return {n:e.name,done:!!l['morning_'+e.id+'_done'],note:String(l['morning_'+e.id+'_note']||'').slice(0,60)}; })};
+ const old=state.trainLog[key]; if(!(old&&old.ok&&!rec.ok)) state.trainLog[key]=rec;
+ const P=state.points; if(P.banked[key]!=null) P.banked[key]=pointsDay(key,null).total;
+ try{ evoQueue('day',key); }catch(e){}
+ return state.trainLog[key];
+}
+function trainResultText(r){
+ if(!r) return '';
+ const bits=[]; bits.push(r.done+' of '+r.drills+' drills checked off ('+Math.round(r.fill)+'%)');
+ bits.push(r.actual==null?'no start time was recorded':('took '+r.actual+' min vs '+r.planned+' planned'));
+ return r.ok?'FULL MARKS: '+bits.join(', ')+'. +'+(ptsV('trainBase')+ptsV('trainBonus'))+' points!':'Saved: '+bits.join(', ')+'. +'+ptsV('trainBase')+' points. For the '+ptsV('trainBonus')+' bonus points, check off '+state.points.train.minPct+'%+ of the drills and finish within '+state.points.train.tolMin+' minutes of the plan.';
+}
+
+/* ---------- weekend game blocks: he picks when the earned time is played; it ends by midnight ---------- */
+function gameMinutesForKey(key){ const d=keyToLocalDate(key); return weekendGameMinutes(d)+bonusGameMinutes(key); }
+function gameStartMin(key,m){ // the block's real start, held so it always ends by midnight
+ const b=state.gameBlocks[key]; if(!b||!/^\d{1,2}:\d{2}$/.test(b.start||'')) return null;
+ return Math.max(0,Math.min(parseClock(b.start),1440-m));
+}
+function upcomingWeekendKeys(){
+ const out=[]; const t=new Date(); const w=t.getDay();
+ const mk=function(add){ const d=new Date(t.getFullYear(),t.getMonth(),t.getDate()+add); return localDateKey(d); };
+ if(w===5){ out.push(mk(1),mk(2)); }
+ else if(w===6){ out.push(mk(0),mk(1)); }
+ else if(w===0){ out.push(mk(0)); }
+ return out;
+}
+function blockDays(){ // weekend days he can still place (earned time is final once Friday is graded)
+ const w=new Date().getDay();
+ if(w===5&&!state.nightlyGrades[localDateKey()]) return [];
+ return upcomingWeekendKeys().filter(function(k){
+  if(gameMinutesForKey(k)<=0) return false;
+  const e=((state.scheduleLogs[k]||{}).videoGames)||{}; return e.status!=='completed';
+ });
+}
+function blockDue(){ return blockDays().filter(function(k){ return !state.gameBlocks[k]; }); }
+function blockDefaultStart(m){ return Math.max(0,Math.floor((1380-m)/30)*30); }
+function blockStartOptions(m){
+ const lo=Math.max(0,Math.min(12*60,1440-m)), hi=Math.max(lo,1440-m); const out=[]; for(let s=lo;s<=hi;s+=30) out.push(s); return out;
+}
+let blockDraft={}, blockOnly=null, blockSkipped=false;
+function blockOpen(only){
+ let root=document.getElementById('blockRoot');
+ if(!root){ root=document.createElement('div'); root.id='blockRoot'; document.body.appendChild(root); }
+ blockOnly=(typeof only==='string')?only:null; blockDraft={}; blockRender();
+}
+function blockPick(key,v){ blockDraft[key]=parseInt(v,10); blockRender(); }
+function blockRender(){
+ const root=document.getElementById('blockRoot'); if(!root) return;
+ const keys=blockOnly?[blockOnly]:blockDays();
+ let h='<div class="hypeOv"><div class="hypeIn"><div class="hypeTop"><div><div class="hypeTag">🎮 Pick your game time</div><div class="tiny">Your block ends by midnight.</div></div><button class="chip" onclick="blockClose(true)">Later</button></div>';
+ if(!keys.length) h+='<div class="inner" style="margin-top:12px"><p class="small">There is no game time to place right now.</p></div>';
+ keys.forEach(function(k){
+  const m=gameMinutesForKey(k); const cur=blockDraft[k]!=null?blockDraft[k]:(gameStartMin(k,m)!=null?gameStartMin(k,m):blockDefaultStart(m));
+  const opts=blockStartOptions(m).map(function(s){ return '<option value="'+s+'"'+(s===cur?' selected':'')+'>'+clock12(minToHHMM(s))+' → '+clock12(minToHHMM(s+m))+'</option>'; }).join('');
+  h+='<div class="inner" style="margin-top:12px"><h3 style="margin:0">'+escapeHTML(dkLong(k))+'</h3><p class="small">You earned <b>'+hrsText(m)+'</b> of video games.</p><div class="label">When do you want to play?</div><select onchange="blockPick(\''+k+'\',this.value)">'+opts+'</select><p class="tiny" style="margin-top:6px">Your day is built around this. Chores, school work and meals finish first, then the game block starts and nothing else moves it.</p></div>';
+ });
+ if(keys.length) h+='<button class="green full" style="margin-top:14px" onclick="blockSave()">🔒 Lock in my game time</button>';
+ h+='</div></div>'; root.innerHTML=h;
+}
+function blockSave(){
+ const keys=blockOnly?[blockOnly]:blockDays();
+ keys.forEach(function(k){ const m=gameMinutesForKey(k); const s=blockDraft[k]!=null?blockDraft[k]:(gameStartMin(k,m)!=null?gameStartMin(k,m):blockDefaultStart(m)); state.gameBlocks[k]={start:Math.floor(s/60)+':'+pad2(s%60),at:Date.now()}; });
+ save(); evoDirty=true; blockClose(false);
+}
+function blockClose(skipped){
+ if(skipped) blockSkipped=true;
+ const root=document.getElementById('blockRoot'); if(root) root.innerHTML='';
+ blockOnly=null; render(); v32Chain(2);
+}
+function blockBannerHTML(){
+ const d=blockDue(); if(!d.length) return '';
+ return '<button class="v32Bn hot" onclick="blockOpen()"><span class="v32BnT">🎮 You earned game time!</span><span class="tiny">Pick when you play '+(d.length>1?'Saturday and Sunday':dkLong(d[0]).split(',')[0])+'. Your block ends by midnight.</span></button>';
+}
+function nudgeBannerHTML(){
+ const n=ptsNudge(); if(!n) return '';
+ return '<div class="v32Bn" style="border-color:var(--orange)"><span class="v32BnT">💰 Your points are stacked high</span><span class="tiny">Spend at least '+n.must+' points this weekend (Grades → My Bonus Points).</span></div>';
+}
+function v32BannersHTML(){ let h=''; try{ h+=blockBannerHTML()+catchBannerHTML()+nudgeBannerHTML(); }catch(e){ console.error('v32Banners',e); } return '<div id="v32Banners">'+h+'</div>'; }
+function v32Fit(){ const el=document.getElementById('v32Banners'); const h=el?Math.round(el.getBoundingClientRect().height):0; document.documentElement.style.setProperty('--bannerH',h+'px'); }
+
+/* ---------- weekend welcome: how the week went compared with last week ---------- */
+function recapKeys(){
+ const t=new Date(); const dow=t.getDay(); const back=(dow===0?6:dow-1); const cur=[],prev=[];
+ for(let i=back;i>=1;i--){ cur.push(dkAgo(i)); prev.push(dkAgo(i+7)); }
+ return {cur:cur,prev:prev};
+}
+function recapData(){
+ const K=recapKeys(); const today=new Date(); const lastWk=new Date(today.getFullYear(),today.getMonth(),today.getDate()-7);
+ const pc=evoRangeStats(K.cur), pp=evoRangeStats(K.prev);
+ const gc=weekGradeSummary(today), gp=weekGradeSummary(lastWk);
+ const sum=function(keys){ return keys.reduce(function(a,k){ try{ return a+pointsDay(k,null).total; }catch(e){ return a; } },0); };
+ const perf=K.cur.filter(function(k){ const s=evoDayStats(k,null); return s.req>=4&&s.cnt===s.req; }).length;
+ return {part:{c:pc.pct,p:pp.pct},grade:{c:gc.avg,p:gp.avg,cl:gc.letter,pl:gp.letter},pts:{c:sum(K.cur),p:sum(K.prev)},perfect:perf,games:weekendGameMinutes(today),any:(pc.pct!=null||gc.avg!=null||sum(K.cur)>0)};
+}
+function recapDue(){ const w=new Date().getDay(); return (w===0||w===6)&&!state.recapSeen[localDateKey()]&&recapData().any; }
+function recapRow(icon,label,cur,prev,fmt,higherBetter){
+ const has=cur!=null; const c=has?fmt(cur):'—', p=(prev!=null)?fmt(prev):'—';
+ let dl='', cls='';
+ if(has&&prev!=null){ const d=cur-prev; if(Math.abs(d)<0.05){ dl='▬ same as last week'; } else { dl=(d>0?'▲ up ':'▼ down ')+fmt(Math.abs(d)); cls=((d>0)===higherBetter)?'#22c55e':'var(--orange)'; } }
+ return '<div class="inner" style="margin-top:10px;text-align:left"><div class="tiny">'+icon+' '+label+'</div><div class="row" style="justify-content:space-between;align-items:flex-end"><div style="font-size:34px;font-weight:900">'+c+'</div><div style="text-align:right"><div class="tiny">Last week</div><b>'+p+'</b></div></div>'+(dl?'<div class="small" style="color:'+cls+';font-weight:800">'+dl+'</div>':'')+'</div>';
+}
+function recapPraise(D){
+ let up=0,dn=0;
+ [[D.part.c,D.part.p],[D.grade.c,D.grade.p],[D.pts.c,D.pts.p]].forEach(function(x){ if(x[0]!=null&&x[1]!=null){ if(x[0]>x[1]+0.05) up++; else if(x[0]<x[1]-0.05) dn++; } });
+ if(up>=2) return ['🔥','Big week. You worked hard and it shows.','You are moving in the right direction in more than one place. That is what getting better looks like.'];
+ if(up===1) return ['💪','Good work this week.','Something went up and you kept stacking. Keep pushing the rest up too.'];
+ if(dn>=2) return ['🧱','New week, new start.','This one was tougher than last week. Champions reset fast. Pick one thing to win on Monday.'];
+ return ['👊','You held steady.','Steady is solid. Now push one number above last week.'];
+}
+function recapOpen(){
+ let root=document.getElementById('recapRoot');
+ if(!root){ root=document.createElement('div'); root.id='recapRoot'; document.body.appendChild(root); }
+ const D=recapData(); const pr=recapPraise(D); const sat=new Date().getDay()===6;
+ const pct=function(v){ return Math.round(v)+'%'; }, st=function(v){ return v.toFixed(2)+' ★'; }, pt=function(v){ return fmtPts(v); };
+ const due=blockDue();
+ root.innerHTML='<div class="hypeOv"><div class="hypeIn" style="text-align:center"><div class="hypeBig" style="font-size:64px;margin-top:10px">'+pr[0]+'</div><h1 style="margin:6px 0">'+(sat?'Happy Saturday, RB!':'Happy Sunday, RB!')+'</h1><p class="small"><b>'+pr[1]+'</b></p><p class="small">You did a great job. You worked hard. Here is how your week went.</p>'
+  +recapRow('🎯','Participation (cards on time)',D.part.c,D.part.p,pct,true)
+  +recapRow('⭐','Grade from Mom & Dad (average)',D.grade.c,D.grade.p,st,true)
+  +recapRow('🏆','Points you earned this week',D.pts.c,D.pts.p,pt,true)
+  +(D.perfect?'<p class="small" style="margin-top:12px">Perfect days this week: <b>'+D.perfect+'</b> 🌟</p>':'')
+  +(D.games>0?'<div class="coachBubble" style="margin-top:12px"><strong>🎮 You earned '+hrsText(D.games)+' of video games each weekend day</strong><p class="small">'+(due.length?'Next you will pick when you play.':'Your game blocks are on your schedule.')+'</p></div>':'')
+  +'<p class="small" style="margin-top:12px">'+pr[2]+'</p>'
+  +'<button class="gold full" style="margin-top:14px" onclick="recapClose()">Let’s go</button></div></div>';
+}
+function recapClose(){
+ state.recapSeen[localDateKey()]=Date.now(); Object.keys(state.recapSeen).forEach(function(k){ if(k<dkAgo(40)) delete state.recapSeen[k]; }); save();
+ const root=document.getElementById('recapRoot'); if(root) root.innerHTML='';
+ v32Chain(1);
+}
+
+/* ---------- sequence after he enters the app: weekend welcome → pick game blocks → make-up meal logs ---------- */
+function v32Chain(step){
+ try{
+  if(step<=0&&recapDue()){ recapOpen(); return; }
+  if(step<=1&&!blockSkipped&&blockDue().length){ blockOpen(); return; }
+  if(step<=2&&state.catchup.introDay!==localDateKey()&&catchList().length){ state.catchup.introDay=localDateKey(); save(); catchOpen(true); return; }
+ }catch(e){ console.error('v32Chain',e); }
+}
+function v32AfterEntry(){ setTimeout(function(){ v32Chain(0); },600); }
+
+/* ---------- parent: answer log, training log, rewards and point settings ---------- */
+function answersBoxHTML(){
+ const days=[]; for(let i=0;i<21;i++){ const k=dkAgo(i); if(answersForDay(k).length||trainRecFor(k)||readingRows(k).length) days.push(k); }
+ let h='<p class="small">Every answer he gives in the History test, Character lesson and Film Room is saved here, with the right answer next to anything he missed. Points are only given for right answers. Reading answers (written) and morning training records are here too.</p>';
+ const tot=state.answerLog.length, ok=state.answerLog.filter(function(a){return a.ok;}).length;
+ h+='<div class="inner"><b>'+tot+' answers saved · '+ok+' right ('+(tot?Math.round(ok/tot*100):0)+'%)</b></div>';
+ if(!days.length) return h+'<p class="small" style="margin-top:8px">Nothing saved yet. It fills in as he does his lessons.</p>';
+ h+=days.map(function(k){
+  const A=answersForDay(k); const right=A.filter(function(a){return a.ok;}).length; const tr=trainRecFor(k); const rr=readingRows(k);
+  const groups={}; A.forEach(function(a){ const g=(a.kind==='history'?'🏛️ History':a.kind==='values'?'🌟 Character':'🎬 Film Room')+(a.title?': '+a.title:''); (groups[g]=groups[g]||[]).push(a); });
+  let body=Object.keys(groups).map(function(g){
+   const L=groups[g]; const r=L.filter(function(a){return a.ok;}).length;
+   return '<details class="clean"><summary>'+escapeHTML(g)+' · '+r+' of '+L.length+' right</summary><div class="detailBody">'+L.map(function(a){ return '<div class="inner" style="margin-top:6px"><div class="small">'+(a.ok?'✅':'❌')+' '+escapeHTML(a.q||'')+'</div><div class="tiny">His answer: '+escapeHTML(a.pick||'')+(a.ok?'':' · Right answer: <b>'+escapeHTML(a.right||'')+'</b>')+(a.att>1?' · try '+a.att:'')+' · '+new Date(a.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'</div></div>'; }).join('')+'</div></details>';
+  }).join('');
+  if(rr.length) body+=rr.map(function(r){ return '<details class="clean"><summary>📖 '+escapeHTML(r.name)+' · written answers</summary><div class="detailBody"><div class="tiny">'+escapeHTML(r.book)+' · pages '+r.pages+'</div><div class="small" style="margin-top:6px"><b>Synopsis:</b> '+escapeHTML(r.synopsis)+'</div>'+r.qa.map(function(x){ return '<div class="small" style="margin-top:6px"><b>'+escapeHTML(x[0])+'</b><br>'+escapeHTML(x[1])+'</div>'; }).join('')+'</div></details>'; }).join('');
+  if(tr) body+='<details class="clean"><summary>⚡ Morning training · '+(tr.ok?'full marks':'saved')+'</summary><div class="detailBody"><div class="small">'+tr.done+' of '+tr.drills+' drills checked ('+Math.round(tr.fill)+'%) · '+(tr.actual==null?'no timer':tr.actual+' min vs '+tr.planned+' planned')+'</div>'+(tr.items||[]).filter(function(x){return x.done||x.note;}).map(function(x){ return '<div class="tiny">'+(x.done?'✅':'⬜')+' '+escapeHTML(x.n)+(x.note?' — '+escapeHTML(x.note):'')+'</div>'; }).join('')+'</div></details>';
+  return '<div class="inner" style="margin-top:8px"><b>'+dkLabel(k)+'</b>'+(A.length?'<span class="tiny"> · '+right+' of '+A.length+' answers right</span>':'')+body+'</div>';
+ }).join('');
+ return h;
+}
+function trainRecFor(k){ return state.trainLog[k]||null; }
+function readingRows(k){
+ const out=[]; const log=state.scheduleLogs[k]||{};
+ ['reading','indepReading'].forEach(function(id){
+  const e=log[id]; if(!e||(!e.synopsis&&!e.comp)) return;
+  let qs=[]; try{ qs=readingQuestionsFor(keyToLocalDate(k)); }catch(err){}
+  const rl=e.readLog||{};
+  out.push({name:id==='reading'?'Reading':'Independent reading',book:rl.book||'',pages:readPages(rl),synopsis:e.synopsis||'(none)',qa:qs.map(function(q){ return [q.q||q.text||q.question||q.id,(e.comp||{})[q.id]||'(no answer)']; })});
+ });
+ return out;
+}
+function rewardsBoxHTML(){
+ const R=state.rewards;
+ let h='<p class="small">The shop he sees in Grades → My Bonus Points. You set the points price. Wishes he adds show up here for you to price or decline.</p>';
+ const pend=R.wishes.filter(function(w){return w.status==='pending';});
+ h+='<div class="label">Wish list waiting for you ('+pend.length+')</div>'+(pend.map(function(w){ return '<div class="inner" style="margin-top:6px"><b class="small">'+escapeHTML(w.name)+'</b>'+(w.price?' <span class="tiny">about $'+w.price+'</span>':'')+(w.note?'<div class="tiny">'+escapeHTML(w.note)+'</div>':'')+'<div class="row" style="gap:6px;margin-top:6px"><input type="number" inputmode="numeric" id="rwPrice_'+w.id+'" value="'+rwSuggestCost(w.price)+'" style="flex:1"><button class="green" onclick="rwWishDecide(\''+w.id+'\',true)">Approve</button><button class="orange" onclick="rwWishDecide(\''+w.id+'\',false)">Decline</button></div><div class="tiny">Points price (a suggestion is filled in: $1 ≈ 100 points).</div></div>'; }).join('')||'<p class="tiny">Nothing waiting.</p>');
+ const appr=R.wishes.filter(function(w){return w.status==='approved';});
+ if(appr.length) h+='<div class="label" style="margin-top:10px">Approved wishes</div>'+appr.map(function(w){ return '<div class="checkItem"><span class="small">'+escapeHTML(w.name)+' · '+w.cost+' pts</span><button class="chip" onclick="rwWishDecide(\''+w.id+'\',false)">Remove</button></div>'; }).join('');
+ const open=R.claims.filter(function(c){return c.status==='open';});
+ h+='<div class="label" style="margin-top:10px">Claimed, waiting to be handed over ('+open.length+')</div>'+(open.map(function(c){ return '<div class="inner" style="margin-top:6px"><b class="small">🎁 '+escapeHTML(c.name)+'</b> <span class="tiny">'+c.cost+' pts · '+new Date(c.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+'</span><div class="grid" style="margin-top:6px"><button class="green" onclick="rwClaimSet(\''+c.id+'\',\'given\')">Handed over</button><button class="orange" onclick="rwClaimSet(\''+c.id+'\',\'void\')">Cancel and refund</button></div></div>'; }).join('')||'<p class="tiny">Nothing waiting.</p>');
+ h+='<div class="label" style="margin-top:12px">Your menu</div>'+R.menu.map(function(m,i){ return '<div class="inner" style="margin-top:6px"><input type="text" value="'+escapeHTML(m.name)+'" onchange="rwMenuSet('+i+',\'name\',this.value)"><div class="row" style="gap:6px;margin-top:6px"><input type="number" inputmode="numeric" value="'+m.cost+'" onchange="rwMenuSet('+i+',\'cost\',this.value)" style="flex:1"><button class="chip" onclick="rwMenuSet('+i+',\'on\',null)">'+(m.on===false?'Off':'On')+'</button><button class="chip" onclick="rwMenuDel('+i+')">✕</button></div></div>'; }).join('');
+ h+='<div class="inner" style="margin-top:8px"><input type="text" id="rwMenuName" placeholder="New reward (for example: Chick-fil-A trip)"><input type="number" inputmode="numeric" id="rwMenuCost" placeholder="Points price" style="margin-top:6px"><button class="gold full" style="margin-top:8px" onclick="rwMenuAdd()">Add to the menu</button></div>';
+ const hist=R.claims.filter(function(c){return c.status!=='open';}).slice(-8).reverse();
+ if(hist.length) h+='<div class="label" style="margin-top:12px">Past claims</div>'+hist.map(function(c){ return '<div class="checkItem"><span class="small">'+escapeHTML(c.name)+' · '+c.cost+' pts</span><span class="tiny">'+(c.status==='given'?'handed over':'cancelled, refunded')+'</span></div>'; }).join('');
+ return h;
+}
+function rwWishDecide(id,ok){
+ const w=state.rewards.wishes.find(function(x){return x.id===id;}); if(!w) return;
+ if(ok){ const c=parseInt((document.getElementById('rwPrice_'+id)||{}).value,10); if(!(c>0)){ alert('Type a points price first.'); return; } w.cost=c; w.status='approved'; } else w.status='declined';
+ save(); render();
+}
+function rwClaimSet(id,status){
+ const c=state.rewards.claims.find(function(x){return x.id===id;}); if(!c) return; c.status=status;
+ if(status==='void'&&c.kind==='wish'){ const w=state.rewards.wishes.find(function(x){return x.id===c.ref;}); if(w) w.status='approved'; }
+ save(); render();
+}
+function rwMenuSet(i,k,v){ const m=state.rewards.menu[i]; if(!m) return; if(k==='on') m.on=(m.on===false); else if(k==='cost') m.cost=Math.max(0,parseInt(v,10)||0); else m.name=String(v||'').slice(0,80); save(); render(); }
+function rwMenuDel(i){ state.rewards.menu.splice(i,1); save(); render(); }
+function rwMenuAdd(){
+ const n=((document.getElementById('rwMenuName')||{}).value||'').trim(), c=parseInt((document.getElementById('rwMenuCost')||{}).value,10);
+ if(!n||!(c>0)){ alert('Type a name and a points price.'); return; }
+ state.rewards.menu.push({id:'m'+Date.now(),name:n.slice(0,80),cost:c,on:true}); save(); render();
+}
+function pointsBoxHTML(){
+ const sched=computeTodaySchedule(); const P=state.points;
+ let h='<div class="inner"><b>Balance: '+fmtPts(pointsBalance(sched))+' points</b><div class="tiny">Earned '+fmtPts(pointsEarned(sched))+' · adjustments '+pointsAdjTotal()+' · spent '+pointsSpent()+'</div></div>';
+ h+='<div class="label" style="margin-top:8px">Rates (points for 10 minutes)</div><div class="grid"><div><div class="tiny">📞 Phone call</div><input type="number" inputmode="numeric" min="1" value="'+P.rate.call+'" onchange="ptsSetRate(\'call\',this.value)"></div><div><div class="tiny">🎮 Video games</div><input type="number" inputmode="numeric" min="1" value="'+P.rate.game+'" onchange="ptsSetRate(\'game\',this.value)"></div></div>';
+ const f=function(label,k,val,min,max){ return '<div><div class="tiny">'+label+'</div><input type="number" inputmode="decimal" min="'+min+'" max="'+max+'" value="'+val+'" onchange="ptsSetV(\''+k+'\',this.value)"></div>'; };
+ h+='<details class="clean" style="margin-top:10px"><summary>What each thing is worth (ranked)</summary><div class="detailBody"><p class="tiny">Biggest first. Weekends count double. Changing a number only changes points from now on for days that are not banked yet.</p><div class="grid">'
+  +f('⭐ Grade (top, 4.5★)','gradeMax',ptsV('gradeMax'),1,100)+f('🍽️ Each meal (on time)','meal',ptsV('meal'),0,20)+f('🍽️ All 5 meals bonus','mealAll',ptsV('mealAll'),0,50)+f('⚡ Training: finish','trainBase',ptsV('trainBase'),0,50)+f('⚡ Training: full-marks bonus','trainBonus',ptsV('trainBonus'),0,50)+f('🎬 Film (max)','filmMax',ptsV('filmMax'),0,50)+f('🗂 Each card on time','card',ptsV('card'),0,10)+f('🌟 Perfect day bonus','perfect',ptsV('perfect'),0,50)
+  +'</div><div class="label" style="margin-top:8px">Morning training bonus rules</div><div class="grid">'+f('Drills checked off (%)','tr_minPct',P.train.minPct,50,100)+f('Time within (minutes)','tr_tolMin',P.train.tolMin,1,60)+'</div></div></details>';
+ h+='<details class="clean" style="margin-top:10px"><summary>Weekend limits</summary><div class="detailBody"><p class="tiny">He can save up any amount. These limit what he can <b>buy</b> for one weekend.</p><div class="grid">'+f('Games (minutes)','cp_game',P.cap.game,30,1440)+f('Phone (minutes)','cp_phone',P.cap.phone,10,1440)+f('Warn when within (points)','cp_nudge',P.cap.nudge,0,500)+f('Must spend (points)','cp_mustSpend',P.cap.mustSpend,0,2000)+'</div></div></details>';
+ h+='<div class="label" style="margin-top:8px">Give or take points</div><div class="grid"><input type="number" inputmode="numeric" id="ptsAdjN" placeholder="Points"><input type="text" id="ptsAdjNote" placeholder="Reason"></div><div class="grid" style="margin-top:6px"><button class="green" onclick="ptsAdjust(1)">+ Add</button><button class="orange" onclick="ptsAdjust(-1)">− Take</button></div>';
+ const vs=P.vouchers.slice().reverse().slice(0,12).map(function(v){
+  return '<div class="inner" style="margin-top:6px"><b>'+ptsVoucherLabel(v)+'</b><div class="tiny">'+v.cost+' points · '+(v.status==='open'?'open':(v.status==='used'?'used':'cancelled and refunded'))+' · '+new Date(v.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+'</div>'
+   +(v.status==='open'?'<div class="grid" style="margin-top:6px">'+(v.type==='call'?'<button class="green" onclick="ptsVoucherSet(\''+v.id+'\',\'used\')">Mark used</button>':'<span></span>')+'<button class="orange" onclick="ptsVoucherSet(\''+v.id+'\',\'void\')">Cancel and refund</button></div>':'')+'</div>';
+ }).join('');
+ h+='<div class="label" style="margin-top:10px">Vouchers</div>'+(vs||'<p class="small">Nothing cashed in yet.</p>');
+ const days=[]; for(let i=0;i<7;i++){ const k=dkAgo(i); if(k<P.start) break; const d=pointsDay(k,i===0?sched:null); days.push('<div class="checkItem"><span>'+dkLabel(k)+'</span><b>'+fmtPts(d.total)+'</b></div>'); }
+ h+='<div class="label" style="margin-top:10px">Points earned, last 7 days</div>'+(days.join('')||'<p class="small">Starts today.</p>');
+ const adj=P.adj.slice().reverse().slice(0,8).map(function(a){ return '<div class="checkItem"><span>'+(a.pts>0?'+':'')+a.pts+' · '+escapeHTML(a.note||'adjustment')+'</span><span class="tiny">'+new Date(a.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+'</span></div>'; }).join('');
+ if(adj) h+='<div class="label" style="margin-top:10px">Adjustments</div>'+adj;
+ return h;
+}
+function ptsSetV(k,v){
+ const n=Number(v); if(!isFinite(n)||n<0) { render(); return; }
+ const P=state.points;
+ if(k.indexOf('tr_')===0) P.train[k.slice(3)]=Math.max(1,Math.round(n));
+ else if(k.indexOf('cp_')===0) P.cap[k.slice(3)]=Math.max(0,Math.round(n));
+ else P.v[k]=n;
+ save(); render();
+}
+
+/* ---------- small style add-ons ---------- */
+(function(){
+ const st=document.createElement('style'); st.id='v32css';
+ st.textContent='.v32Toast{position:fixed;top:10px;left:10px;right:10px;z-index:9800;display:flex;gap:8px;align-items:center;background:#1d1306;border:1px solid var(--gold);color:#fff;border-radius:14px;padding:10px 12px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.5)}.v32Toast span{flex:1}@media(max-height:720px){.todayFeed .feedCard{min-height:max(150px,calc(220px - var(--bannerH,0px)))}}#v32Banners .v32Bn{margin:4px 0}.v32Bn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:7px 10px;border-radius:14px;border:1px solid var(--gold);background:rgba(255,200,0,.08);color:inherit;font:inherit}.v32Bn.hot{background:rgba(239,68,68,.18);border-color:#ef4444}';
+ document.head.appendChild(st);
+})();
 
 boot();
 </script>
