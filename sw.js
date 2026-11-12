@@ -1,7 +1,7 @@
 // Jr Level 13 Athlete Hub — service worker
 // Bump CACHE_NAME any time index.html/approver.html or the icons change so
 // devices pick up the new version instead of serving a stale offline copy.
-const CACHE_NAME = 'jr-level13-shell-v32-points-rewards-weekends';
+const CACHE_NAME = 'jr-level13-shell-v34-extra-mile-integrity';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   './football-data.js',
   './football-data-positions.js',
   './football-formations.js',
+  './football-playcalls.js',
   './schedule-guides.js',
   './game-schedule.js',
   './black-history.js',
@@ -47,6 +48,7 @@ self.addEventListener('fetch', (event) => {
   // cross-origin request — only the app shell itself.
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.searchParams.has('clk')) return; // v34: clock check must hit the network
 
   // Network-first for the HTML pages (both index.html and approver.html)
   // so a field-side edit/update shows up as soon as there's signal; falls

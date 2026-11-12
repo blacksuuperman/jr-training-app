@@ -98,11 +98,11 @@ button.active,a.active,.gold{background:var(--accent);color:var(--buttonText)}
   .bottomNav{grid-template-columns:1fr 1fr 1fr 1fr 1fr}.bottomNav button{font-size:9px;padding:5px 1px}
 }
 /* ===== v23 ===== */
-.bottomNav{grid-template-columns:repeat(6,1fr)}
+.bottomNav{grid-template-columns:repeat(7,1fr)}
 .bottomNav button.nvB{flex-direction:column;gap:2px;line-height:1.1;padding:4px 1px;min-height:46px}
 .bottomNav button .nvI{font-size:17px;line-height:1}
 .bottomNav button .nvT{font-size:9.5px;font-weight:900;letter-spacing:-.01em}
-@media(max-width:640px){body{padding-bottom:176px}.bottomNav{grid-template-columns:repeat(6,1fr)}.bottomNav button.nvB{font-size:9px;padding:4px 0}}
+@media(max-width:640px){body{padding-bottom:176px}.bottomNav{grid-template-columns:repeat(7,1fr)}.bottomNav button.nvB{font-size:9px;padding:4px 0}}
 .timerBar{bottom:calc(124px + env(safe-area-inset-bottom))}
 .evoStrip{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:12px;background:#0d0d14;border:1px solid var(--line);font-size:12px;font-weight:800;min-height:32px;cursor:pointer;color:#fff}
 .evoStrip .evoP{flex:0 0 auto;color:var(--accent)}
@@ -339,6 +339,9 @@ body.timerFlash{animation:flashPulse .7s ease}
 .frDot{width:8px;height:8px;border-radius:50%;background:#33343f}
 .frDot.done{background:var(--green)}
 .frDot.wrongDot{background:var(--red)}
+.frDot.revDot{outline:2px solid var(--purple);outline-offset:1px}
+.frStageBadge.review{background:color-mix(in srgb,var(--purple) 30%,transparent);color:var(--purple)}
+.frBlockBanner{margin:10px 0 4px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--blue) 14%,transparent);font-size:13px;font-weight:700}
 .frDot.now{background:var(--accent);transform:scale(1.3)}
 .frNote{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:13px;color:var(--muted)}
 .frTracks{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
@@ -444,6 +447,7 @@ a.frLink{text-decoration:none;color:#fff;display:inline-flex;align-items:center;
   <div id="screen_settings" class="card screen"></div>
   <div id="screen_filmRoom" class="card screen"></div>
   <div id="screen_grades" class="card screen"></div>
+  <div id="screen_lockedIn" class="card screen"></div>
   <div id="screen_parent" class="card screen"></div>
 </div>
 
@@ -463,12 +467,14 @@ a.frLink{text-decoration:none;color:#fff;display:inline-flex;align-items:center;
   <button class="nvB" id="navFilmRoom" onclick="showScreen('filmRoom')"><span class="nvI">🎥</span><span class="nvT">Film Room</span></button>
   <button class="nvB" id="navNutrition" onclick="showScreen('nutrition')"><span class="nvI">🍽️</span><span class="nvT">Nutrition</span></button>
   <button class="nvB" id="navGrades" onclick="showScreen('grades')"><span class="nvI">⭐</span><span class="nvT">Grades</span></button>
+  <button class="nvB" id="navLockedIn" onclick="showScreen('lockedIn')"><span class="nvI">📹</span><span class="nvT">Locked In</span></button>
   <button class="nvB" id="navParent" onclick="showScreen('parent')"><span class="nvI">🔐</span><span class="nvT">Parent</span></button>
 </div>
 
 <script src="football-data.js"></script>
 <script src="football-data-positions.js"></script>
 <script src="football-formations.js"></script>
+<script src="football-playcalls.js"></script>
 <script src="schedule-guides.js"></script>
 <script src="game-schedule.js"></script>
 <script src="black-history.js"></script>
@@ -489,7 +495,7 @@ const DAYS_TOTAL=30;
 // must survive every future update instead of getting wiped. Any new state
 // field a future round adds gets backfilled by an explicit migration line
 // below (state.x = state.x || ...) instead of relying on a full reset.
-const BUILD_VERSION='v32-points-rewards-weekends';
+const BUILD_VERSION='v34-extra-mile-integrity';
 const FORCE_RESET_ON_UPDATE=false;
 const baseWeight=0;
 
@@ -810,7 +816,7 @@ state.skipped = state.skipped || {};
 state.checkinDraft = state.checkinDraft || {};
 state.checkinHistory = state.checkinHistory || [];
 state.lastCheckinAt = state.lastCheckinAt || 0;
-if(!['today','home','morning','strength','touches','nutrition','dadtalk','settings','filmRoom'].includes(state.screen)) state.screen='today';
+if(!['today','home','morning','strength','touches','nutrition','dadtalk','settings','filmRoom','lockedIn'].includes(state.screen)) state.screen='today';
 state.scheduleLogs = state.scheduleLogs || {};
 state.dayTypeOverrides = state.dayTypeOverrides || {};
 state.trainerSuspended = !!state.trainerSuspended;
@@ -887,6 +893,13 @@ state.points = (state.points&&typeof state.points==='object') ? state.points : {
  if(!(P.train.tolMin>=1)) P.train.tolMin=12;
 })();
 state.rewards = (state.rewards&&typeof state.rewards==='object') ? state.rewards : {};
+// v34: Extra Mile, job board, audit log, clock check
+exEnsure();
+// v33: Locked In videos Dad adds, and parent-edited cheat-sheet wording
+state.lockedIn = (state.lockedIn&&typeof state.lockedIn==='object') ? state.lockedIn : {};
+if(!Array.isArray(state.lockedIn.videos)) state.lockedIn.videos=[];
+if(!state.lockedIn.seen||typeof state.lockedIn.seen!=='object') state.lockedIn.seen={};
+state.pcTerms = (state.pcTerms&&typeof state.pcTerms==='object') ? state.pcTerms : {};
 if(!Array.isArray(state.rewards.menu)) state.rewards.menu=[
  {id:'m_drink',name:'A drink I pick (store or drive-thru)',cost:120,on:true},
  {id:'m_snack',name:'A snack I pick',cost:200,on:true},
@@ -3047,6 +3060,7 @@ function baseDayType(d=new Date()){
  const dow=d.getDay();
  const pat=(state.weekPattern && WEEK_PATTERN_CHOICES.includes(state.weekPattern[dow]) && state.weekPattern[dow]) || DEFAULT_WEEK_PATTERN[dow];
  if(pat==='trainerDay' && state.trainerSuspended) return 'homeDevelopment';
+ if(pat==='gameDay' && !(state.season&&state.season.on)) return 'normalHome'; // v34: football season is over
  return pat;
 }
 function resolvedDayType(d=new Date()){
@@ -3300,7 +3314,7 @@ function homeDevelopmentDayTasks(d){ return normalHomeDayTasks(asDate(d),true); 
 
 function trainerDayTasks(d){
  d=asDate(d);
- const ti=state.trainerInfo;
+ const ti=Object.assign({},state.trainerInfo,{start:trainStartFor(d)});
  const startMin=parseClock(ti.start);
  const leaveMin=startMin-ti.driveMinutes-5;
  const endMin=startMin+ti.durationMin;
@@ -3626,7 +3640,8 @@ function computeTodaySchedule(baseDate=new Date()){
  function lockedTiming(t,entry){
   if(entry.status==='completed'){
    const schedStart=entry.actualStart!=null?entry.actualStart:parseClock(t.start);
-   const finish=entry.actualFinish!=null?entry.actualFinish:schedStart+(entry.dur||t.duration);
+   let finish=entry.actualFinish!=null?entry.actualFinish:schedStart+(entry.dur||t.duration);
+   if(entry.stretch&&entry.stretch.until>finish) finish=entry.stretch.until; // v34: finishing early does not pull the day forward; the spare minutes are Stretch time
    return {schedStart,finish};
   }
   const schedStart=entry.actualStart;
@@ -3775,6 +3790,7 @@ function openCompleteRating(taskId){ if(evoPre(taskId,{soft:true})===false) retu
 function chooseDifficulty(d){ pendingDifficulty=d; render(); }
 function cancelCompleteRating(){ pendingCompleteTaskId=null; pendingDifficulty=null; render(); }
 function startScheduleTask(taskId){
+ { const blk=v34SeqBlock(taskId); if(blk){ auditLog('start',taskId,blk); save(); alert(blk); render(); return; } }
  const tt=evoTaskObj(taskId);
  const e=scheduleEntry(taskId);
  e.status='inProgress';
@@ -3800,6 +3816,7 @@ function submitTaskCompletion(help){
  e.status='completed';
  e.actualFinish=nowMinutes();
  if(e.actualStart==null) e.actualStart=e.actualFinish;
+ v34AuditFinish(evoTid,e);
  e.difficulty=pendingDifficulty;
  e.help=help;
  if(def && def.completionType==='academic') e.sub=def.sub;
@@ -3812,11 +3829,12 @@ function quickComplete(taskId){
  const e=scheduleEntry(taskId);
  e.status='completed'; e.actualFinish=nowMinutes();
  if(e.actualStart==null) e.actualStart=e.actualFinish;
+ v34AuditFinish(taskId,e);
  evoPost(taskId,evoSnap);
  save(); render();
 }
-function skipScheduleTask(taskId){ const e=scheduleEntry(taskId); e.status='skipped'; save(); render(); }
-function reopenScheduleTask(taskId){ const e=scheduleEntry(taskId); e.status='notStarted'; delete e.actualStart; delete e.actualFinish; e.approved=false; e.awaitingReview=false; e.correctionNeeded=null; e.escalated=false; delete e.correctionSetAt; e.timeoutPenaltyApplied=false; evoOnReopen(taskId); save(); render(); }
+function skipScheduleTask(taskId){ if(!v34Guard('skip this card')) return; auditLog('skip',taskId,'Skipped '+((evoTaskObj(taskId)||{}).name||taskId)); const e=scheduleEntry(taskId); e.status='skipped'; save(); render(); }
+function reopenScheduleTask(taskId){ if(!v34Guard('reopen this card')) return; auditLog('reopen',taskId,'Reopened '+((evoTaskObj(taskId)||{}).name||taskId)); const e=scheduleEntry(taskId); e.status='notStarted'; delete e.actualStart; delete e.actualFinish; e.approved=false; e.awaitingReview=false; e.correctionNeeded=null; e.escalated=false; delete e.correctionSetAt; e.timeoutPenaltyApplied=false; evoOnReopen(taskId); save(); render(); }
 
 function saveAcademicScore(taskId,sub){
  const input=document.getElementById('academicScoreInput_'+taskId);
@@ -4583,7 +4601,7 @@ function filmTaskHTML(t){
  const scoreLine=fs0.done?'<div class="coachBubble" style="margin-top:8px"><strong>Today’s Film Study score: '+fs0.right+' of '+fs0.den+' = '+Math.round(fs0.pct)+'%</strong><p class="tiny">This is '+evoWeights().raw.film+'% of your overall grade. It is already in the grade at the bottom of the screen.</p></div>':'<div class="coachBubble" style="margin-top:8px"><strong>🎯 Your Film Study score counts '+evoWeights().raw.film+'% of your grade</strong><p class="tiny">Right answers out of the questions in the session. Unanswered questions count as misses, so finish the whole session.</p></div>';
  return '<div class="inner"><h3>🎬 Film Study</h3>'+scoreLine+'<p class="small">Learn to read offenses and defenses like a coach: formations, fronts, shells, and the pro lingo for your position.</p>'
   +'<p class="small">'+(pos?'Position focus: <b>'+escapeHTML(pos)+'</b>. ':'')+prog+'</p>'
-  +bulletsHTML(['Teaching cards first — read the whole card.','Then the questions: a wrong answer is marked and the app sends you a helper question.','Use hints when you need them; honest answers build the scouting report.'])
+  +bulletsHTML(['Teaching cards first — read the whole card. Every question part starts with a learning part.','A wrong answer is marked but NOT explained — you get a second try at the end for half credit.','Use hints when you need them; honest answers build the scouting report.'])
   +'<button class="gold full" style="margin-top:8px" onclick="showScreen(\'filmRoom\')">Open the Film Room</button></div>'+ctl;
 }
 
@@ -4939,6 +4957,7 @@ const PICKER_TYPES=[['normalHome','🏠','Home'],['trainerDay','🏋️','Traini
 function pickDayType(k){
  const base=baseDayType(), cur=resolvedDayType();
  if(k===cur) return;
+ if(k==='gameDay'&&!seasonOn()){ alert('Football season is over. A parent can turn it back on in Parent → Season & training.'); return; }
  if(!approvalsUnlocked){
   const c=window.prompt('Parent code to change today’s plan:');
   if(c===null) return;
@@ -4949,11 +4968,11 @@ function pickDayType(k){
 }
 function dayTypePickerHTML(cur){
  let info='';
- if(cur==='trainerDay') info='🏋️ Be there at <b>'+clock12(state.trainerInfo.start)+'</b>';
+ if(cur==='trainerDay') info='🏋️ Be there at <b>'+clock12(trainStartFor())+'</b>';
  else if(cur==='practiceDay') info='🏈 Be there at <b>'+clock12(state.practiceInfo.start)+'</b>';
  else if(cur==='gameDay') info='🏟️ Team arrival <b>'+clock12(state.gameInfo.teamArrival)+'</b>';
  if(isRecoveryMorning()) info+=(info?' • ':'')+'🚿 Recovery shower this morning';
- const chips=PICKER_TYPES.map(p=>'<button class="chip dtChip '+(cur===p[0]?'on':'')+'" onclick="pickDayType(\''+p[0]+'\')">'+p[1]+' '+p[2]+'</button>').join('');
+ const chips=PICKER_TYPES.map(p=>{ const off=(p[0]==='gameDay'&&!seasonOn()); return '<button class="chip dtChip '+(cur===p[0]?'on':'')+'" '+(off?'disabled style="opacity:.35" title="Football season is over" ':'')+'onclick="pickDayType(\''+p[0]+'\')">'+p[1]+' '+p[2]+(off?' (off-season)':'')+'</button>'; }).join('');
  return '<div class="dtBar"><span class="tiny">Today is a:</span>'+chips+'</div>'+(info?'<div class="tiny" style="margin-bottom:6px">'+info+'</div>':'');
 }
 
@@ -5050,7 +5069,7 @@ function buildMomSpec(){
  const T=state.gradeTiers;
  return {
   app:'Jr Level 13 Athlete Hub', build:BUILD_VERSION, generated:localDateKey(),
-  arriveTimes:{trainingDay:state.trainerInfo.start,practiceDay:state.practiceInfo.start,gameTeamArrival:state.gameInfo.teamArrival},
+  arriveTimes:{trainingDay:trainStartFor(),practiceDay:state.practiceInfo.start,gameTeamArrival:state.gameInfo.teamArrival},
   weekPattern:pattern,
   dayPicker:['normalHome','trainerDay','practiceDay','gameDay'],
   showers:{morning:'None, except the morning after a practice day or game day (recovery shower).',other:'All other showers happen right after training or practice.'},
@@ -5796,6 +5815,8 @@ function renderToday(){
 }
 
 function setDayTypeOverride(val){
+ if(!v34Guard('change today’s plan')) { render(); return; }
+ auditLog('daytype',null,'Today set to '+(val||'automatic'));
  const key=localDateKey();
  if(val) state.dayTypeOverrides[key]=val; else delete state.dayTypeOverrides[key];
  save(); render();
@@ -5833,7 +5854,7 @@ function adminScheduleHTML(){
  return v21AdminHTML()+`<div class="inner"><h3>Today's Day Type</h3><p class="small">Auto-detected: <b>${DAY_TYPE_LABELS[baseDayType()]}</b>. Override just for today if needed (sick, travel, special event).</p>
  <select onchange="setDayTypeOverride(this.value)">
  <option value="">Use automatic (${DAY_TYPE_LABELS[baseDayType()]})</option>
- ${['normalHome','trainerDay','practiceDay','gameDay','homeDevelopment','saturday','sunday','sick','travel','special'].map(k=>`<option value="${k}" ${overrideVal===k?'selected':''}>${DAY_TYPE_LABELS[k]}</option>`).join('')}
+ ${['normalHome','trainerDay','practiceDay','gameDay','homeDevelopment','saturday','sunday','sick','travel','special'].map(k=>`<option value="${k}" ${overrideVal===k?'selected':''} ${(k==='gameDay'&&!seasonOn())?'disabled':''}>${DAY_TYPE_LABELS[k]}</option>`).join('')}
  </select></div>
  <div class="inner"><h3>Trainer Suspended This Week</h3><p class="small">Turns Wednesday and Friday into Home Development Days instead of Trainer Days. Turn off once trainer sessions resume.</p>
  <button class="full ${state.trainerSuspended?'active':''}" onclick="toggleTrainerSuspended()">${state.trainerSuspended?'Trainer Suspended — Tap To Resume':'Trainer Active — Tap To Suspend'}</button></div>
@@ -5884,7 +5905,7 @@ function setJustAthlete(){
  state.posMode='hybrid'; state.offPos=''; state.defPos='';
  save(); render();
 }
-const screenRenderers={today:renderToday,home:renderHome,morning:renderMorning,strength:renderStrength,touches:renderTouches,nutrition:renderNutrition,dadtalk:renderDadTalk,settings:renderSettings,filmRoom:renderFilmRoom,grades:renderGrades,parent:renderParent};
+const screenRenderers={today:renderToday,home:renderHome,morning:renderMorning,strength:renderStrength,touches:renderTouches,nutrition:renderNutrition,dadtalk:renderDadTalk,settings:renderSettings,filmRoom:renderFilmRoom,grades:renderGrades,lockedIn:renderLockedIn,parent:renderParent};
 // Perf note: only the screen the athlete is actually looking at gets rebuilt.
 // The other seven stay untouched until he navigates to them (they always
 // redraw fresh from state at that point, so nothing goes stale).
@@ -5948,6 +5969,7 @@ function render(){
  save();
  try{ evoAfterRender(); }catch(err){ console.error('evoAfterRender',err); }
  try{ v32Fit(); }catch(err){}
+ try{ v33Nav(); }catch(err){}
 }
 function toggleMusic(){
  state.musicOpen=!state.musicOpen;save();
@@ -6504,6 +6526,11 @@ if(typeof FM_SUBSCORE_GROUPS!=='undefined'){
  Object.keys(FM_SUBSCORE_GROUPS).forEach(k=>{ FR_SUBSCORE_GROUPS[k]=FM_SUBSCORE_GROUPS[k]; FR_SUBSCORE_LABELS[k]=FM_SUBSCORE_LABELS[k]; });
  Object.keys(FR_SUBSCORE_TRACKS).forEach(t=>{ Object.keys(FM_SUBSCORE_GROUPS).forEach(k=>{ if(FR_SUBSCORE_TRACKS[t].indexOf(k)===-1) FR_SUBSCORE_TRACKS[t].push(k); }); });
 }
+if(typeof PC_SUBSCORE_GROUPS!=='undefined'){
+ Object.keys(PC_SUBSCORE_GROUPS).forEach(k=>{ FR_SUBSCORE_GROUPS[k]=PC_SUBSCORE_GROUPS[k]; FR_SUBSCORE_LABELS[k]=PC_SUBSCORE_LABELS[k]; });
+ FR_SUBSCORE_TRACKS.RB.push('playCallsRead','playCallsRB'); FR_SUBSCORE_TRACKS.LB.push('playCallsRead','playCallsLB');
+ FR_SUBSCORE_TRACKS.ALL.push('playCallsRead','playCallsRB','playCallsLB');
+}
 const FR_POSITION_ORDER=['QB','RB','WR','TE','OL','EDGE','DL','LB','CB','S'];
 const FR_POSITION_INFO={
  QB:{label:'Quarterback', short:'QB', side:'Offense', blurb:'Find the Mike, count the box, read the safeties, high-low reads, drops and timing, beat the blitz.'},
@@ -6558,6 +6585,24 @@ function frDaysSince(dateKey){
  const t=new Date(localDateKey()+'T00:00:00'), d=new Date((dateKey||localDateKey())+'T00:00:00');
  return Math.max(0,Math.round((t-d)/86400000));
 }
+let _frAbCache={at:0,v:0.3};
+function frAbilityNow(){
+ if(Date.now()-_frAbCache.at<3000) return _frAbCache.v;
+ const h=(state.footballIQ.sessionHistory||[]).filter(function(x){return !x.hinted;}).slice(0,60);
+ const acc=h.length>=8?h.filter(function(x){return x.correct;}).length/h.length:null;
+ let a=acc==null?0.3:Math.max(0,Math.min(1,(acc-0.45)/0.45));
+ try{ const iq=footballIQRating().overall; if(iq!=null) a=(a+Math.max(0,Math.min(1,(iq-30)/60)))/2; }catch(e){}
+ _frAbCache={at:Date.now(),v:a};
+ return a;
+}
+const _frWordMemo={};
+function frWordPenalty(sc){
+ if(_frWordMemo[sc.id]!=null) return _frWordMemo[sc.id];
+ const q=sc.question, longest=(q.options||[]).reduce(function(m,o){return Math.max(m,String(o.label||'').length);},0);
+ const pl=String(q.prompt||'').length;
+ const v=(pl>120||longest>120)?0.55:(pl>95||longest>90)?0.8:1;
+ return (_frWordMemo[sc.id]=v);
+}
 function frScenarioWeight(sc){
  const rec=state.footballIQ.concepts[sc.concept];
  let w=1;
@@ -6566,8 +6611,19 @@ function frScenarioWeight(sc){
   const conf=rec.confidence||0, acc=rec.correct/rec.attempts;
   w=1+(100-conf)/25+(1-acc)*2;
   if(frIsConceptDue(sc.concept)) w+=2;
-  if(conf>=85 && acc>=0.9) w=w*0.35*(1+((sc.difficulty||1)-1)*0.25);
+  if(conf>=85 && acc>=0.9) w=w*0.45;
  }
+ // v33: difficulty fit. The harder he is playing overall (and on this idea), the harder the
+ // questions we favor; a shaky idea stays a little easier so he can climb.
+ {
+  const ab=frAbilityNow(), conf2=rec&&rec.attempts?(rec.confidence||0):40;
+  let td=1.7+2.1*ab+(conf2>=70?0.5:(conf2<30?-0.6:0));
+  td=Math.max(1,Math.min(4,td));
+  const dd=(sc.difficulty||2)-td;
+  w*=0.4+1.2*Math.exp(-(dd*dd)/1.6);
+ }
+ // v33: very wordy questions still appear (reading is football IQ) but a bit less often.
+ w*=frWordPenalty(sc);
  // Variety: a question he has never seen is strongly favored; one he just
  // answered correctly is almost never repeated for a while; one he MISSED
  // comes back — but not in the same sitting. (sessionHistory is newest-first.)
@@ -6703,7 +6759,7 @@ function frApplyScaffolds(items){
   const rec=state.footballIQ.concepts[sc.concept]||{attempts:0,confidence:0};
   const n=(rec.attempts||0)+(seen[sc.concept]||0);
   seen[sc.concept]=(seen[sc.concept]||0)+1;
-  if(n<2 || ((rec.attempts||0)>0 && (rec.confidence||0)<40)) it.scaffold=true;
+  if(n<1 || ((rec.attempts||0)>0 && (rec.confidence||0)<30)) it.scaffold=true;
  });
 }
 // "Formation & Front Drill": 20 recognition questions across every offensive
@@ -6789,7 +6845,7 @@ function buildFilmRoomSession(opts){
   const total=plan[side];
   if(total<=0) return;
   const pool=inTrack.filter(id=>{ const sd=frConceptSide(SCENARIOS[id].concept); return introduced[SCENARIOS[id].concept] && (sd===side || sd==='both'); });
-  const nRec=Math.round(total*0.35), nApp=Math.round(total*0.35), nTest=total-nRec-nApp;
+  const hard=frAbilityNow()>0.45, nRec=Math.round(total*(hard?0.25:0.3)), nApp=Math.round(total*0.35), nTest=total-nRec-nApp;
   pickFrom(pool.filter(id=>SCENARIOS[id].stage==='recognize'), nRec, 'recognize');
   pickFrom(pool.filter(id=>SCENARIOS[id].stage==='apply'), nApp, 'apply');
   pickFrom(pool, nTest, 'test');
@@ -6798,15 +6854,39 @@ function buildFilmRoomSession(opts){
  if(picked.length<plan.questions){
   pickFrom(inTrack.filter(id=>introduced[SCENARIOS[id].concept]), plan.questions-picked.length, 'test');
  }
- const rank={recognize:0, apply:1, test:2};
- const qItems=frShuffle(picked).sort((a,b)=>rank[a.stage]-rank[b.stage]).map(o=>frScenarioItem(o.id, o.stage));
+ const qItems=frShuffle(picked).map(o=>frScenarioItem(o.id, o.stage));
  frApplyScaffolds(qItems);
+ const asm=frAssembleBlocks(learnItems, qItems);
 
  return {
-  date:localDateKey(), track:track, started:!!opts.extraRound,
-  items:learnItems.concat(qItems), idx:0, startedAt:Date.now(), itemStartedAt:Date.now(), completedAt:null, xpEarned:0, round:1,
+  date:localDateKey(), track:track, started:!!opts.extraRound, blocks:asm.blocks,
+  items:asm.items, idx:0, startedAt:Date.now(), itemStartedAt:Date.now(), completedAt:null, xpEarned:0, round:1,
   plan:{ positions:positions, learn:learnItems.length, questions:qItems.length, offense:plan.offense, defense:plan.defense }
  };
+}
+// v33: the session is built in PARTS. Each part opens with its own teaching cards, then
+// the questions for that part (mostly on what was just taught, plus mixed older film).
+function frAssembleBlocks(learnItems, qItems){
+ const L=learnItems.length, Q=qItems.length;
+ let B=L<=2?1:Math.max(1,Math.min(3,Math.round(L/2.5)));
+ if(Q<B*3) B=1;
+ const rank={recognize:0, apply:1, test:2};
+ const slices=[]; let li=0;
+ for(let b=0;b<B;b++){ const n=Math.ceil((L-li)/(B-b)); slices.push(learnItems.slice(li,li+n)); li+=n; }
+ const concepts=slices.map(function(sl){ const o={}; sl.forEach(function(it){ o[LESSONS[it.refId].concept]=true; }); return o; });
+ const qs=slices.map(function(){return [];}), loose=[];
+ qItems.forEach(function(it){
+  const c=SCENARIOS[it.refId].concept; let hit=-1;
+  for(let b=0;b<B;b++) if(concepts[b][c]){ hit=b; break; }
+  if(hit>=0) qs[hit].push(it); else loose.push(it);
+ });
+ loose.forEach(function(it){ let m=0; for(let b=1;b<B;b++) if(qs[b].length<qs[m].length) m=b; qs[m].push(it); });
+ const items=[];
+ for(let b=0;b<B;b++){
+  slices[b].forEach(function(it){ it.block=b+1; items.push(it); });
+  qs[b].sort(function(a,c2){ return rank[a.stage]-rank[c2.stage]; }).forEach(function(it){ it.block=b+1; items.push(it); });
+ }
+ return { items:items, blocks:B };
 }
 function frGetOrCreateTodaySession(){
  const fi=state.footballIQ, today=localDateKey(), track=frTrack();
@@ -6900,9 +6980,20 @@ function frCompleteLearnItem(lessonId){
   state.footballIQ.xp+=FR_XP.learnCard;
  }
 }
-function frScoreAnswer(scenario, answerId, responseTimeMs, stage, hinted){
+function frScoreAnswer(scenario, answerId, responseTimeMs, stage, hinted, review){
  const correct = answerId===scenario.question.correctAnswerId;
  const rec=frEnsureConceptRecord(scenario.concept);
+ if(review){
+  // v33: a second try at the end. It never changes his first-try accuracy numbers;
+  // a right answer earns HALF the XP and a small mastery nudge.
+  let rx=0;
+  if(correct){
+   rec.confidence=Math.min(100, rec.confidence+4);
+   rx=Math.max(1,Math.round((stage==='test'?FR_XP.testCorrect:stage==='apply'?FR_XP.applyCorrect:FR_XP.recognizeCorrect)/2));
+   state.footballIQ.xp+=rx;
+  }
+  return {correct, xpGain:rx};
+ }
  rec.attempts++;
  if(correct) rec.correct++;
  rec.lastSeen=Date.now();
@@ -6972,44 +7063,11 @@ function frUseHint(){
  if(!item || item.answeredId || item.stage==='learn') return;
  item.hintUsed=true; save(); render();
 }
-// The smart part: when he misses one, mark it wrong and move on — but quietly line up
-// an easier check on the SAME idea a couple of questions later (with the area ringed).
-// A second miss on the same idea adds a short refresher card first. Capped so a hard
-// day does not turn into an endless one.
-const FR_MAX_HELPERS=6;
+// v33: a miss no longer reveals the answer or queues easier helpers. We just note which
+// idea slipped; every miss comes back as a REVIEW question at the end of the session.
 function frQueueHelpers(s, item, sc){
- s.miss=s.miss||{}; s.helpers=s.helpers||0;
- const cid=sc.concept;
- s.miss[cid]=(s.miss[cid]||0)+1;
- if(s.helpers>=FR_MAX_HELPERS || s.drill && s.helpers>=4) return;
- const used={}; s.items.forEach(i=>{ if(i.refId) used[i.refId]=true; });
- const positions=frTrackPositions(s.track||frTrack());
- const lessonC=frLessonForConcept(cid);
- function candidates(conceptId){
-  return Object.keys(SCENARIOS).filter(id=>!used[id] && SCENARIOS[id].concept===conceptId && frScenarioApplies(SCENARIOS[id],positions))
-   .map(id=>{ const c=SCENARIOS[id]; return { id:id, k:(c.skill && c.skill===sc.skill?0:2)+(c.stage==='recognize'?0:1)+Math.max(0,(c.difficulty||1)-(sc.difficulty||1))*0.5+(((id.length*7+id.charCodeAt(id.length-1))%10)/20) }; })
-   .sort((a,b)=>a.k-b.k).map(o=>o.id);
- }
- let pool=candidates(cid);
- if(!pool.length){
-  ((CONCEPTS[cid]&&CONCEPTS[cid].prerequisites)||[]).some(pc=>{ if(frIsConceptNew(pc)) return false; pool=candidates(pc); return pool.length>0; });
- }
- if(!pool.length) return;
- const helper=frScenarioItem(pool[0], 'recognize');
- helper.helper=true; helper.scaffold=!!SCENARIOS[pool[0]].hint;
- helper.helperReason='You missed one on “'+(CONCEPTS[cid]?CONCEPTS[cid].label:'that idea')+'”. Here is an easier check on the same idea — look at the highlighted area.';
- const second=s.miss[cid]>=2 && lessonC && !(s.reviewed && s.reviewed[cid]);
- if(second){
-  s.reviewed=s.reviewed||{};
-  if(!s.reviewed[cid]){
-   s.reviewed[cid]=true;
-   s.items.splice(s.idx+1,0,{stage:'learn', refId:lessonC.id, refresher:true, helper:true, helperReason:'You have missed “'+CONCEPTS[cid].label+'” twice — a quick refresher before the next check.'});
-   s.items.splice(Math.min(s.items.length,s.idx+2),0,helper);
-   s.helpers++; return;
-  }
- }
- s.items.splice(Math.min(s.items.length,s.idx+2),0,helper);
- s.helpers++;
+ s.miss=s.miss||{};
+ s.miss[sc.concept]=(s.miss[sc.concept]||0)+1;
 }
 function frSubmitAnswer(answerId){
  const s=state.footballIQ.todaySession;
@@ -7018,16 +7076,35 @@ function frSubmitAnswer(answerId){
  if(!item || item.answeredId || item.stage==='learn') return;
  const scenario=SCENARIOS[item.refId];
  const responseTimeMs=Date.now()-(s.itemStartedAt||Date.now());
- const hinted=!!(scenario.hint && (item.hintUsed || item.scaffold));
- const {correct, xpGain}=frScoreAnswer(scenario, answerId, responseTimeMs, item.stage, hinted);
- filmDayRecord(correct,s);
- try{ const q=scenario.question, pk=(q.options||[]).find(function(x){return x.id===answerId;}), rt=(q.options||[]).find(function(x){return x.id===q.correctAnswerId;}); alog({kind:'film',title:(CONCEPTS[scenario.concept]&&CONCEPTS[scenario.concept].label)||scenario.concept||'',q:q.prompt||'',pick:pk?(pk.label||pk.id):String(answerId),right:rt?(rt.label||rt.id):String(q.correctAnswerId),ok:!!correct,att:1}); }catch(err){ console.error('filmlog',err); }
+ const review=!!item.review;
+ const hinted=review?false:!!(scenario.hint && (item.hintUsed || item.scaffold));
+ const {correct, xpGain}=frScoreAnswer(scenario, answerId, responseTimeMs, item.stage, hinted, review);
+ filmDayRecord(correct,s,review);
+ try{ const q=scenario.question, pk=(q.options||[]).find(function(x){return x.id===answerId;}), rt=(q.options||[]).find(function(x){return x.id===q.correctAnswerId;}); alog({kind:'film',title:(CONCEPTS[scenario.concept]&&CONCEPTS[scenario.concept].label)||scenario.concept||'',q:q.prompt||'',pick:pk?(pk.label||pk.id):String(answerId),right:rt?(rt.label||rt.id):String(q.correctAnswerId),ok:!!correct,att:review?2:1}); }catch(err){ console.error('filmlog',err); }
  item.hinted=hinted;
  item.answeredId=answerId; item.correct=correct; item.xpGain=xpGain; item.responseTimeMs=responseTimeMs;
- if(!correct) frQueueHelpers(s,item,scenario);
+ if(review){
+  // the original miss is now allowed to show its answer when he looks back at it
+  const orig=s.items.find(function(i){ return !i.review && i.refId===item.refId && i.answeredId && !i.correct; });
+  if(orig) orig.revealed=true;
+ } else if(!correct) frQueueHelpers(s,item,scenario);
  frPlayKey = null; frPlayRun = false; frClipOpen=null; // the replay waits for his tap on 'Watch it play out'
  s.xpEarned=(s.xpEarned||0)+xpGain;
  save(); render();
+}
+// v33: when the main questions are done, every one he missed comes back once more
+// (options reshuffled). Right on the review = half credit. Built exactly once.
+function frBuildReview(s){
+ if(s.reviewBuilt) return false;
+ s.reviewBuilt=true;
+ const missed=s.items.filter(function(i){ return i.stage!=='learn' && !i.review && i.answeredId && !i.correct; });
+ if(!missed.length) return false;
+ missed.forEach(function(i,n){
+  const it=frScenarioItem(i.refId, i.stage);
+  it.review=true; it.block='R'; if(n===0) it.reviewFirst=true;
+  s.items.push(it);
+ });
+ return true;
 }
 function frFinishSessionIfDone(s){
  if(s.idx>=s.items.length && !s.completedAt){
@@ -7059,6 +7136,7 @@ function frAdvance(){
   s.xpEarned=(s.xpEarned||0)+FR_XP.learnCard;
  }
  s.idx++;
+ if(s.idx>=s.items.length) frBuildReview(s);
  frFinishSessionIfDone(s);
  frAfterMove(s);
 }
@@ -7082,7 +7160,7 @@ function frSkip(){
  const s=state.footballIQ.todaySession;
  if(!s) return;
  const item=s.items[s.idx];
- if(!item || item.stage==='learn' || item.answeredId || (item.skips||0)>=2) return;
+ if(!item || item.stage==='learn' || item.answeredId || item.review || (item.skips||0)>=2) return;
  if(s.idx>=s.items.length-1) return;
  item.skips=(item.skips||0)+1;
  s.items.push(s.items.splice(s.idx,1)[0]);
@@ -7402,6 +7480,7 @@ function frDotsHTML(s){
   let cls='frDot';
   if(i===s.idx) cls+=' now';
   else if(it.answeredId) cls += it.correct?' done':' wrongDot';
+  if(it.review) cls+=' revDot';
   else if(it.completed) cls+=' done';
   const clickable = i<s.idx ? `onclick="frGoTo(${i})" style="cursor:pointer"` : '';
   return `<span class="${cls}" ${clickable}></span>`;
@@ -7420,22 +7499,25 @@ function frSkillsHTML(s){
   ${list}<p class="tiny" style="margin-top:6px">Based on questions answered without hints. Weak skills show up more often until they are solid.</p></div>`;
 }
 function frSessionSummaryHTML(s, rating){
- const total=s.items.filter(i=>i.answeredId).length;
- const correctCount=s.items.filter(i=>i.correct).length;
+ const mainQs=s.items.filter(i=>i.answeredId && !i.review);
+ const total=mainQs.length;
+ const correctCount=mainQs.filter(i=>i.correct).length;
+ const revQs=s.items.filter(i=>i.review && i.answeredId);
+ const revRight=revQs.filter(i=>i.correct).length;
  const track=frTrack();
  const rows=Object.keys(rating.subscores).filter(k=>rating.subscores[k]!=null || frSubscoreKeys(track).indexOf(k)!==-1)
   .map(k=>`<div class="checkItem"><span>${FR_SUBSCORE_LABELS[k]||k}</span><span class="tiny">${rating.subscores[k]!=null?rating.subscores[k]:'Not enough data yet'}</span></div>`).join('');
  const weak=frWeakConcepts(3).filter(id=>state.footballIQ.concepts[id].confidence<70);
  const weakHtml=weak.length?`<div class="inner" style="margin-top:10px"><h3>Focus Areas</h3><p class="small">These come up more often in your next sessions — tap one to drill it right now:</p>${weak.map(id=>`<div class="checkItem"><span>${CONCEPTS[id].label}</span><span class="tiny">${state.footballIQ.concepts[id].confidence} · <a href="javascript:void(0)" onclick="frQuizConcept('${id}')" style="color:var(--accent)">Quiz me</a></span></div>`).join('')}</div>`:'';
  return `<div class="coachBubble" style="margin-top:12px"><strong>Film Room — ${s.drill?'Formation & Front Drill ':(s.round>1?'Round '+s.round+' ':'')}Done ✅</strong>
-  <p class="small">${correctCount} of ${total} correct this round. +${s.xpEarned||0} XP earned.${s.helpers?` ${s.helpers} extra helper${s.helpers===1?'':'s'} were added after misses.`:''}</p></div>
+  <p class="small">${correctCount} of ${total} correct on the first try. +${s.xpEarned||0} XP earned.${revQs.length?` Review round: ${revRight} of ${revQs.length} recovered (half credit each).`:''}</p></div>
   ${frSkillsHTML(s)}
   <div class="inner" style="margin-top:10px"><h3>Football IQ Breakdown</h3>${rows}
   <p class="tiny" style="margin-top:6px">Scores are based on actual quiz performance, rolled over recent attempts — one bad session won't tank it.</p></div>
   ${weakHtml}
   <button class="gold full" style="margin-top:10px" onclick="frStartExtraRound()">🔁 Another Round (new randomized questions)</button>
   <button class="gold full" style="margin-top:8px" onclick="frStartDrill()">🎯 Formation & Front Drill (every look, 20 questions)</button>
-  <button class="chip full" style="margin-top:8px" onclick="frBack()">← Review Last Question</button>
+  <button class="chip full" style="margin-top:8px" onclick="frBack()">← Look back at the questions (answers are shown now)</button>
   <button class="chip full" style="margin-top:8px" onclick="frToggleLibrary()">📚 Open the Study Library</button>
   <p class="small" style="margin-top:10px;text-align:center">Every round is reshuffled and leans toward what you're weakest at. Extra rounds earn XP and sharpen mastery, but the streak only counts once a day.</p>`;
 }
@@ -7482,10 +7564,20 @@ function frPosBadgeHTML(cid){
  else { txt='🏈 Shared by: '+list.map(p=>FR_POSITION_INFO[p].short).join(' · ')+(mine.some(p=>list.indexOf(p)!==-1)?' — includes your position':''); cls='frPosShared'; }
  return '<div class="frPosBadge '+cls+'">'+txt+'</div>';
 }
+function frBlockBannerHTML(s,item){
+ if(!(s.blocks>1) || item.review || !item.block) return '';
+ const i=s.items.indexOf(item), prev=s.items[i-1];
+ if(item.stage==='learn' && (!prev || prev.block!==item.block))
+  return '<div class="frBlockBanner">📖 Part '+item.block+' of '+s.blocks+' — learn first, then you’ll be quizzed on it.</div>';
+ if(item.stage!=='learn' && prev && prev.stage==='learn')
+  return '<div class="frBlockBanner">🎯 Part '+item.block+' questions — what you just learned, mixed with older film. Wrong answers are not explained until the review at the end.</div>';
+ return '';
+}
 function frItemHTML(s, item){
  if(item.stage==='learn'){
   const lesson=LESSONS[item.refId];
   return `${frPosBadgeHTML(lesson.concept)}<div class="frStageBadge learn">Learn</div> <span class="tiny">${frProgressText(s,item)}${item.refresher?' · quick refresher':' · new'}</span>
+   ${frBlockBannerHTML(s,item)}
    ${item.helper && item.helperReason ? `<div class="frNote" style="border-color:#60a5fa;margin-top:8px">🔁 ${item.helperReason}</div>` : ''}
    ${frLessonBodyHTML(lesson)}
    ${frFilmHTML(lesson.concept)}
@@ -7495,11 +7587,14 @@ function frItemHTML(s, item){
  const scenario=SCENARIOS[item.refId];
  const q=scenario.question;
  const answered=!!item.answeredId;
+ // v33: a miss on the first try does NOT show the answer. It is revealed on the review
+ // round at the end (or once that review question has been answered).
+ const reveal=answered && (item.correct || item.review || item.revealed || !!s.completedAt);
  const fieldOpts={};
  const isTapType=['tapDefender','tapGap','tapLane','tapPlayer'].indexOf(q.type)!==-1;
  if(isTapType){
   fieldOpts.tappableIds = answered ? [] : q.options.map(o=>o.id);
-  if(answered){ fieldOpts.revealId=q.correctAnswerId; if(item.answeredId!==q.correctAnswerId) fieldOpts.wrongId=item.answeredId; }
+  if(answered){ if(reveal) fieldOpts.revealId=q.correctAnswerId; if(item.answeredId!==q.correctAnswerId) fieldOpts.wrongId=item.answeredId; }
   if(q.type==='tapGap') fieldOpts.forceGaps=true;
   if(q.type==='tapDefender') fieldOpts.hideRoleLabels=true;
   // On "tap the ___" offensive questions the candidates' labels are hidden
@@ -7509,7 +7604,7 @@ function frItemHTML(s, item){
  const noteHtml = scenario.fieldState.note ? `<div class="frNote">${scenario.fieldState.note}</div>` : '';
  // v21 hints: ring the key area (auto for new/shaky ideas, or on request) and say what to look at.
  const hintOn = !!(scenario.hint && (item.hintUsed || item.scaffold));
- if(scenario.hint && (hintOn || answered)) fieldOpts.keyIds = scenario.hint.ids;
+ if(scenario.hint && (hintOn || reveal)) fieldOpts.keyIds = scenario.hint.ids;
  let hintHtml='';
  if(scenario.hint && !answered){
   if(hintOn) hintHtml=`<div class="frNote" style="border-color:#facc15">💡 <b>${item.scaffold&&!item.hintUsed?'Coach’s highlight':'Hint'}:</b> ${scenario.hint.text}</div>`;
@@ -7521,29 +7616,37 @@ function frItemHTML(s, item){
   const order=(item.optionOrder && item.optionOrder.length===q.options.length)?item.optionOrder:q.options.map(o=>o.id);
   optionsHtml = order.map(oid=>q.options.find(o=>o.id===oid)).map(o=>{
    let cls='frOptionBtn';
-   if(answered){ if(o.id===q.correctAnswerId) cls+=' correct'; else if(o.id===item.answeredId) cls+=' wrong'; }
+   if(answered){ if(reveal && o.id===q.correctAnswerId) cls+=' correct'; else if(o.id===item.answeredId && !item.correct) cls+=' wrong'; else if(o.id===item.answeredId) cls+=' correct'; }
    return `<button class="${cls}" ${answered?'disabled':''} onclick="frSubmitAnswer('${o.id}')">${o.label}</button>`;
   }).join('');
  } else {
   optionsHtml = answered?'':`<p class="tiny" style="margin-top:6px">Tap the correct spot directly on the field above.</p>`;
  }
  const secs = item.responseTimeMs!=null ? ` <span class="tiny">(${(item.responseTimeMs/1000).toFixed(1)}s)</span>` : '';
- const feedbackHtml = answered ? `<div class="frFeedback ${item.correct?'correct':'wrong'}"><strong>${item.correct?'✅ Correct':'❌ Not quite'}</strong>${secs}<p class="small" style="margin-top:4px">${q.explanation}</p></div>` : '';
+ let feedbackHtml='';
+ if(answered){
+  if(item.review) feedbackHtml=`<div class="frFeedback ${item.correct?'correct':'wrong'}"><strong>${item.correct?'✅ Got it on the review — half credit earned':'❌ Not this time — here is the answer'}</strong><p class="small" style="margin-top:4px">${q.explanation}</p></div>`;
+  else if(item.correct) feedbackHtml=`<div class="frFeedback correct"><strong>✅ Correct</strong>${secs}<p class="small" style="margin-top:4px">${q.explanation}</p></div>`;
+  else if(reveal) feedbackHtml=`<div class="frFeedback wrong"><strong>❌ Missed the first time</strong><p class="small" style="margin-top:4px">${q.explanation}</p></div>`;
+  else feedbackHtml=`<div class="frFeedback wrong"><strong>❌ Not quite</strong>${secs}<p class="small" style="margin-top:4px">No answer shown yet — this one comes back at the end of the session for a second try (half credit). Think about what you saw and keep going.</p></div>`;
+ }
  const lesson=frLessonForConcept(scenario.concept);
- const reviewHtml = lesson ? `<button class="chip full" style="margin-top:8px" onclick="frToggleReview()">${frReviewOpen?'Hide':'📖 Review'} the lesson: ${lesson.title}</button>${frReviewOpen?`<div class="frReview">${frLessonBodyHTML(lesson)}<button class="gold full" style="margin-top:8px" onclick="frQuizConcept('${scenario.concept}')">🎯 Quiz me on just this</button></div>`:''}` : '';
+ const reviewHtml = lesson && reveal ? `<button class="chip full" style="margin-top:8px" onclick="frToggleReview()">${frReviewOpen?'Hide':'📖 Review'} the lesson: ${lesson.title}</button>${frReviewOpen?`<div class="frReview">${frLessonBodyHTML(lesson)}<button class="gold full" style="margin-top:8px" onclick="frQuizConcept('${scenario.concept}')">🎯 Quiz me on just this</button></div>`:''}` : '';
  // After answering: the animated replay (opens by itself when he got it
  // right; one tap to watch it after a miss) and the film examples.
  let playHtml='';
- if(answered && scenario.playOut){
+ if(reveal && scenario.playOut){
   const open = frPlayKey===frItemKey(s,item);
   playHtml = open ? frPlayBoxHTML(scenario)
    : `<button class="gold full" style="margin-top:10px" onclick="frTogglePlay()">▶ ${item.correct?'Watch it play out':'Watch the right answer play out'}</button>`;
   if(open) playHtml += `<button class="chip full" style="margin-top:6px" onclick="frTogglePlay()">Hide the replay</button>`;
  }
- const filmHtml = answered ? frFilmHTML(scenario.concept) : '';
- return `${frPosBadgeHTML(scenario.concept)}<div class="frStageBadge ${item.stage}">${item.helper?'helper':item.stage}</div> <span class="tiny">${frProgressText(s,item)}</span>
-  ${helperHtml}
-  <h3 style="margin-top:8px">${q.prompt}</h3>
+ const filmHtml = reveal ? frFilmHTML(scenario.concept) : '';
+ const revIntro = item.reviewFirst ? `<div class="frNote" style="border-color:#a78bfa;margin-bottom:8px">🔁 <b>Review round.</b> These are the ones you missed. Take another shot — a right answer now earns <b>half</b> the points. Then you’ll see every answer.</div>` : '';
+ const blockTag = item.review ? '<span class="frStageBadge review">review</span>' : `<div class="frStageBadge ${item.stage}">${item.helper?'helper':item.stage}</div>`;
+ return `${frPosBadgeHTML(scenario.concept)}${blockTag} <span class="tiny">${frProgressText(s,item)}</span>
+  ${frBlockBannerHTML(s,item)}${revIntro}${helperHtml}
+  <h3 style="margin-top:8px${q.prompt.length>110?';font-size:16px;line-height:1.3':''}">${q.prompt}</h3>
   ${renderFootballField(scenario.fieldState, fieldOpts)}${noteHtml}${hintHtml}
   ${optionsHtml}
   ${feedbackHtml}
@@ -7562,6 +7665,7 @@ function frCloseLesson(){ frLibOpen=null; render(); }
 function frLessonGroup(l){
  const c=l.concept;
  if(c.indexOf('primer')===0) return '1. Start Here';
+ if(/^pc[A-Z]/.test(c)) return '4. Play Calls & Assignments';
  if(c.indexOf('lingo_')===0) return '5. Pro Lingo';
  if(c==='fmShell') return '3. Fronts, Gaps & Defenders';
  if(/^(personnel|formation|strengthCall|fm[A-Z])/.test(c)) return '2. Formations & Personnel';
@@ -7618,10 +7722,14 @@ function frLingoHTML(){
 }
 function frProgressText(s,item){
  const idx=s.items.indexOf(item);
+ const revN=s.items.filter(i=>i.review).length;
+ if(item.review) return 'Review '+(s.items.slice(0,idx+1).filter(i=>i.review).length)+' of '+revN;
  const learnN=s.items.filter(i=>i.stage==='learn').length;
+ const mainQ=s.items.filter(i=>i.stage!=='learn' && !i.review).length;
  const upto=s.items.slice(0,idx+1);
- if(item.stage==='learn') return 'Teaching '+upto.filter(i=>i.stage==='learn').length+' of '+learnN;
- return 'Question '+upto.filter(i=>i.stage!=='learn').length+' of '+(s.items.length-learnN)+(item.helper?' · extra help':'');
+ const part=item.block&&item.block!=='R'&&s.blocks>1 ? 'Part '+item.block+' of '+s.blocks+' · ' : '';
+ if(item.stage==='learn') return part+'Teaching '+upto.filter(i=>i.stage==='learn').length+' of '+learnN;
+ return part+'Question '+upto.filter(i=>i.stage!=='learn' && !i.review).length+' of '+mainQ+(item.helper?' · extra help':'');
 }
 const FR_POS_ICON={QB:'🎯',RB:'🏃',WR:'🙌',TE:'💪',OL:'🧱',EDGE:'💥',DL:'⛏️',LB:'🛡️',CB:'🔒',S:'🦅'};
 function frSetupHTML(){
@@ -7658,10 +7766,10 @@ function frBriefingHTML(s){
  const firstTime=Object.keys(state.footballIQ.concepts).length===0;
  return `<div class="coachBubble" style="margin-top:12px"><strong>Today’s Film Study</strong><p class="small">${pos}</p></div>
   <details class="clean" style="margin-top:10px"><summary>How today’s session works (tap to read)</summary><div class="detailBody">
-   <h3>Step 1 — Learn first 📖</h3>
-   <p class="small">${learnCards.length} short teaching cards (${newCount} new, ${learnCards.length-newCount} quick refresher${learnCards.length-newCount===1?'':'s'}). Each one shows a diagram and what to look for <b>before</b> you’re asked anything. Take your time — you can go back at any point.</p>
-   <h3 style="margin-top:12px">Step 2 — Prove it 🎯</h3>
-   <p class="small">${qItems.length} questions: ${off} offense, ${def} defense${shared?`, ${shared} shared (formations / gaps)`:''}. Fresh questions every time, in a new order, leaning toward what you’re weakest at.</p>
+   <h3>Learn, then prove it 📖🎯</h3>
+   <p class="small">The session has ${s.blocks>1?s.blocks+' parts':'one part'}. Each part starts with short teaching cards (${learnCards.length} in all: ${newCount} new, ${learnCards.length-newCount} quick refresher${learnCards.length-newCount===1?'':'s'}), then quizzes you on them. Take your time — you can go back at any point.</p>
+   <h3 style="margin-top:12px">The questions</h3>
+   <p class="small">${qItems.length} questions: ${off} offense, ${def} defense${shared?`, ${shared} shared (formations / gaps / play calls)`:''}. Fresh questions every time, harder as your Football IQ grows. <b>Miss one and it isn’t explained</b> — you get a second try at the end for half credit.</p>
    ${weak.length?`<p class="small"><b>Focus areas:</b> ${weak.map(id=>CONCEPTS[id].label).join(', ')}.</p>`:(firstTime?`<p class="small">First time through — everything starts from the beginning.</p>`:'')}
   </div></details>
   <button class="gold full" style="margin-top:12px" onclick="frStartSession()">Start Film Study →</button>
@@ -7669,6 +7777,7 @@ function frBriefingHTML(s){
   <button class="chip full" onclick="frStartDrill()">🎯 Formation & Front Drill (20 questions on every look)</button>
   <button class="chip full" style="margin-top:8px" onclick="frToggleLibrary()">📚 Study Library (read any lesson first)</button>
   <button class="chip full" style="margin-top:8px" onclick="frToggleLingo()">📖 Pro Lingo glossary</button>
+  <button class="chip full" style="margin-top:8px" onclick="frToggleCalls()">📋 Play-Call Cheat Sheet</button>
   <button class="chip full" style="margin-top:8px" onclick="frOpenSetup()">✏️ Change my positions</button>
   </div></details>`;
 }
@@ -7689,13 +7798,14 @@ function renderFilmRoom(){
  const s=frGetOrCreateTodaySession();
  const header=`<div class="frHeader"><div><div class="small">Film Room • ${frTrackLabel(track)}${s.round>1?' • Round '+s.round:''}${s.focus?' • Focus: '+CONCEPTS[s.focus].label:''}${s.drill?' • Formation Drill':''}</div><h2 style="margin-top:2px">Football IQ</h2></div>
   <div class="statPill"><b>${rating.overall!=null?rating.overall:'--'}</b><span>IQ</span></div></div>
-  <div class="frTracks">${frPositions().map(p=>`<span class="frTrackBtn active">${FR_POS_ICON[p]} ${FR_POSITION_INFO[p].short}</span>`).join('')}<button class="frTrackBtn" onclick="frOpenSetup()">✏️ Positions</button><button class="frTrackBtn ${frView==='library'?'active':''}" onclick="frToggleLibrary()">📚 Library</button><button class="frTrackBtn ${frView==='lingo'?'active':''}" onclick="frToggleLingo()">📖 Lingo</button></div>`+statRow;
+  <div class="frTracks">${frPositions().map(p=>`<span class="frTrackBtn active">${FR_POS_ICON[p]} ${FR_POSITION_INFO[p].short}</span>`).join('')}<button class="frTrackBtn" onclick="frOpenSetup()">✏️ Positions</button><button class="frTrackBtn ${frView==='library'?'active':''}" onclick="frToggleLibrary()">📚 Library</button><button class="frTrackBtn ${frView==='lingo'?'active':''}" onclick="frToggleLingo()">📖 Lingo</button><button class="frTrackBtn ${frView==='calls'?'active':''}" onclick="frToggleCalls()">📋 Calls</button></div>`+statRow;
  let body;
  if(frView==='library') body=frLibraryHTML();
  else if(frView==='lingo') body=frLingoHTML();
+ else if(frView==='calls') body=frCallsHTML();
  else if(s.started===false && s.idx===0) body=frBriefingHTML(s);
  else body = s.idx>=s.items.length ? frSessionSummaryHTML(s, rating) : frItemHTML(s, s.items[s.idx]);
- const restartRow = (frView==='library'||frView==='lingo'||frSetupOpen) ? '' : `<button class="chip full" style="margin-top:14px;opacity:.85" onclick="frRestartFilmStudy()">🔄 Restart Film Study from the beginning</button>`;
+ const restartRow = (frView==='library'||frView==='lingo'||frView==='calls'||frSetupOpen) ? '' : `<button class="chip full" style="margin-top:14px;opacity:.85" onclick="frRestartFilmStudy()">🔄 Restart Film Study from the beginning</button>`;
  document.getElementById('screen_filmRoom').innerHTML = header + body + restartRow;
  if(frPlayRun){ frPlayRun=false; frRunPlayOut(); }
  frDemoAfterRender();
@@ -7756,11 +7866,13 @@ function evoInfo(t,nf){
  const s=w?w.s:t.schedStart, en=w?w.e:t.schedEnd;
  if(s==null||en==null) return {tracked:false};
  const cfg=evoCfg();
- const open=Math.max(s,en-cfg.windowMin);
+ let open=Math.max(s,en-cfg.windowMin);
+ if(w&&w.ext>0&&w.e0!=null) open=Math.max(s,w.e0);
+ else if(cfg.xpTarget&&evoNeedsXP(t)&&Number(e.xpNeed)>0&&e.xpGot!=null&&Number(e.xpGot)>=Number(e.xpNeed)&&e.actualStart!=null) open=Math.max(s,Math.min(open,s+(en-s)*(cfg.earlyPct/100)));
  const closeAt=en+cfg.graceMin;
  let phase;
  if(nf<s) phase='before'; else if(nf<open) phase='work'; else if(nf<=closeAt) phase='window'; else phase='late';
- return {tracked:true,xp:evoNeedsXP(t),s,e:en,open,closeAt,phase,frozen:!!w,nf};
+ return {tracked:true,xp:evoNeedsXP(t),s,e:en,open,closeAt,phase,frozen:!!w,nf,early:(open<en-cfg.windowMin-0.01&&!(w&&w.ext>0))};
 }
 function evoMissing(t){
  const e=t.entry||{}; const out=[];
@@ -7769,6 +7881,7 @@ function evoMissing(t){
  if(!String(e.startGrade==null?'':e.startGrade).trim()) out.push('Starting grade');
  if(!(e.xp&&e.xp.end)) out.push('Ending XP picture');
  if(e.score==null||e.score==='') out.push('Ending %');
+ if(evoCfg().xpTarget){ if(!(Number(e.xpNeed)>0)) out.push('XP target (first '+evoCfg().setupMin+' minutes)'); else if(e.xpGot==null) out.push('XP earned'); }
  return out;
 }
 function evoTaskObj(taskId){ return computeTodaySchedule().tasks.find(x=>x.id===taskId); }
@@ -7818,6 +7931,7 @@ function evoPre(taskId,opts){
  if(opts.soft) return {tracked:true,soft:true};
  const miss=(i.xp?evoMissing(t2):[]).concat(mealMissing(t2)).concat(quizMissing(t2));
  const late=(i.phase==='late');
+ const pe0=peekScheduleEntry(taskId);
  const pw=peekScheduleEntry(taskId).win; let lateStartMin=0;
  if(pw && pw.ready!=null){ const st=(peekScheduleEntry(taskId).actualStart!=null)?peekScheduleEntry(taskId).actualStart:pw.s; lateStartMin=Math.round(st-pw.ready); }
  const lateStart=lateStartMin>FLOAT_GRACE;
@@ -7828,23 +7942,27 @@ function evoPre(taskId,opts){
   if(lateStart) lines.push('You started this block '+lateStartMin+' minutes after it was ready (more than '+FLOAT_GRACE+').');
   if(!confirm(lines.join('\n')+'\n\nIf you submit it now it will NOT count toward your participation grade. Submit anyway?')) return false;
  }
+ const half=!!(pw&&pw.ext>0)&&!late&&!miss.length&&!lateStart;
+ const early=!!(i.xp&&evoCfg().xpTarget&&!late&&!miss.length&&!lateStart&&!(pw&&pw.ext>0)&&Number(pe0.xpNeed)>0&&Number(pe0.xpGot)>=Number(pe0.xpNeed)&&(i.e-i.nf)>=3);
  const reasons=[];
+ if(half) reasons.push('Finished in the '+pw.ext+'-minute extension (half credit)');
  if(late) reasons.push('Submitted after the last-'+evoCfg().windowMin+'-minute window closed');
  if(lateStart) reasons.push('Started '+lateStartMin+' minutes after it was ready (limit '+FLOAT_GRACE+')');
  miss.forEach(m=>reasons.push('Missing: '+m));
- return {tracked:true,counted:(!late&&!miss.length&&!lateStart),lateStart:lateStart,inWindow:!late,xpOK:!(miss.indexOf('Starting XP picture')!==-1||miss.indexOf('Ending XP picture')!==-1),gradesOK:!(miss.indexOf('Starting grade')!==-1||miss.indexOf('Ending %')!==-1),reasons,atMs:Date.now(),atMin:nowMinutes(),phase:i.phase,rejected:false};
+ return {tracked:true,counted:(!late&&!miss.length&&!lateStart&&!half&&!v34ClockBad()),half:(half&&!v34ClockBad()),early:early,lateStart:lateStart,inWindow:!late,xpOK:!(miss.indexOf('Starting XP picture')!==-1||miss.indexOf('Ending XP picture')!==-1),gradesOK:!(miss.indexOf('Starting grade')!==-1||miss.indexOf('Ending %')!==-1),reasons,atMs:Date.now(),atMin:nowMinutes(),phase:i.phase,rejected:false};
 }
 function evoPost(taskId,snap){
  if(!snap||!snap.tracked||snap.soft) return;
  const e=scheduleEntry(taskId);
  evoPartCache={at:0,wk:null,ov:null};
- e.evo={counted:snap.counted,inWindow:snap.inWindow,xpOK:snap.xpOK,gradesOK:snap.gradesOK,reasons:snap.reasons,lateStart:!!snap.lateStart,atMs:snap.atMs,atMin:snap.atMin,rejected:false};
+ if(snap.early){ const w2=e.win||{}; const until=Math.round(w2.e!=null?w2.e:nowMinutes()); if(until>nowMinutes()+2) e.stretch={from:nowMinutes(),until:until,claimed:false}; }
+ e.evo={counted:snap.counted,half:!!snap.half,early:!!snap.early,inWindow:snap.inWindow,xpOK:snap.xpOK,gradesOK:snap.gradesOK,reasons:snap.reasons,lateStart:!!snap.lateStart,atMs:snap.atMs,atMin:snap.atMin,rejected:false};
  save();
  evoQueue('card',localDateKey(),taskId); evoQueue('day',localDateKey());
 }
 function evoOnReject(taskId){
  const e=peekScheduleEntry(taskId);
- if(e.evo){ const en=scheduleEntry(taskId); en.evo.rejected=true; en.evo.counted=false; en.evo.reasons=(en.evo.reasons||[]).concat(['Sent back for correction']); evoQueue('card',localDateKey(),taskId); evoQueue('day',localDateKey()); }
+ if(e.evo){ const en=scheduleEntry(taskId); en.evo.rejected=true; en.evo.counted=false; en.evo.half=false; en.evo.reasons=(en.evo.reasons||[]).concat(['Sent back for correction']); evoQueue('card',localDateKey(),taskId); evoQueue('day',localDateKey()); }
 }
 function evoOnReopen(taskId){ const e=peekScheduleEntry(taskId); if(e.evo){ const en=scheduleEntry(taskId); delete en.evo; evoQueue('card',localDateKey(),taskId); evoQueue('day',localDateKey()); } }
 
@@ -7898,9 +8016,9 @@ function evoDayStats(key,sched){
   if(e.evoExcused){ rows.push({id,name,state:'excused',reasons:['Excused by a parent'],s,e:en}); return; }
   const forced=e.evoOverride==='count';
   if(e.evo){
-   const counted=forced||!!e.evo.counted;
-   req++; if(counted) cnt++;
-   rows.push({id,name,state:counted?'counted':'missed',reasons:forced?['A parent counted this card']:(e.evo.reasons||[]),s,e:en,submittedMin:e.evo.atMin,rejected:!!e.evo.rejected});
+   const counted=forced||!!e.evo.counted; const half=!counted&&!!e.evo.half&&!e.evo.rejected;
+   req++; if(counted) cnt++; else if(half) cnt+=0.5;
+   rows.push({id,name,state:(counted||half)?'counted':'missed',half:half,reasons:forced?['A parent counted this card']:(e.evo.reasons||[]),s,e:en,submittedMin:e.evo.atMin,rejected:!!e.evo.rejected});
   } else if(e.win){
    const passed=(!isToday)||nf>e.win.e+cfg.graceMin;
    if(passed){ req++; if(forced) cnt++; rows.push({id,name,state:forced?'counted':'missed',reasons:forced?['A parent counted this card']:['Not submitted'],s,e:en}); }
@@ -7930,10 +8048,14 @@ function pctToLetter(p){ return p==null?'—':letterForAvg(p/20); }
 /* ---------- v25: Film Study score + Nutrition logging, the other two parts of his grade ---------- */
 const FILM_MIN=15; // a Film Room session has at least 15 questions; unanswered ones count as misses
 const NUTRI_SLOTS=['breakfast','lunch','dinner','shake1','shake2'];
-function filmDayRecord(correct,sess){
+function filmDayRecord(correct,sess,review){
  const k=localDateKey(); const d=state.filmDays[k]=state.filmDays[k]||{right:0,answered:0,planned:0};
+ if(review){ // v33 review round: a right answer is worth HALF a point; it never counts as a new question
+  if(correct) d.rev=(d.rev||0)+1;
+  evoPartCache={at:0,wk:null,ov:null}; evoQueue('day',k); return;
+ }
  d.answered++; if(correct) d.right++;
- const q=(sess&&sess.items)?sess.items.filter(i=>i.stage!=='learn').length:0;
+ const q=(sess&&sess.items)?sess.items.filter(i=>i.stage!=='learn' && !i.review).length:0;
  d.planned=Math.max(d.planned||0,q);
  evoPartCache={at:0,wk:null,ov:null}; evoQueue('day',k);
 }
@@ -7948,7 +8070,8 @@ function filmDayStats(key,sched){
  const rec=state.filmDays[key];
  if(rec&&rec.answered>0){
   const den=Math.max(rec.answered,rec.planned||0,FILM_MIN);
-  return {key,right:rec.right,answered:rec.answered,den,pct:Math.round(rec.right/den*1000)/10,required:true,done:true};
+  const eff=Math.min(den, rec.right+0.5*(rec.rev||0)); // v33: review-round rights count half
+  return {key,right:eff,answered:rec.answered,den,pct:Math.round(eff/den*1000)/10,required:true,done:true,rev:rec.rev||0};
  }
  if(!evoScoreActive(key,sched)) return {key,pct:null,required:false};
  let t=null;
@@ -8358,9 +8481,9 @@ function evoPanelHTML(t){
  if(e.evoExcused) return '<div class="evoPanel excused">🟦 A parent excused this card today. It does not count for or against participation.</div>';
  const xpThumbs=(i.xp&&e.xp&&(e.xp.start||e.xp.end))?'<div class="xpRow">'+(e.xp.start?xpThumbHTML(date,t.id,'start','Start XP'):'')+(e.xp.end?xpThumbHTML(date,t.id,'end','End XP'):'')+'</div>':'';
  if(e.evo){
-  const counted=e.evoOverride==='count'||!!e.evo.counted;
-  return '<div class="evoPanel '+(counted?'done':'missed')+'"><div class="evoResult">'+(counted?'✅ Counted toward your participation grade':'❌ Did not count toward participation')+'</div>'
-   +((!counted&&e.evo.reasons&&e.evo.reasons.length)?'<ul class="evoWhy">'+e.evo.reasons.map(r=>'<li>'+escapeHTML(r)+'</li>').join('')+'</ul>':'')+xpThumbs+'</div>';
+  const counted=e.evoOverride==='count'||!!e.evo.counted; const halfC=!counted&&!!e.evo.half&&!e.evo.rejected;
+  return '<div class="evoPanel '+((counted||halfC)?'done':'missed')+'"><div class="evoResult">'+(counted?'✅ Counted toward your participation grade':(halfC?'🟡 Half credit: finished in the extension':'❌ Did not count toward participation'))+(e.evo.early&&counted?' · early finish ⚡':'')+'</div>'
+   +((!counted&&e.evo.reasons&&e.evo.reasons.length)?'<ul class="evoWhy">'+e.evo.reasons.map(r=>'<li>'+escapeHTML(r)+'</li>').join('')+'</ul>':'')+xpThumbs+'</div>'+stretchPanelHTML(t,e);
  }
  const p=evoClockParts(i);
  const total=Math.max(1,i.e-i.s), pct=Math.max(0,Math.min(100,(i.nf-i.s)/total*100)), z=Math.max(0,Math.min(100,(i.open-i.s)/total*100));
@@ -8371,6 +8494,7 @@ function evoPanelHTML(t){
  if(i.xp){
   const hasS=!!(e.xp&&e.xp.start), hasE=!!(e.xp&&e.xp.end);
   const sg=String(e.startGrade==null?'':e.startGrade).trim(), ep=(e.score!=null&&e.score!=='');
+  h+=xpPlanHTML(t,e,i);
   h+='<div class="evoList">'
    +evoRowHTML(hasS,'Starting XP picture',evoPickerHTML(t.id,'start'))
    +evoRowHTML(!!sg,'Starting grade'+(sg?' — '+escapeHTML(sg):' (fill in below)'),'')
@@ -8477,6 +8601,7 @@ function renderGrades(){
   +'<button class="gold full" style="margin:8px 0" onclick="tutorialOpen(0)">❓ How this app and my grade work</button>'
   +grBox('gr_how','🧮 How my grade is built','what each part is worth',gradeBuildHTML(ov),true)
   +grBox('gr_week','📅 This week',ws.nights+' of 5 nights graded',tonight+weekChartHTML(),false)
+  +grBox('gr_extra','🚀 Extra Mile',exTier().icon+' '+exTier().tier+(exPendingCount()?' · '+exPendingCount()+' waiting for Dad':' · jobs, goals, levels'),extraBoxHTML(),false)
   +grBox('gr_pts','⭐ My Bonus Points',fmtPts(pointsBalance(sched))+' points · shop & cash in',ptsBoxHTML(),false)
   +grBox('gr_film','🎬 Film Study score','today '+evoPctLabel(filmDayStats(todayKey,sched).pct)+' · week '+evoPctLabel(ov.film.pct),filmBoxHTML(ov,sched),false)
   +grBox('gr_nut','🍽️ Nutrition logging','today '+evoPctLabel(nutriDayStats(todayKey,sched).pct)+' · week '+evoPctLabel(ov.nutri.pct),nutriBoxHTML(ov,sched),false)
@@ -8511,7 +8636,7 @@ function filmBoxHTML(ov,sched){
  const days=ov.film.days.filter(d=>d.pct!=null).map(d=>'<div class="checkItem"><span>'+dkLabel(d.key)+'</span><span class="tiny">'+(d.answered?d.right+' of '+d.den+' correct':'not done')+' · '+Math.round(d.pct)+'%</span></div>').join('');
  return '<p class="small">'+(today.done?'Today: <b>'+today.right+' of '+today.den+' correct = '+Math.round(today.pct)+'%</b>':(today.pending?'Today’s Film Study is waiting for you.':'No Film Study score today.'))+'</p>'
   +(days||'<p class="small">No Film Study days yet this week.</p>')
-  +'<p class="tiny">Hints are fine, honest answers are better. Unanswered questions count as wrong, so finish the whole session.</p><button class="gold full" onclick="showScreen(\'filmRoom\')">Open the Film Room</button>';
+  +'<p class="tiny">Hints are fine, honest answers are better. Unanswered questions count as wrong, so finish the whole session. Right answers on the end-of-session review count half.</p><button class="gold full" onclick="showScreen(\'filmRoom\')">Open the Film Room</button>';
 }
 function nutriBoxHTML(ov,sched){
  const t=nutriDayStats(localDateKey(),sched);
@@ -8757,10 +8882,15 @@ function renderParent(){
    ['checkins','🔍','Check-ins waiting',pend?pend+' to check':'none waiting'],
    ['sync','📲','Sync to phones',syncConnected()?'connected':'not connected'],
    ['lessons','📚','Daily lessons',(function(){ const p=histPlan(localDateKey()); return p?p.fig.name+' · day '+(p.di+1)+' of 5':'weekend, no lessons'; })()],
+   ['extra','🚀','Extra Mile & jobs',exPendingCount()?exPendingCount()+' waiting for you':'jobs, awards, levels'],
+   ['integ','🛡','Integrity',(function(){ const c=intFlags7(); const t=c.fast+c.skip+c.reopen+c.daytype+c.clock; return v34ClockBad()?'clock is off':(t+' flag'+(t===1?'':'s')+' this week'); })()],
    ['points','⭐','Bonus points',fmtPts(pointsBalance(sched))+' points'],
    ['rewards','🎁','Rewards shop',(state.rewards.wishes.filter(function(w){return w.status==='pending';}).length+state.rewards.claims.filter(function(c){return c.status==='open';}).length)+' waiting for you'],
    ['answers','📝','Answers & training log',state.answerLog.length+' answers saved'],
-   ['hype','🔥','Game Day Mode',(state.hype.on?'on':'off')+' · hype, drive, highlights'],
+   ['locked','📹','Locked In videos',state.lockedIn.videos.length+' video'+(state.lockedIn.videos.length===1?'':'s')+' on his tab'],
+   ['pcterms','📋','Play-call terms',Object.keys(state.pcTerms).length?Object.keys(state.pcTerms).length+' edited':'cheat-sheet wording'],
+   ['hype','🔥','Game Day Mode',seasonOn()?((state.hype.on?'on':'off')+' · hype, drive, highlights'):'off-season (greyed out)'],
+   ['season','🏈','Season & training time',(seasonOn()?'football season ON':'off-season')+' · training question '+(state.trainAsk.on?'on':'off')],
    ['supp','💊','Vitamins & supplements',state.supp.enabled?suppItems().filter(function(i){return i.on;}).length+' items on his schedule':'off'],
    ['games','🏈','Games to watch',activeWatchGames().filter(g=>g.date>=localDateKey()).length+' on his schedule'],
    ['logs','📜','Strikes & saved logs','60 days'],
@@ -8769,14 +8899,19 @@ function renderParent(){
   el.innerHTML=top+'<p class="small">Pick a box. Everything is its own small section so nothing is overwhelming.</p><div class="parentTiles">'+tiles.map(t=>'<button class="pTile" onclick="openParentBox(\''+t[0]+'\')"><span class="pIcon">'+t[1]+'</span><b>'+t[2]+'</b><small>'+t[3]+'</small></button>').join('')+'</div>';
   return;
  }
- const titles={hype:'🔥 Game Day Mode',supp:'💊 Vitamins & supplements',lessons:'📚 Daily lessons',points:'⭐ Bonus points',rewards:'🎁 Rewards shop',answers:'📝 Answers & training log',games:'🏈 Games to watch',grades:'📊 Grades by day',cards:'🗂 Card review',part:'🎯 Participation',comments:'💬 Comments',checkins:'🔍 Check-ins waiting',sync:'📲 Sync to phones',logs:'📜 Strikes & saved logs',settings:'⚙️ App settings'};
+ const titles={season:'🏈 Season & training time',extra:'🚀 Extra Mile & jobs',integ:'🛡 Integrity',hype:'🔥 Game Day Mode',supp:'💊 Vitamins & supplements',lessons:'📚 Daily lessons',points:'⭐ Bonus points',rewards:'🎁 Rewards shop',answers:'📝 Answers & training log',locked:'📹 Locked In videos',pcterms:'📋 Play-call terms',games:'🏈 Games to watch',grades:'📊 Grades by day',cards:'🗂 Card review',part:'🎯 Participation',comments:'💬 Comments',checkins:'🔍 Check-ins waiting',sync:'📲 Sync to phones',logs:'📜 Strikes & saved logs',settings:'⚙️ App settings'};
  let body='';
- if(parentBox==='hype') body=hypeBoxHTML();
+ if(parentBox==='season') body=seasonBoxHTML();
+ else if(parentBox==='extra') body=extraAdminHTML();
+ else if(parentBox==='integ') body=intBoxHTML();
+ else if(parentBox==='hype') body=hypeBoxHTML();
  else if(parentBox==='supp') body=suppBoxHTML();
  else if(parentBox==='lessons') body=lessonsBoxHTML();
  else if(parentBox==='points') body=pointsBoxHTML();
  else if(parentBox==='rewards') body=rewardsBoxHTML();
  else if(parentBox==='answers') body=answersBoxHTML();
+ else if(parentBox==='locked') body=lockedBoxHTML();
+ else if(parentBox==='pcterms') body=pcTermsBoxHTML();
  else if(parentBox==='games') body=gamesBoxHTML();
  else if(parentBox==='grades') body=pgBoxHTML();
  else if(parentBox==='cards') body=cardsBoxHTML();
@@ -8828,7 +8963,7 @@ function tutSteps(){
    +'<p class="tiny">Example: parents 90, participation 80, film 70, nutrition 100, training 100 gives <b>'+ex.tot+'%</b>. A part with no score yet is left out until it has one.</p>'
    +'<p>It moves up and down all day as you do the work. Open the <b>Grades</b> tab to see every part.</p>'},
   {icon:'🎬',title:'Points for Film Study and meals',html:
-   '<p><b>🎬 Film Study:</b> finish the Film Room session. Your score is right answers out of the questions in the session. Questions you skip count as misses.</p>'
+   '<p><b>🎬 Film Study:</b> finish the Film Room session. Your score is right answers out of the questions in the session. Questions you skip count as misses. Right answers on the end-of-session review count half.</p>'
    +'<p><b>🍽️ Nutrition:</b> build and log all five meals in the Nutrition screen on the day you eat them: breakfast, lunch, dinner and both shakes. Every logged meal counts, every missed one pulls it down.</p>'
    +'<p><b>🏈 Game time:</b> when LSU, Ole Miss, the Saints or the Ravens play, that time is blocked off so you can watch.</p>'},
   {icon:'📚',title:'Two lessons every weekday',html:
@@ -8854,6 +8989,18 @@ function tutSteps(){
    +'<p><b>⚡ Morning training:</b> check off each drill. Finish with '+state.points.train.minPct+'%+ of the drills checked and a time within '+state.points.train.tolMin+' minutes of the plan for full points. Only <b>right answers</b> earn points in lessons and Film Study.</p>'
    +'<p><b>🎮 Weekend games:</b> a B average earns 2.5 hours and an A earns 4 hours on Saturday <i>and</i> Sunday. You pick the block and it ends by midnight.</p>'
    +'<p><b>🎁 Rewards:</b> save points for snacks, drinks or gear. Add things to your wish list and a parent sets the price. You can save as many points as you want, but only buy up to '+hrsText(state.points.cap.game)+' of games and '+hrsText(state.points.cap.phone)+' of phone each weekend.</p>'}
+  ,{icon:'🎬',title:'Film Study got tougher',html:
+   '<p>Every Film Study session now has <b>parts</b>. Each part starts with <b>short teaching cards</b>, then a quiz on what you just learned mixed with older film.</p>'
+   +'<p><b>❌ Miss one and the app does not tell you the answer.</b> It saves it. After the last question you get a <b>review round</b> with every question you missed. A right answer there is worth <b>half</b> the points, and then you see all the answers.</p>'
+   +'<p><b>📋 Play calls:</b> learn pro language like <i>Trips Right, 26 Stretch</i>: the <b>2</b> back to the <b>6</b> hole, and what a linebacker does against it. Open <b>Film Room → Calls</b> for the cheat sheet. Questions get harder as your Football IQ goes up.</p>'}
+  ,{icon:'📹',title:'Locked In: film from Dad',html:
+   '<p>The new <b>Locked In</b> tab (bottom row) is where Dad adds videos for you to watch. A red dot and a <b>NEW</b> tag show when there is something you have not opened.</p>'
+   +'<p>Watch with your full attention. Videos play right inside the app; if one will not play, tap the link under it to open it in YouTube or Drive.</p>'}
+  ,{icon:'🚀',title:'Extra Mile: stay hungry',html:
+   '<p>Under <b>Grades → Extra Mile</b> you can earn points for work nobody asked you to do: jobs on the job board, daily duties like the dog yard, and anything extra you do on your own. Tell Dad and he approves it.</p>'
+   +'<p>Stay consistent and you move up: <b>Rookie → Starter → Captain</b>. Higher levels multiply your extra points. Pick a <b>weekly goal</b> and beat it for a bonus.</p>'
+   +'<p><b>School blocks:</b> after you tap Start you have 5 minutes to type how much XP you need and take your starting XP picture. Hit your XP early and you can submit after 60% of the block, then use the spare minutes as <b>Stretch time</b>. Need more time? You can add 15 minutes once, for half credit.</p>'
+   +'<p><b>Rules:</b> cards go in order and not before their time. Skipping or changing the day needs Mom or Dad’s code. Finishing a long block in a few minutes gets flagged, and your phone’s clock is checked against real time, so changing it will not help.</p>'}
  ];
 }
 function tutorialOpen(i){ tutIdx=Math.max(0,Math.min(tutSteps().length-1,i||0)); tutorialRender(); }
@@ -8868,7 +9015,7 @@ function tutorialRender(){
   +'<div class="tutBtns">'+(tutIdx>0?'<button class="tutBack" onclick="tutorialOpen('+(tutIdx-1)+')">Back</button>':'<span></span>')
   +(tutIdx<n-1?'<button class="gold" onclick="tutorialOpen('+(tutIdx+1)+')">Next</button>':'<button class="green" onclick="tutorialClose()">Got it</button>')+'</div></div></div>';
 }
-const TUT_VER=32, TUT_NEW_FROM=12; // v26 added steps 7+, v28 added the vitamin/flexible-day step
+const TUT_VER=34, TUT_NEW_FROM=15; // v26 added steps 7+, v28 added the vitamin/flexible-day step
 function tutorialClose(){ tutIdx=-1; tutorialRender(); if(!state.tutorialSeen||state.tutorialVer<TUT_VER){ state.tutorialSeen=true; state.tutorialVer=TUT_VER; save(); } }
 function tutorialMaybeAuto(){
  if(tutIdx>=0||!appEntered||!state.onboarded) return;
@@ -9107,7 +9254,7 @@ function pointsEarned(sched){
  for(let i=0;i<=2;i++){ const k=dkAgo(i); if(k>=P.start&&P.banked[k]==null) sum+=pointsDay(k,i===0?sched:null).total; }
  return sum;
 }
-function pointsAdjTotal(){ return state.points.adj.reduce(function(a,x){return a+(Number(x.pts)||0);},0); }
+function pointsAdjTotal(){ return state.points.adj.reduce(function(a,x){return a+(Number(x.pts)||0);},0)+extraPtsTotal(); }
 function pointsBalance(sched){ return Math.max(0,pointsEarned(sched||computeTodaySchedule())+pointsAdjTotal()-pointsSpent()); }
 function bonusGameMinutes(key){
  return state.points.vouchers.reduce(function(a,v){ return a+((v.type==='game'&&v.status!=='void'&&v.date===key)?(Number(v.min)||0):0); },0);
@@ -9627,7 +9774,7 @@ function hypeNext(kind){
 }
 /* ---------- is today a game day, and where are we in it ---------- */
 function hypeActive(){
- try{ return !!(state.onboarded&&state.hype.on&&resolvedDayType()==='gameDay'); }catch(e){ return false; }
+ try{ return !!(state.onboarded&&state.hype.on&&seasonOn()&&resolvedDayType()==='gameDay'); }catch(e){ return false; }
 }
 function hypeTimes(){
  const gi=state.gameInfo||{}; const ko=parseClock(gi.kickoff||'17:30');
@@ -10229,7 +10376,7 @@ function nudgeBannerHTML(){
  const n=ptsNudge(); if(!n) return '';
  return '<div class="v32Bn" style="border-color:var(--orange)"><span class="v32BnT">💰 Your points are stacked high</span><span class="tiny">Spend at least '+n.must+' points this weekend (Grades → My Bonus Points).</span></div>';
 }
-function v32BannersHTML(){ let h=''; try{ h+=blockBannerHTML()+catchBannerHTML()+nudgeBannerHTML(); }catch(e){ console.error('v32Banners',e); } return '<div id="v32Banners">'+h+'</div>'; }
+function v32BannersHTML(){ let h=''; try{ h+=v34TodayBannerHTML()+blockBannerHTML()+catchBannerHTML()+nudgeBannerHTML(); }catch(e){ console.error('v32Banners',e); } return '<div id="v32Banners">'+h+'</div>'; }
 function v32Fit(){ const el=document.getElementById('v32Banners'); const h=el?Math.round(el.getBoundingClientRect().height):0; document.documentElement.style.setProperty('--bannerH',h+'px'); }
 
 /* ---------- weekend welcome: how the week went compared with last week ---------- */
@@ -10391,6 +10538,704 @@ function ptsSetV(k,v){
  st.textContent='.v32Toast{position:fixed;top:10px;left:10px;right:10px;z-index:9800;display:flex;gap:8px;align-items:center;background:#1d1306;border:1px solid var(--gold);color:#fff;border-radius:14px;padding:10px 12px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.5)}.v32Toast span{flex:1}@media(max-height:720px){.todayFeed .feedCard{min-height:max(150px,calc(220px - var(--bannerH,0px)))}}#v32Banners .v32Bn{margin:4px 0}.v32Bn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:7px 10px;border-radius:14px;border:1px solid var(--gold);background:rgba(255,200,0,.08);color:inherit;font:inherit}.v32Bn.hot{background:rgba(239,68,68,.18);border-color:#ef4444}';
  document.head.appendChild(st);
 })();
+
+
+/* =====================================================================
+   v33 — LOCKED IN (videos Dad adds), PLAY-CALL CHEAT SHEET, and editable terms.
+   ===================================================================== */
+(function(){
+ const st=document.createElement('style'); st.id='v33css';
+ st.textContent='.lkCard{display:flex;gap:10px;align-items:center;padding:12px;margin-top:8px;border-radius:16px;background:var(--panel3);border:1px solid var(--line);cursor:pointer}'
+  +'.lkCard .lkIcon{font-size:26px;flex:0 0 auto}.lkCard b{display:block;font-size:15px}.lkNew{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--buttonText);font-size:10px;font-weight:900;letter-spacing:.04em}'
+  +'.lkEmbed{position:relative;width:100%;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000;margin-top:10px}.lkEmbed iframe{position:absolute;inset:0;width:100%;height:100%;border:0}'
+  +'.lkEmbedTall iframe{position:static;height:440px}.lkEmbedTall{padding-top:0;height:440px}'
+  +'.bottomNav button.nvB{position:relative}.nvDot{position:absolute;top:3px;right:22%;width:9px;height:9px;border-radius:50%;background:var(--red);border:2px solid #0b0b10}'
+  +'@media(max-width:430px){.bottomNav{gap:3px}.bottomNav button .nvT{font-size:8.5px;letter-spacing:-.03em}.bottomNav button .nvI{font-size:15px}}'
+  +'.pcRow{padding:10px 0;border-bottom:1px solid var(--line)}.pcRow b{display:block}.pcRow textarea{width:100%;min-height:74px;margin-top:6px}';
+ document.head.appendChild(st);
+})();
+
+function lkParse(url){
+ url=String(url||'').trim();
+ if(!/^https?:\/\//i.test(url)) return null;
+ const yt=parseYouTube(url);
+ if(yt&&yt.type==='video') return {kind:'youtube',id:yt.id,watch:youtubeWatchUrl('video',yt.id),embed:YT_HOST+encodeURIComponent(yt.id)+'?rel=0&playsinline=1&modestbranding=1'};
+ if(yt&&yt.type==='playlist') return {kind:'playlist',id:yt.id,watch:youtubeWatchUrl('playlist',yt.id),embed:YT_HOST+'videoseries?list='+encodeURIComponent(yt.id)+'&rel=0&playsinline=1'};
+ let m=url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([A-Za-z0-9_-]+)/);
+ if(m) return {kind:'drive',id:m[1],watch:'https://drive.google.com/file/d/'+m[1]+'/view',embed:'https://drive.google.com/file/d/'+m[1]+'/preview'};
+ m=url.match(/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]+)/);
+ if(m) return {kind:'folder',id:m[1],watch:'https://drive.google.com/drive/folders/'+m[1],embed:'https://drive.google.com/embeddedfolderview?id='+m[1]+'#list'};
+ return {kind:'link',id:'',watch:url,embed:''};
+}
+function lkKindInfo(k){
+ return {youtube:['▶️','YouTube video'],playlist:['📺','YouTube playlist — new videos show up on their own'],drive:['🎞️','Google Drive video'],folder:['🗂️','Drive folder — new files show up on their own'],link:['🔗','Web link']}[k]||['🎬','Video'];
+}
+function lkVideos(){ return state.lockedIn.videos; }
+function lkIsNew(v){ return !state.lockedIn.seen[v.id]; }
+let lkOpenId=null;
+function lkOpen(id){ lkOpenId=id; state.lockedIn.seen[id]=Date.now(); save(); render(); window.scrollTo(0,0); }
+function lkClose(){ lkOpenId=null; render(); window.scrollTo(0,0); }
+function renderLockedIn(){
+ const el=document.getElementById('screen_lockedIn'); if(!el) return;
+ const list=lkVideos().slice().sort(function(a,b){ return (b.order||0)-(a.order||0); });
+ const cur=lkOpenId?list.find(function(v){return v.id===lkOpenId;}):null;
+ if(cur){
+  const p=lkParse(cur.url)||{kind:'link',watch:cur.url,embed:''};
+  const info=lkKindInfo(p.kind);
+  const tall=(p.kind==='folder');
+  const emb=p.embed?'<div class="lkEmbed'+(tall?' lkEmbedTall':'')+'"><iframe src="'+escapeHTML(p.embed)+'" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>':'';
+  el.innerHTML='<button class="chip" onclick="lkClose()">← All Locked In videos</button>'
+   +'<h2 style="margin:10px 0 2px">'+escapeHTML(cur.title)+'</h2><div class="tiny">'+info[1]+(cur.added?' · added '+new Date(cur.added).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'')+'</div>'
+   +(cur.note?'<div class="coachBubble" style="margin-top:8px"><p class="small">'+escapeHTML(cur.note)+'</p></div>':'')
+   +emb
+   +'<a class="chip full" style="display:block;text-align:center;margin-top:10px;text-decoration:none" href="'+escapeHTML(p.watch)+'" target="_blank" rel="noopener">'+(p.kind==='link'?'Open the link ↗':'Not playing? Open it in '+(p.kind==='drive'||p.kind==='folder'?'Google Drive':'YouTube')+' ↗')+'</a>';
+  return;
+ }
+ el.innerHTML='<div class="row" style="justify-content:space-between;align-items:center"><div><div class="small">Film from Dad</div><h2 style="margin:2px 0 0">Locked In 🔒</h2></div><span class="badge goldTxt">'+list.length+' video'+(list.length===1?'':'s')+'</span></div>'
+  +'<p class="small" style="margin-top:8px">Watch these with your full attention. When something new is added you will see a NEW tag.</p>'
+  +(list.length?list.map(function(v){
+    const p=lkParse(v.url)||{kind:'link'}, info=lkKindInfo(p.kind);
+    return '<div class="lkCard" onclick="lkOpen(\''+v.id+'\')"><div class="lkIcon">'+info[0]+'</div><div style="min-width:0"><b>'+escapeHTML(v.title)+(lkIsNew(v)?'<span class="lkNew">NEW</span>':'')+'</b><div class="tiny">'+escapeHTML(info[1])+(v.note?' · '+escapeHTML(v.note.slice(0,60)):'')+'</div></div></div>';
+   }).join(''):'<div class="coachBubble" style="margin-top:12px"><strong>Nothing here yet</strong><p class="small">Dad adds videos from the Parent tab. Check back soon.</p></div>');
+}
+function lkAdd(){
+ const t=document.getElementById('lkTitle'), u=document.getElementById('lkUrl'), n=document.getElementById('lkNote');
+ const title=(t&&t.value||'').trim(), url=(u&&u.value||'').trim(), note=(n&&n.value||'').trim();
+ if(!title){ alert('Give the video a short title first.'); return; }
+ const p=lkParse(url);
+ if(!p){ alert('Paste the full link, starting with https://'); return; }
+ const L=state.lockedIn; L.counter=(L.counter||0)+1;
+ L.videos.push({id:'lk'+Date.now().toString(36)+L.counter,title:title.slice(0,90),url:url,note:note.slice(0,200),added:Date.now(),order:Date.now()});
+ save(); render();
+}
+function lkDel(id){ if(!confirm('Remove this video from Locked In?')) return; state.lockedIn.videos=state.lockedIn.videos.filter(function(v){return v.id!==id;}); save(); render(); }
+function lkRename(id,val){ const v=state.lockedIn.videos.find(function(x){return x.id===id;}); if(v&&String(val||'').trim()){ v.title=String(val).trim().slice(0,90); save(); } }
+function lkMove(id,dir){
+ const arr=state.lockedIn.videos.slice().sort(function(a,b){return (b.order||0)-(a.order||0);});
+ const i=arr.findIndex(function(v){return v.id===id;}), j=i+dir; if(i<0||j<0||j>=arr.length) return;
+ const t=arr[i].order; arr[i].order=arr[j].order; arr[j].order=t; if(arr[i].order===arr[j].order) arr[i].order+=dir*-1;
+ save(); render();
+}
+function lockedBoxHTML(){
+ const list=lkVideos().slice().sort(function(a,b){ return (b.order||0)-(a.order||0); });
+ let h='<p class="small">Videos can’t be uploaded INTO this app — you put them on YouTube or Google Drive from your phone, then paste the link here once.</p>'
+  +'<details class="clean"><summary>How to get a video here (tap to read)</summary><div class="detailBody">'
+  +'<h3>Easiest: one YouTube playlist</h3><p class="small">1) YouTube app → tap <b>+</b> → <b>Upload a video</b>, pick it, and set Visibility to <b>Unlisted</b>. 2) Add it to a playlist (make one called “Locked In”, also Unlisted). 3) Copy the <b>playlist</b> link and paste it below ONE time. After that, every video you add to that playlist shows up on Jr’s phone by itself.</p>'
+  +'<h3>One video at a time</h3><p class="small">Upload it as Unlisted, tap <b>Share → Copy link</b>, and paste it below with a title.</p>'
+  +'<h3>Google Drive</h3><p class="small">Upload to Drive, tap the three dots → <b>Share</b> → General access: <b>Anyone with the link</b> → Copy link. A Drive FOLDER link works too and keeps updating.</p>'
+  +'<p class="tiny">Unlisted = not searchable, but anyone with the link can watch. Videos must allow embedding (YouTube’s default).</p></div></details>'
+  +'<div class="inner" style="margin-top:10px"><input type="text" id="lkTitle" maxlength="90" placeholder="Title (for example: Week 5 film — outside zone)"><input type="url" id="lkUrl" placeholder="Paste the link (https://…)" style="margin-top:6px"><input type="text" id="lkNote" maxlength="200" placeholder="Note for Jr (optional): what to watch for" style="margin-top:6px"><button class="gold full" style="margin-top:8px" onclick="lkAdd()">Add to Locked In</button></div>'
+  +'<div class="label" style="margin-top:12px">On his Locked In tab ('+list.length+')</div>';
+ h+=list.length?list.map(function(v,i){
+   const p=lkParse(v.url)||{kind:'link'}, info=lkKindInfo(p.kind);
+   return '<div class="inner" style="margin-top:6px"><input type="text" value="'+escapeHTML(v.title)+'" onchange="lkRename(\''+v.id+'\',this.value)"><div class="tiny" style="margin-top:4px">'+info[0]+' '+escapeHTML(info[1])+(lkIsNew(v)?' · Jr has not opened it yet':' · Jr opened it')+'</div>'
+    +'<div class="row" style="gap:6px;margin-top:6px"><button class="chip" '+(i===0?'disabled':'')+' onclick="lkMove(\''+v.id+'\',-1)">▲</button><button class="chip" '+(i===list.length-1?'disabled':'')+' onclick="lkMove(\''+v.id+'\',1)">▼</button><button class="chip" onclick="lkDel(\''+v.id+'\')">Remove</button></div></div>';
+  }).join(''):'<p class="small">Nothing added yet.</p>';
+ return h;
+}
+function v33Nav(){
+ const b=document.getElementById('navLockedIn'); if(!b) return;
+ const n=lkVideos().filter(lkIsNew).length;
+ const dot=b.querySelector('.nvDot');
+ if(n&&state.screen!=='lockedIn'){ if(!dot){ const i=document.createElement('i'); i.className='nvDot'; b.appendChild(i); } }
+ else if(dot) dot.remove();
+}
+
+/* ---------- Play-call cheat sheet (Film Room) + editable terms (Parent) ---------- */
+function frToggleCalls(){ frView = frView==='calls' ? 'session' : 'calls'; frLibOpen=null; render(); window.scrollTo({top:0}); }
+function frCallsHTML(){
+ const groups=Object.keys(PC_TERM_GROUPS).map(function(g){
+  const rows=PC_TERMS.filter(function(t){return t.group===g;}).map(function(t){ return '<div class="checkItem" style="display:block"><b>'+escapeHTML(t.term)+'</b><div class="small" style="margin-top:2px;font-weight:400">'+escapeHTML(pcTermDef(t.id))+'</div></div>'; }).join('');
+  return '<h3 style="margin-top:14px">'+PC_TERM_GROUPS[g]+'</h3>'+rows;
+ }).join('');
+ const edited=PC_TERMS.some(function(t){ return state.pcTerms[t.id]; });
+ return '<div class="coachBubble" style="margin-top:12px"><strong>📋 Play-Call Cheat Sheet</strong><p class="small">The pro-style language used in the questions. Read it any time. Teams number plays a little differently — your coach’s playbook always wins.'+(edited?' <b>Some wording was edited by a parent.</b>':'')+'</p></div>'
+  +'<div class="frNote" style="margin-top:10px">Example: <b>Trips Right, 26 Stretch</b> → formation (3 receivers right) · the <b>2</b> back (tailback) · the <b>6</b> hole (right, off tackle) · the <b>Stretch</b> scheme.</div>'
+  +groups
+  +'<button class="gold full" style="margin-top:14px" onclick="frQuizConcept(\'pcCallAnatomy\')">🎯 Quiz me on reading calls</button>'
+  +'<button class="chip full" style="margin-top:8px" onclick="frToggleCalls()">← Back to today’s session</button>';
+}
+function pcTermSet(id,val){ val=String(val||'').trim(); const base=(PC_TERMS.find(function(t){return t.id===id;})||{}).def; if(!val||val===base) delete state.pcTerms[id]; else state.pcTerms[id]=val.slice(0,500); save(); }
+function pcTermReset(id){ delete state.pcTerms[id]; save(); render(); }
+function pcTermResetAll(){ if(!confirm('Put every cheat-sheet term back to the original wording?')) return; state.pcTerms={}; save(); render(); }
+function pcTermsBoxHTML(){
+ const n=Object.keys(state.pcTerms).length;
+ return '<p class="small">These words appear on Jr’s Play-Call Cheat Sheet in the Film Room. If your coach uses different hole numbers or names, change the wording here so Jr studies YOUR language.</p>'
+  +'<div class="frNote">Honest note: this changes the cheat sheet only. The quiz answers are fixed (pro-style numbering: first digit = who carries, even = right, odd = left). If your team’s system is different, tell me and I will rebuild the questions to match.</div>'
+  +PC_TERMS.map(function(t){
+    return '<div class="pcRow"><b>'+escapeHTML(t.term)+' <span class="tiny">· '+PC_TERM_GROUPS[t.group]+'</span></b><textarea onchange="pcTermSet(\''+t.id+'\',this.value)">'+escapeHTML(pcTermDef(t.id))+'</textarea>'+(state.pcTerms[t.id]?'<button class="chip" onclick="pcTermReset(\''+t.id+'\')">Put the original back</button>':'')+'</div>';
+   }).join('')
+  +(n?'<button class="chip full" style="margin-top:10px" onclick="pcTermResetAll()">Reset all ('+n+' edited)</button>':'');
+}
+
+
+
+/* =====================================================================
+   v34 — EXTRA MILE, JOB BOARD, LADDER, WEEKLY GOAL, and INTEGRITY.
+   ===================================================================== */
+(function(){
+ const st=document.createElement('style'); st.id='v34css';
+ st.textContent='.exTier{display:flex;gap:10px;align-items:center;padding:10px;border-radius:14px;background:var(--panel3);border:1px solid var(--line)}.exTier .exI{font-size:30px}'
+  +'.exBar{height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:6px}.exBar i{display:block;height:100%;background:var(--accent)}'
+  +'.exRow{padding:10px;margin-top:6px;border-radius:14px;background:var(--panel3);border:1px solid var(--line)}.exRow b{display:block}'
+  +'.intFlag{display:inline-block;margin:2px 4px 0 0;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:900;background:color-mix(in srgb,var(--red) 25%,transparent);color:var(--red)}'
+  +'.intOk{background:color-mix(in srgb,var(--green) 22%,transparent);color:var(--green)}';
+ document.head.appendChild(st);
+})();
+
+/* ---------- state defaults (a function, so it is safe to call during load) ---------- */
+function exDefaults(){
+ return {
+  menu:[{id:'m1',name:'Folded laundry nobody asked him to',pts:10,lane:'man'},{id:'m2',name:'Cleaned / organized the garage',pts:30,lane:'man'},{id:'m3',name:'Helped someone without being asked',pts:10,lane:'man'},{id:'m4',name:'Extra film study or reps on his own',pts:15,lane:'athlete'},{id:'m5',name:'Extra reading or math beyond the schedule',pts:15,lane:'student'},{id:'m6',name:'Taught or helped a teammate or sibling',pts:15,lane:'man'}],
+  daily:[{id:'dog',name:'Dog yard: pick up the poop',pts:5,on:true,lane:'man'}],
+  jobs:[],awards:[],dailyLog:{},goals:{},counter:0,cap:60,stretchBonus:30,
+  ladder:{starter:{part:85,extra:1,mult:1.1},captain:{part:92,extra:3,mult:1.25,lanes:2}}
+ };
+}
+function exEnsure(){
+ const D=exDefaults(); let X=state.extra;
+ if(!X||typeof X!=='object') X=state.extra={};
+ Object.keys(D).forEach(function(k){ if(X[k]==null || typeof X[k]!==typeof D[k] || Array.isArray(X[k])!==Array.isArray(D[k])) X[k]=D[k]; });
+ if(!X.ladder.starter||!X.ladder.captain) X.ladder=D.ladder;
+ if(X.ladder.captain.lanes==null) X.ladder.captain.lanes=2;
+ if(state.evo) v34Evo2();
+ if(!state.audit||!Array.isArray(state.audit)) state.audit=[];
+ if(!state.integ||typeof state.integ!=='object') state.integ={};
+ if(typeof state.integ.fastRatio!=='number') state.integ.fastRatio=0.5;
+ if(!state.clock||typeof state.clock!=='object') state.clock={bad:false,drift:0,at:0,last:0,mute:0};
+}
+
+/* ---------- audit log + parent-code guard ---------- */
+function auditLog(kind,taskId,detail){
+ try{
+  exEnsure();
+  state.audit.unshift({at:Date.now(),day:localDateKey(),min:nowMinutes(),k:kind,t:taskId||'',d:String(detail||'').slice(0,160)});
+  if(state.audit.length>300) state.audit.length=300;
+ }catch(e){ console.error('audit',e); }
+}
+function v34Guard(what){
+ if(approvalsUnlocked) return true;
+ const c=window.prompt('Parent code to '+what+':');
+ if(c===null) return false;
+ if(String(c).trim()!==APPROVAL_CODE){ alert('Incorrect code.'); return false; }
+ approvalsUnlocked=true; return true;
+}
+function v34Clk(m){ if(m==null) return '—'; m=((Math.round(m)%1440)+1440)%1440; let h=Math.floor(m/60); const ap=h>=12?'PM':'AM'; h=h%12||12; return h+':'+pad2(m%60)+' '+ap; }
+
+/* ---------- start gate: cards go in order, and only when it is time ---------- */
+function v34SeqBlock(taskId){
+ try{
+  const s=computeTodaySchedule(); const t=s.tasks.find(function(x){return x.id===taskId;});
+  if(!t||t.schedStart==null||t.status==='skipped'||t.status==='inProgress'||t.status==='completed') return '';
+  if(!evoTrackedTask(t,s.dayType)) return '';
+  if(nowF()<t.schedStart-5) return 'This block opens at '+v34Clk(t.schedStart)+'. It is not time yet.';
+  const now=nowF();
+  const earlier=s.tasks.filter(function(x){ return x!==t && x.schedStart!=null && x.schedStart<t.schedStart && evoTrackedTask(x,s.dayType) && x.status!=='completed' && x.status!=='skipped' && (x.schedEnd==null||now<x.schedEnd); });
+  if(earlier.length) return 'Finish “'+earlier[0].name+'” first. Cards go in order.';
+ }catch(e){ console.error('seq',e); }
+ return '';
+}
+function v34AuditFinish(taskId,e){
+ try{
+  const t=evoTaskObj(taskId); if(!t) return;
+  const planned=t.duration||0, dur=(e.actualFinish!=null&&e.actualStart!=null)?e.actualFinish-e.actualStart:null;
+  if(planned>=15 && dur!=null && dur<planned*(state.integ.fastRatio||0.5) && t.category!=='Recovery' && t.category!=='Sleep' && !t.fixed){
+   e.fast=true; auditLog('fast',taskId,t.name+': done in '+dur+' min of a planned '+Math.round(planned));
+  }
+  if(v34ClockBad()) e.clockBad=true;
+ }catch(err){}
+}
+
+/* ---------- clock check against real time ---------- */
+function v34ClockBad(){ const C=state.clock; if(!C||!C.bad) return false; if(C.mute&&C.mute>Date.now()) return false; return true; }
+function v34ClockApply(serverMs){
+ exEnsure(); const C=state.clock;
+ const drift=Date.now()-serverMs, bad=Math.abs(drift)>6*60000, was=C.bad;
+ C.bad=bad; C.drift=Math.round(drift/60000); C.at=Date.now();
+ if(bad&&!was) auditLog('clock',null,'Phone clock is '+Math.abs(C.drift)+' min '+(drift>0?'ahead of':'behind')+' real time');
+ save(); if(bad!==was) render();
+}
+function v34ClockCheck(){
+ try{
+  if(/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return;
+  fetch('manifest.json?clk='+Date.now(),{cache:'no-store'}).then(function(r){
+   const d=Date.parse(r.headers.get('date')||''); const age=Number(r.headers.get('age')||0);
+   if(d) v34ClockApply(d+age*1000);
+  }).catch(function(){});
+  exEnsure();
+  if(state.clock.last && Date.now()<state.clock.last-3*60000){ auditLog('clock',null,'Clock moved BACK by '+Math.round((state.clock.last-Date.now())/60000)+' min'); }
+  state.clock.last=Math.max(state.clock.last||0,Date.now());
+ }catch(e){}
+}
+function v34ClockBannerHTML(){
+ if(!v34ClockBad()) return '';
+ return '<div class="v32Bn hot"><span class="v32BnT">⚠️ Your phone’s clock is off</span><span class="tiny">It does not match real time ('+Math.abs(state.clock.drift)+' min). Cards submitted now will not count. Set the clock to automatic.</span></div>';
+}
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') v34ClockCheck(); });
+setInterval(v34ClockCheck,5*60000);
+
+/* ---------- Extra Mile: points, approvals ---------- */
+const EX_LANES={student:['🎓','Student'],athlete:['🏈','Athlete'],man:['🤝','Young Man']};
+let exLaneDraft='', exClaimLane='';
+function exLaneChips(cur,fn){ return Object.keys(EX_LANES).map(function(k){ return '<button class="chip" style="'+(cur===k?'background:var(--accent);color:#000':'')+'" onclick="'+fn+'(\''+k+'\')">'+EX_LANES[k][0]+' '+EX_LANES[k][1]+'</button>'; }).join(''); }
+function exSetLane(k){ exLaneDraft=(exLaneDraft===k?'':k); render(); }
+function exSetClaimLane(k){ exClaimLane=(exClaimLane===k?'':k); render(); }
+function exId(p){ state.extra.counter++; return p+Date.now().toString(36)+state.extra.counter; }
+function exApproved(){ return state.extra.awards.filter(function(a){return a.status==='approved';}); }
+function extraPtsTotal(){ return exApproved().reduce(function(s,a){return s+(Number(a.pts)||0);},0); }
+function exIsExtra(a){ return a.src==='parent'||a.src==='claim'||a.src==='job'; }
+function exCount(keys){ return exApproved().filter(function(a){return exIsExtra(a)&&keys.indexOf(a.date)!==-1;}).length; }
+function exDayTotal(date){ return exApproved().filter(function(a){return exIsExtra(a)&&a.date===date;}).reduce(function(s,a){return s+(Number(a.pts)||0);},0); }
+function exTier(){
+ const keys=[0,1,2,3,4,5,6].map(dkAgo); let part=0;
+ try{ const s=evoRangeStats(keys); part=s.pct==null?0:s.pct; }catch(e){}
+ const ext=exCount(keys), L=state.extra.ladder;
+ const lanes={student:0,athlete:0,man:0}; exApproved().forEach(function(a){ if(exIsExtra(a)&&keys.indexOf(a.date)!==-1&&lanes[a.lane]!=null) lanes[a.lane]++; });
+ const nl=Object.keys(lanes).filter(function(k){return lanes[k]>0;}).length;
+ let tier='Rookie',icon='🌱',mult=1,next=null;
+ if(part>=L.captain.part&&ext>=L.captain.extra&&nl>=(L.captain.lanes||0)){ tier='Captain'; icon='👑'; mult=L.captain.mult; }
+ else if(part>=L.starter.part&&ext>=L.starter.extra){ tier='Starter'; icon='⭐'; mult=L.starter.mult; next={name:'Captain',part:L.captain.part,extra:L.captain.extra,mult:L.captain.mult,lanes:L.captain.lanes}; }
+ else next={name:'Starter',part:L.starter.part,extra:L.starter.extra,mult:L.starter.mult};
+ return {tier:tier,icon:icon,mult:mult,part:part,ext:ext,next:next,lanes:lanes,nl:nl};
+}
+function exApproveAward(a,pts){
+ pts=Math.max(0,Number(pts)||0);
+ let final=pts; const T=exTier();
+ if(exIsExtra(a)){
+  final=Math.round(pts*T.mult*2)/2;
+  const room=Math.max(0,(state.extra.cap||60)-exDayTotal(a.date));
+  if(final>room) final=room;
+ }
+ a.base=pts; a.pts=final; a.mult=exIsExtra(a)?T.mult:1; a.status='approved'; a.decidedAt=Date.now();
+ return final;
+}
+function exAwardNow(){
+ const n=document.getElementById('exName'), p=document.getElementById('exPts');
+ const name=(n&&n.value||'').trim(), pts=Number(p&&p.value);
+ if(!name||!(pts>0)){ alert('Type what he did and how many points.'); return; }
+ const a={id:exId('a'),at:Date.now(),date:localDateKey(),name:name.slice(0,100),pts:0,src:'parent',lane:exLaneDraft,status:'pending'};
+ state.extra.awards.unshift(a); const f=exApproveAward(a,pts);
+ auditLog('extra',null,'Awarded '+f+' pts: '+name.slice(0,60));
+ save(); render();
+}
+function exPreset(id){ const m=state.extra.menu.find(function(x){return x.id===id;}); if(!m) return; exLaneDraft=m.lane||''; const n=document.getElementById('exName'), p=document.getElementById('exPts'); if(n) n.value=m.name; if(p) p.value=m.pts; }
+function exClaim(){
+ if(v34ClockBad()){ alert('Fix your phone clock first (set it to automatic).'); return; }
+ const n=document.getElementById('exClaimText'); const text=(n&&n.value||'').trim();
+ if(!text){ alert('Tell Dad what you did.'); return; }
+ state.extra.awards.unshift({id:exId('a'),at:Date.now(),date:localDateKey(),name:text.slice(0,100),pts:0,src:'claim',lane:exClaimLane,status:'pending'});
+ save(); render();
+}
+function exDecide(id,ok){
+ const a=state.extra.awards.find(function(x){return x.id===id;}); if(!a) return;
+ if(ok){ const inp=document.getElementById('exApprPts_'+id); const f=exApproveAward(a,inp?inp.value:0); if(!(f>0)){ if(!(Number(inp&&inp.value)>0)){ alert('Type the points first.'); a.status='pending'; return; } } auditLog('extra',null,'Approved '+f+' pts: '+a.name.slice(0,60)); }
+ else { a.status='declined'; a.decidedAt=Date.now(); }
+ save(); render();
+}
+/* jobs */
+function exJobAdd(){
+ const n=document.getElementById('exJobName'), p=document.getElementById('exJobPts'), d=document.getElementById('exJobNote');
+ const name=(n&&n.value||'').trim(), pts=Number(p&&p.value);
+ if(!name||!(pts>0)){ alert('Give the job a name and a points price.'); return; }
+ state.extra.jobs.push({id:exId('j'),name:name.slice(0,80),pts:pts,note:(d&&d.value||'').trim().slice(0,160),status:'open',at:Date.now()});
+ save(); render();
+}
+function exJobDel(id){ if(!confirm('Remove this job?')) return; state.extra.jobs=state.extra.jobs.filter(function(j){return j.id!==id;}); save(); render(); }
+function exJobSet(id,status){
+ const j=state.extra.jobs.find(function(x){return x.id===id;}); if(!j) return;
+ if(status==='claimed'||status==='submitted'){ if(v34ClockBad()){ alert('Fix your phone clock first (set it to automatic).'); return; } }
+ j.status=status; j.at=Date.now(); save(); render();
+}
+function exJobDecide(id,ok){
+ const j=state.extra.jobs.find(function(x){return x.id===id;}); if(!j) return;
+ if(ok){
+  const a={id:exId('a'),at:Date.now(),date:localDateKey(),name:'Job: '+j.name,pts:0,src:'job',lane:j.lane||'man',status:'pending'};
+  state.extra.awards.unshift(a); const f=exApproveAward(a,j.pts); j.status='done'; auditLog('extra',null,'Job approved, '+f+' pts: '+j.name.slice(0,60));
+ } else j.status='open';
+ save(); render();
+}
+/* daily duties (dog yard etc.) */
+function exDutyToday(id){ const L=state.extra.dailyLog[localDateKey()]; return (L&&L[id])||null; }
+function exDutyDone(id){
+ if(v34ClockBad()){ alert('Fix your phone clock first (set it to automatic).'); return; }
+ const k=localDateKey(); const L=state.extra.dailyLog[k]=state.extra.dailyLog[k]||{};
+ if(L[id]) return; L[id]={status:'pending',at:Date.now()}; save(); render();
+}
+function exDutyDecide(date,id,ok){
+ const L=state.extra.dailyLog[date]; if(!L||!L[id]) return; const d=state.extra.daily.find(function(x){return x.id===id;});
+ if(ok&&d){ const a={id:exId('a'),at:Date.now(),date:date,name:d.name,pts:0,src:'daily',lane:d.lane||'man',status:'pending'}; state.extra.awards.unshift(a); exApproveAward(a,d.pts); L[id].status='approved'; }
+ else L[id].status='declined';
+ save(); render();
+}
+function exDutyAdd(){ const n=document.getElementById('exDutyName'), p=document.getElementById('exDutyPts'); const name=(n&&n.value||'').trim(), pts=Number(p&&p.value); if(!name||!(pts>=0)){ alert('Give the duty a name and points.'); return; } state.extra.daily.push({id:exId('d'),name:name.slice(0,80),pts:pts,on:true}); save(); render(); }
+function exDutyToggle(id){ const d=state.extra.daily.find(function(x){return x.id===id;}); if(d){ d.on=!d.on; save(); render(); } }
+function exDutyDel(id){ if(!confirm('Remove this daily duty?')) return; state.extra.daily=state.extra.daily.filter(function(d){return d.id!==id;}); save(); render(); }
+function exPendingCount(){
+ const X=state.extra; let n=X.awards.filter(function(a){return a.status==='pending';}).length+X.jobs.filter(function(j){return j.status==='submitted';}).length;
+ Object.keys(X.dailyLog).forEach(function(k){ Object.keys(X.dailyLog[k]).forEach(function(i){ if(X.dailyLog[k][i].status==='pending') n++; }); });
+ return n;
+}
+function exDutyMissed(id,days){ let n=0; for(let i=1;i<=days;i++){ const k=dkAgo(i); const L=state.extra.dailyLog[k]; if(!(L&&L[id]&&L[id].status==='approved')) n++; } return n; }
+function exMetaSet(k,v){ v=Number(v); if(!(v>=0)) return; if(k==='cap') state.extra.cap=v; else if(k==='bonus') state.extra.stretchBonus=v; save(); render(); }
+function exMenuSet(id,k,v){ const m=state.extra.menu.find(function(x){return x.id===id;}); if(!m) return; if(k==='name'&&String(v).trim()) m.name=String(v).trim().slice(0,80); if(k==='pts'&&Number(v)>=0) m.pts=Number(v); save(); }
+function exMenuAdd(){ const n=document.getElementById('exMenuName'), p=document.getElementById('exMenuPts'); const name=(n&&n.value||'').trim(), pts=Number(p&&p.value); if(!name||!(pts>0)){ alert('Name and points, please.'); return; } state.extra.menu.push({id:exId('m'),name:name.slice(0,80),pts:pts}); save(); render(); }
+function exMenuDel(id){ state.extra.menu=state.extra.menu.filter(function(m){return m.id!==id;}); save(); render(); }
+function exLadderSet(tier,k,v){ v=Number(v); if(!(v>=0)) return; state.extra.ladder[tier][k]=v; save(); render(); }
+
+/* ---------- Weekly stretch goal ---------- */
+function exMonday(d){ const x=new Date(d||new Date()); const dow=x.getDay(); x.setDate(x.getDate()-(dow===0?6:dow-1)); return localDateKey(x); }
+function exWeekKeys(mon,onlyToDate){ const out=[]; const d0=keyToLocalDate(mon); for(let i=0;i<7;i++){ const d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+i); const k=localDateKey(d); if(onlyToDate&&k>localDateKey()) break; out.push(k); } return out; }
+function exPrevMonday(mon){ const d=keyToLocalDate(mon); return localDateKey(new Date(d.getFullYear(),d.getMonth(),d.getDate()-7)); }
+function exMetric(type,keys){
+ try{
+  if(type==='part'){ const s=evoRangeStats(keys); return s.pct; }
+  if(type==='film') return evoFilmRange(keys).pct;
+  if(type==='extra') return exCount(keys);
+ }catch(e){}
+ return null;
+}
+const EX_GOAL_TYPES={part:{label:'Participation %',unit:'%',min:50,max:100},film:{label:'Film Study score %',unit:'%',min:40,max:100},extra:{label:'Extra Mile jobs done',unit:'',min:1,max:15},custom:{label:'My own goal (Dad confirms)',unit:'',min:0,max:0}};
+function exGoalDefault(type){
+ const mon=exMonday(), last=exMetric(type,exWeekKeys(exPrevMonday(mon)));
+ if(type==='extra') return Math.max(2,(last||0)+1);
+ return Math.min(100,Math.round((last==null?85:last)+5));
+}
+let exGoalDraft='part';
+function exGoalPick(t){ exGoalDraft=t; render(); }
+function exGoalSet(){
+ const mon=exMonday(); if(state.extra.goals[mon]) return;
+ const t=exGoalDraft, T=EX_GOAL_TYPES[t]; let target=0, text='';
+ if(t==='custom'){ const i=document.getElementById('exGoalText'); text=(i&&i.value||'').trim(); if(!text){ alert('Write your goal first.'); return; } }
+ else { const i=document.getElementById('exGoalTarget'); target=Number(i&&i.value); if(!(target>=T.min&&target<=T.max)){ alert('Pick a target between '+T.min+' and '+T.max+'.'); return; } }
+ state.extra.goals[mon]={type:t,target:target,text:text.slice(0,140),bonus:state.extra.stretchBonus,set:Date.now(),status:'active',paid:false};
+ auditLog('goal',null,'Weekly goal set: '+(t==='custom'?text.slice(0,60):T.label+' '+target)); save(); render();
+}
+function exGoalCustomDone(){ const g=state.extra.goals[exMonday()]; if(g&&g.type==='custom'&&g.status==='active'){ g.status='pending'; save(); render(); } }
+function exGoalDecide(mon,ok){ const g=state.extra.goals[mon]; if(!g) return; if(ok) exGoalPay(mon,g); else g.status='missed'; save(); render(); }
+function exGoalPay(mon,g){
+ if(g.paid) return; g.paid=true; g.status='met';
+ state.extra.awards.unshift({id:exId('a'),at:Date.now(),date:localDateKey(),name:'Weekly goal met',pts:g.bonus,src:'stretch',status:'approved',decidedAt:Date.now()});
+}
+function exEvalGoals(){
+ try{
+  exEnsure(); const today=localDateKey(), dow=new Date().getDay(), late=(dow===0||dow===6||(dow===5&&nowF()>=21*60));
+  Object.keys(state.extra.goals).forEach(function(mon){
+   const g=state.extra.goals[mon]; if(g.status!=='active') return;
+   const ended=exWeekKeys(mon)[6]<today, cur=(mon===exMonday());
+   if(g.type==='custom'){ if(ended) g.status='missed'; return; }
+   const v=exMetric(g.type,exWeekKeys(mon,true));
+   const hit=(v!=null&&v>=g.target);
+   if(hit&&(g.type==='extra'||late||ended)) exGoalPay(mon,g);
+   else if(ended) g.status='missed';
+  });
+ }catch(e){ console.error('goals',e); }
+}
+
+/* ---------- Jr's box (Grades → Extra Mile) ---------- */
+const EX_STANDARDS=[
+ 'Fritz Pollard became the first Black head coach in the NFL in 1921. Somebody had to go first. What can you go first at?',
+ 'Frederick Douglass taught himself to read when it was against the law. You get to read for free. Do not waste it.',
+ 'Doug Williams was the first Black quarterback to win a Super Bowl. Brains and preparation beat people’s doubts.',
+ 'Jackie Robinson did not fight back with his fists. He fought back with his play. Let your work be your answer.',
+ 'Marlin Briscoe was told he was too small to play quarterback. He started anyway and opened a door. Outwork the doubt.',
+ 'A young man is known by what he does when nobody is checking. Do one thing today nobody asks you to.',
+ 'Captains go first and stay last. Be early, be ready, and help the next man up.',
+ 'The people before you paid for your chance. Honor it by taking more than the minimum.',
+ 'Talent gets you noticed. Habits get you kept. What is the habit you are building this week?',
+ 'Respect is earned in the small things: your room, your word, your effort when you are tired.',
+ 'Do not wait for a coach, a parent, or a trainer to push you. Hungry players push themselves.',
+ 'Be somebody a younger kid can look up to without you knowing it.'
+];
+function exStandard(){ const d=new Date(); const n=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000); return EX_STANDARDS[n%EX_STANDARDS.length]; }
+function extraBoxHTML(){
+ exEvalGoals();
+ const X=state.extra, T=exTier(), mon=exMonday(), today=localDateKey();
+ let h='<div class="coachBubble" style="margin-bottom:10px"><strong>Today’s standard</strong><p class="small" style="margin:4px 0 0">'+escapeHTML(exStandard())+'</p></div>';
+ h+='<div class="exTier"><div class="exI">'+T.icon+'</div><div style="min-width:0"><b>'+T.tier+(T.mult>1?' · ×'+T.mult+' on extra points':'')+'</b><div class="tiny">Last 7 days: participation '+evoPctLabel(T.part)+' · '+T.ext+' extra job'+(T.ext===1?'':'s')+' done</div>'
+  +'<div class="tiny" style="margin-top:2px">'+Object.keys(EX_LANES).map(function(k){ return EX_LANES[k][0]+' '+EX_LANES[k][1]+' '+T.lanes[k]; }).join(' · ')+'</div>'
+  +(T.next?'<div class="tiny" style="margin-top:2px">Next: <b>'+T.next.name+'</b> — '+T.next.part+'% participation and '+T.next.extra+' extra job'+(T.next.extra===1?'':'s')+(T.next.lanes?' in at least '+T.next.lanes+' different lanes':'')+' (×'+T.next.mult+')</div>':'<div class="tiny" style="margin-top:2px">Top level. Stay hungry.</div>')+'</div></div>';
+ // daily duties
+ const duties=X.daily.filter(function(d){return d.on;});
+ if(duties.length){
+  h+='<div class="label" style="margin-top:12px">Every day</div>'+duties.map(function(d){
+   const s=exDutyToday(d.id);
+   const right=!s?'<button class="gold" onclick="exDutyDone(\''+d.id+'\')">I did it</button>':(s.status==='approved'?'<span class="badge goldTxt">+'+d.pts+' ✅</span>':(s.status==='declined'?'<span class="tiny" style="color:var(--red)">Not approved</span>':'<span class="tiny">Waiting for Dad</span>'));
+   return '<div class="exRow row" style="justify-content:space-between;align-items:center"><div><b>'+escapeHTML(d.name)+'</b><div class="tiny">'+d.pts+' points when Dad approves</div></div>'+right+'</div>';
+  }).join('');
+ }
+ // job board
+ const open=X.jobs.filter(function(j){return j.status==='open';}), mine=X.jobs.filter(function(j){return j.status==='claimed'||j.status==='submitted';});
+ h+='<div class="label" style="margin-top:12px">Job board</div>';
+ if(mine.length) h+=mine.map(function(j){ return '<div class="exRow row" style="justify-content:space-between;align-items:center"><div><b>'+escapeHTML(j.name)+'</b><div class="tiny">'+j.pts+' pts · '+(j.status==='claimed'?'you took this one':'waiting for Dad to check')+'</div></div>'+(j.status==='claimed'?'<button class="green" onclick="exJobSet(\''+j.id+'\',\'submitted\')">I finished it</button>':'<span class="tiny">Checking…</span>')+'</div>'; }).join('');
+ h+=open.length?open.map(function(j){ return '<div class="exRow row" style="justify-content:space-between;align-items:center"><div><b>'+escapeHTML(j.name)+'</b><div class="tiny">'+j.pts+' points'+(j.note?' · '+escapeHTML(j.note):'')+'</div></div><button class="gold" onclick="exJobSet(\''+j.id+'\',\'claimed\')">Take it</button></div>'; }).join(''):(mine.length?'':'<p class="small">No jobs posted right now. Ask Dad, or do something extra and claim it below.</p>');
+ // claim something
+ h+='<div class="label" style="margin-top:12px">Did something extra?</div><p class="tiny">Things nobody asked you to do. Pick a lane, tell Dad, and he decides the points.</p><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">'+exLaneChips(exClaimLane,'exSetClaimLane')+'</div><div class="row" style="gap:6px"><input type="text" id="exClaimText" maxlength="100" placeholder="What did you do?" style="flex:1"><button class="gold" onclick="exClaim()">Tell Dad</button></div>'
+  +'<p class="tiny" style="margin-top:4px">Up to '+X.cap+' extra points per day.</p>';
+ const mineA=X.awards.filter(function(a){return a.src!=='stretch';}).slice(0,6);
+ if(mineA.length) h+='<div class="label" style="margin-top:10px">Recent</div>'+mineA.map(function(a){ return '<div class="checkItem"><span class="small">'+escapeHTML(a.name)+'</span><span class="tiny">'+(a.status==='approved'?'+'+fmtPts(a.pts)+' ✅':(a.status==='declined'?'not approved':'waiting'))+'</span></div>'; }).join('');
+ // stretch goal
+ h+='<div class="label" style="margin-top:14px">My goal this week</div>';
+ const g=X.goals[mon];
+ if(g){
+  const T2=EX_GOAL_TYPES[g.type]; const keys=exWeekKeys(mon,true); const v=g.type==='custom'?null:exMetric(g.type,keys);
+  const pct=(v==null||!g.target)?0:Math.max(0,Math.min(100,Math.round(v/g.target*100)));
+  h+='<div class="exRow"><b>'+(g.type==='custom'?escapeHTML(g.text):T2.label+': get to '+g.target+T2.unit)+'</b>'
+   +(g.type==='custom'?'<div class="tiny">'+(g.status==='active'?'Tap when you have done it and Dad will confirm.':'')+'</div>':'<div class="tiny">Now '+(v==null?'—':(g.type==='extra'?v:Math.round(v)+'%'))+' · bonus '+g.bonus+' points when you hit it'+(g.type!=='extra'?' (checked at the end of the week)':'')+'</div><div class="exBar"><i style="width:'+pct+'%"></i></div>')
+   +(g.status==='met'?'<div class="tiny" style="margin-top:6px;color:var(--green)"><b>✅ Goal met! +'+g.bonus+' points</b></div>':'')
+   +(g.status==='missed'?'<div class="tiny" style="margin-top:6px;color:var(--red)">Missed this week.</div>':'')
+   +(g.status==='pending'?'<div class="tiny" style="margin-top:6px">Waiting for Dad to confirm.</div>':'')
+   +(g.type==='custom'&&g.status==='active'?'<button class="green full" style="margin-top:8px" onclick="exGoalCustomDone()">I did it</button>':'')+'</div>';
+ } else {
+  const def=exGoalDefault(exGoalDraft);
+  h+='<p class="tiny">Pick one stretch goal for the week. Beat last week and earn '+X.stretchBonus+' bonus points. Goals pre-fill with last week’s result plus a push.</p><div class="row" style="gap:6px;flex-wrap:wrap">'
+   +Object.keys(EX_GOAL_TYPES).map(function(t){ return '<button class="chip'+(exGoalDraft===t?' on':'')+'" style="'+(exGoalDraft===t?'background:var(--accent);color:#000':'')+'" onclick="exGoalPick(\''+t+'\')">'+EX_GOAL_TYPES[t].label+'</button>'; }).join('')+'</div>'
+   +(exGoalDraft==='custom'?'<input type="text" id="exGoalText" maxlength="140" placeholder="For example: read 3 extra chapters" style="margin-top:8px">':'<div class="row" style="gap:8px;align-items:center;margin-top:8px"><input type="number" id="exGoalTarget" inputmode="numeric" value="'+def+'" style="width:90px"><span class="small">'+EX_GOAL_TYPES[exGoalDraft].unit+' (last week: '+(function(){ const l=exMetric(exGoalDraft,exWeekKeys(exPrevMonday(mon))); return l==null?'no data':(exGoalDraft==='extra'?l:Math.round(l)+'%'); })()+')</span></div>')
+   +'<button class="gold full" style="margin-top:8px" onclick="exGoalSet()">Lock in my goal</button>';
+ }
+ return h;
+}
+
+/* ---------- Parent boxes ---------- */
+function extraAdminHTML(){
+ exEnsure(); const X=state.extra;
+ let h='<p class="small">Points for work he does that nobody asked for, jobs you post, and daily duties like the dog yard. Nothing counts until you approve it. Extra points are capped per day and multiplied by his level.</p>';
+ // approvals
+ const claims=X.awards.filter(function(a){return a.status==='pending';}), jobs=X.jobs.filter(function(j){return j.status==='submitted';});
+ const duties=[]; Object.keys(X.dailyLog).forEach(function(k){ Object.keys(X.dailyLog[k]).forEach(function(i){ if(X.dailyLog[k][i].status==='pending'){ const d=X.daily.find(function(x){return x.id===i;}); if(d) duties.push({date:k,d:d}); } }); });
+ h+='<div class="label">Waiting for you ('+(claims.length+jobs.length+duties.length)+')</div>';
+ h+=duties.map(function(o){ return '<div class="exRow"><b>🐕 '+escapeHTML(o.d.name)+'</b><div class="tiny">'+dkLabel(o.date)+' · worth '+o.d.pts+' pts. Check it, then approve.</div><div class="row" style="gap:6px;margin-top:6px"><button class="green" onclick="exDutyDecide(\''+o.date+'\',\''+o.d.id+'\',true)">Approve</button><button class="chip" onclick="exDutyDecide(\''+o.date+'\',\''+o.d.id+'\',false)">Not done</button></div></div>'; }).join('');
+ h+=jobs.map(function(j){ return '<div class="exRow"><b>🧰 '+escapeHTML(j.name)+'</b><div class="tiny">He says it is finished · '+j.pts+' pts</div><div class="row" style="gap:6px;margin-top:6px"><button class="green" onclick="exJobDecide(\''+j.id+'\',true)">Approve</button><button class="chip" onclick="exJobDecide(\''+j.id+'\',false)">Not done yet</button></div></div>'; }).join('');
+ h+=claims.map(function(a){ return '<div class="exRow"><b>🙋 '+escapeHTML(a.name)+'</b><div class="tiny">He did this on his own · '+dkLabel(a.date)+(a.lane&&EX_LANES[a.lane]?' · '+EX_LANES[a.lane][0]+' '+EX_LANES[a.lane][1]:'')+'</div><div class="row" style="gap:6px;margin-top:6px"><input type="number" inputmode="numeric" id="exApprPts_'+a.id+'" placeholder="Points" style="width:90px"><button class="green" onclick="exDecide(\''+a.id+'\',true)">Approve</button><button class="chip" onclick="exDecide(\''+a.id+'\',false)">Decline</button></div></div>'; }).join('');
+ if(!claims.length&&!jobs.length&&!duties.length) h+='<p class="small">Nothing waiting.</p>';
+ // quick award
+ h+='<div class="label" style="margin-top:12px">Award points now</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">'+exLaneChips(exLaneDraft,'exSetLane')+'</div><div class="row" style="gap:6px;flex-wrap:wrap">'+X.menu.map(function(m){ return '<button class="chip" onclick="exPreset(\''+m.id+'\')">'+escapeHTML(m.name.slice(0,26))+' · '+m.pts+'</button>'; }).join('')+'</div>'
+  +'<div class="exRow"><input type="text" id="exName" maxlength="100" placeholder="What did he do?"><div class="row" style="gap:6px;margin-top:6px"><input type="number" inputmode="numeric" id="exPts" placeholder="Points" style="width:100px"><button class="gold" style="flex:1" onclick="exAwardNow()">Award</button></div></div>';
+ // job board
+ h+='<div class="label" style="margin-top:12px">Job board</div>'
+  +X.jobs.filter(function(j){return j.status!=='done';}).map(function(j){ return '<div class="exRow row" style="justify-content:space-between;align-items:center"><div><b>'+escapeHTML(j.name)+'</b><div class="tiny">'+j.pts+' pts · '+({open:'open',claimed:'he took it',submitted:'finished, needs checking'}[j.status]||j.status)+'</div></div><button class="chip" onclick="exJobDel(\''+j.id+'\')">Remove</button></div>'; }).join('')
+  +'<div class="exRow"><input type="text" id="exJobName" maxlength="80" placeholder="New job (for example: Wash the car)"><div class="row" style="gap:6px;margin-top:6px"><input type="number" inputmode="numeric" id="exJobPts" placeholder="Points" style="width:100px"><input type="text" id="exJobNote" maxlength="160" placeholder="Note (optional)" style="flex:1"></div><button class="gold full" style="margin-top:6px" onclick="exJobAdd()">Post the job</button></div>';
+ // daily duties
+ h+='<div class="label" style="margin-top:12px">Daily duties</div>'
+  +X.daily.map(function(d){ return '<div class="exRow row" style="justify-content:space-between;align-items:center"><div><b>'+escapeHTML(d.name)+'</b><div class="tiny">'+d.pts+' pts · '+(d.on?'on':'off')+' · missed '+exDutyMissed(d.id,7)+' of the last 7 days</div></div><div class="row" style="gap:4px"><button class="chip" onclick="exDutyToggle(\''+d.id+'\')">'+(d.on?'Turn off':'Turn on')+'</button><button class="chip" onclick="exDutyDel(\''+d.id+'\')">✕</button></div></div>'; }).join('')
+  +'<div class="exRow"><div class="row" style="gap:6px"><input type="text" id="exDutyName" maxlength="80" placeholder="New daily duty" style="flex:1"><input type="number" inputmode="numeric" id="exDutyPts" placeholder="Pts" style="width:70px"></div><button class="gold full" style="margin-top:6px" onclick="exDutyAdd()">Add daily duty</button></div>';
+ // settings
+ h+='<details class="clean" style="margin-top:12px"><summary>Presets, cap and levels</summary><div class="detailBody">'
+  +'<div class="grid"><div><div class="tiny">Extra points cap per day</div><input type="number" inputmode="numeric" value="'+X.cap+'" onchange="exMetaSet(\'cap\',this.value)"></div><div><div class="tiny">Weekly goal bonus</div><input type="number" inputmode="numeric" value="'+X.stretchBonus+'" onchange="exMetaSet(\'bonus\',this.value)"></div></div>'
+  +'<div class="label" style="margin-top:8px">Levels (last 7 days)</div>'
+  +['starter','captain'].map(function(t){ const L=X.ladder[t]; return '<div class="exRow"><b>'+(t==='starter'?'⭐ Starter':'👑 Captain')+'</b><div class="grid3"><div><div class="tiny">Participation %</div><input type="number" value="'+L.part+'" onchange="exLadderSet(\''+t+'\',\'part\',this.value)"></div><div><div class="tiny">Extra jobs</div><input type="number" value="'+L.extra+'" onchange="exLadderSet(\''+t+'\',\'extra\',this.value)"></div><div><div class="tiny">Multiplier</div><input type="number" step="0.05" value="'+L.mult+'" onchange="exLadderSet(\''+t+'\',\'mult\',this.value)"></div></div></div>'; }).join('')
+  +'<div class="label" style="margin-top:8px">Quick-award presets</div>'
+  +X.menu.map(function(m){ return '<div class="row" style="gap:6px;margin-top:6px"><input type="text" value="'+escapeHTML(m.name)+'" onchange="exMenuSet(\''+m.id+'\',\'name\',this.value)" style="flex:1"><input type="number" value="'+m.pts+'" onchange="exMenuSet(\''+m.id+'\',\'pts\',this.value)" style="width:70px"><button class="chip" onclick="exMenuDel(\''+m.id+'\')">✕</button></div>'; }).join('')
+  +'<div class="row" style="gap:6px;margin-top:6px"><input type="text" id="exMenuName" placeholder="New preset" style="flex:1"><input type="number" id="exMenuPts" placeholder="Pts" style="width:70px"><button class="gold" onclick="exMenuAdd()">Add</button></div></div></details>';
+ // goals needing confirmation
+ const gp=Object.keys(X.goals).filter(function(m){return X.goals[m].status==='pending';});
+ if(gp.length) h=h.replace('<div class="label" style="margin-top:12px">Award points now</div>',gp.map(function(m){ const g=X.goals[m]; return '<div class="exRow"><b>🎯 Weekly goal: '+escapeHTML(g.text)+'</b><div class="row" style="gap:6px;margin-top:6px"><button class="green" onclick="exGoalDecide(\''+m+'\',true)">Confirm (+'+g.bonus+')</button><button class="chip" onclick="exGoalDecide(\''+m+'\',false)">Not met</button></div></div>'; }).join('')+'<div class="label" style="margin-top:12px">Award points now</div>');
+ return h;
+}
+
+/* ---------- Integrity (Parent) ---------- */
+function intDayRows(key){
+ const log=state.scheduleLogs[key]||{}; let defs=[]; try{ defs=tasksForDayType(resolvedDayType(keyToLocalDate(key)),keyToLocalDate(key)); }catch(e){}
+ return Object.keys(log).map(function(id){
+  const e=log[id]; const d=defs.find(function(x){return x.id===id;})||{name:id,duration:0};
+  return {id:id,name:d.name||id,e:e,planned:e.dur||d.duration||0};
+ }).filter(function(r){ return r.e.status&&r.e.status!=='notStarted'; }).sort(function(a,b){ return (a.e.actualStart==null?9999:a.e.actualStart)-(b.e.actualStart==null?9999:b.e.actualStart); });
+}
+function intFlags7(){
+ const keys=[0,1,2,3,4,5,6].map(dkAgo); const c={fast:0,skip:0,reopen:0,daytype:0,clock:0};
+ state.audit.forEach(function(a){ if(keys.indexOf(a.day)!==-1&&c[a.k]!=null) c[a.k]++; });
+ return c;
+}
+function intBoxHTML(){
+ exEnsure(); const c=intFlags7(); const total=c.fast+c.skip+c.reopen+c.daytype+c.clock;
+ let h='<p class="small">What really happened on his phone: when each card was started and finished compared with the plan, plus every skip, reopen, day-type change and clock problem. Cards must be started in order and in time; the phone clock is checked against real time whenever he is online.</p>';
+ h+='<div class="exRow"><b>Clock</b><div class="tiny">'+(v34ClockBad()?'<span class="intFlag">OFF by '+Math.abs(state.clock.drift)+' min</span> Cards he submits do not count until it matches.':(state.clock.at?'<span class="intFlag intOk">OK</span> Last checked '+new Date(state.clock.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+' (drift '+state.clock.drift+' min).':'Not checked yet (needs a connection).'))+'</div>'
+  +(v34ClockBad()?'<button class="chip" style="margin-top:6px" onclick="state.clock.mute=Date.now()+86400000;save();render()">This check is wrong — ignore it for 24 hours</button>':'')+'</div>';
+ h+='<div class="exRow"><b>Last 7 days</b><div class="tiny">'+total+' flag'+(total===1?'':'s')+' · finished too fast '+c.fast+' · skipped '+c.skip+' · reopened '+c.reopen+' · day type changed '+c.daytype+' · clock '+c.clock+'</div></div>';
+ const today=localDateKey(), rows=intDayRows(today);
+ h+='<div class="label" style="margin-top:12px">Today: planned vs actual</div>'+(rows.length?rows.map(function(r){
+  const e=r.e, dur=(e.actualStart!=null&&e.actualFinish!=null)?e.actualFinish-e.actualStart:null;
+  return '<div class="exRow"><b>'+escapeHTML(r.name)+'</b><div class="tiny">Started '+v34Clk(e.actualStart)+' · finished '+v34Clk(e.actualFinish)+(dur!=null?' · '+dur+' min of '+Math.round(r.planned)+' planned':'')+(e.xpNeed>0?' · XP target '+e.xpNeed+', earned '+(e.xpGot!=null?e.xpGot:'—'):'')+(e.win&&e.win.ext?' · took the '+e.win.ext+'-min extension':'')+'</div>'
+   +(e.status==='skipped'?'<span class="intFlag">SKIPPED</span>':'')+(e.fast?'<span class="intFlag">TOO FAST</span>':'')+(e.clockBad?'<span class="intFlag">CLOCK OFF</span>':'')+((e.evo&&e.evo.counted===false)?'<span class="intFlag">NOT COUNTED</span>':'')+'</div>';
+ }).join(''):'<p class="small">Nothing started yet today.</p>');
+ h+='<div class="label" style="margin-top:12px">Recent flags and changes</div>'+(state.audit.length?state.audit.slice(0,30).map(function(a){
+  return '<div class="checkItem"><span class="small"><b>'+({fast:'Too fast',skip:'Skipped',reopen:'Reopened',daytype:'Day type',clock:'Clock',extra:'Extra Mile',goal:'Goal',start:'Start blocked',xp:'XP target',ext:'Extension',train:'Training time',season:'Season'}[a.k]||a.k)+'</b> · '+escapeHTML(a.d)+'</span><span class="tiny">'+dkLabel(a.day)+' '+v34Clk(a.min)+'</span></div>';
+ }).join(''):'<p class="small">No flags yet.</p>');
+ h+='<div class="label" style="margin-top:12px">“Too fast” means…</div><div class="row" style="gap:8px;align-items:center"><input type="number" inputmode="numeric" value="'+Math.round(state.integ.fastRatio*100)+'" style="width:80px" onchange="state.integ.fastRatio=Math.max(10,Math.min(95,Number(this.value)||50))/100;save()"><span class="small">% of the planned time or less (blocks of 15+ minutes)</span></div>';
+ return h;
+}
+function v34TodayBannerHTML(){
+ trainAskAuto();
+ let h=trainBannerHTML()+v34ClockBannerHTML();
+ try{ const lg=state.scheduleLogs[localDateKey()]||{}; Object.keys(lg).forEach(function(id){ const e=lg[id]; if(stretchActive(e)) h+='<div class="v32Bn hot"><span class="v32BnT">⚡ Stretch time: '+fmtClock(e.stretch.until-nowF())+' left</span><span class="tiny">You finished early. Open that card and use it, then tell Dad what you did.</span></div>'; }); }catch(e){}
+ try{
+  if(nowF()>=15*60) state.extra.daily.filter(function(d){return d.on;}).forEach(function(d){ if(!exDutyToday(d.id)) h+='<div class="v32Bn"><span class="v32BnT">🐕 '+escapeHTML(d.name)+'</span><span class="tiny">Not done yet today. Do it, then tap “I did it” in Grades → Extra Mile.</span></div>'; });
+ }catch(e){}
+ return h;
+}
+
+try{ exEnsure(); }catch(e){}
+setTimeout(v34ClockCheck,1500);
+
+/* =====================================================================
+   v34b — XP target + early/late rules, stretch time, football season,
+   and the "what time is training today?" question.
+   ===================================================================== */
+function v34Evo2(){
+ const E=state.evo;
+ if(typeof E.xpTarget!=='boolean') E.xpTarget=true;
+ if(!(E.setupMin>=1&&E.setupMin<=10)) E.setupMin=5;
+ if(!(E.extMin>=5&&E.extMin<=30)) E.extMin=15;
+ if(!(E.earlyPct>=40&&E.earlyPct<=95)) E.earlyPct=60;
+ if(!state.season||typeof state.season!=='object') state.season={on:false};
+ if(!state.trainAsk||typeof state.trainAsk!=='object') state.trainAsk={};
+ const T=state.trainAsk;
+ if(typeof T.on!=='boolean') T.on=true;
+ if(!Array.isArray(T.options)||T.options.length<1) T.options=['11:00','12:00'];
+ if(!(T.hoursBefore>=0.25&&T.hoursBefore<=3)) T.hoursBefore=1;
+ if(!T.days||typeof T.days!=='object') T.days={};
+}
+
+/* ---------- XP target: typed in the first minutes of the block, with the starting picture ---------- */
+function xpSetupLeft(e){ if(e.actualStart==null) return null; return state.evo.setupMin-(nowF()-e.actualStart); }
+function xpSaveNeed(taskId){
+ if(v34ClockBad()){ alert('Fix your phone clock first (set it to automatic).'); return; }
+ const e=scheduleEntry(taskId); const inp=document.getElementById('xpNeed_'+taskId); const n=Math.round(Number(inp&&inp.value));
+ if(e.actualStart==null){ alert('Tap Start on this block first.'); return; }
+ if(e.xpNeed>0) return;
+ if(!(n>0&&n<=100000)){ alert('Type how much XP you need to earn in this block.'); return; }
+ const left=xpSetupLeft(e);
+ if(left<-0.2){ e.xpNeedLate=true; auditLog('xp',taskId,'XP target typed after the '+state.evo.setupMin+'-minute setup window'); save(); alert('The '+state.evo.setupMin+'-minute setup window already closed, so this card will not count.'); render(); return; }
+ e.xpNeed=n; e.xpNeedAt=nowMinutes(); save(); render();
+}
+function xpSaveGot(taskId){
+ const e=scheduleEntry(taskId); const inp=document.getElementById('xpGot_'+taskId); const raw=inp&&inp.value; const n=Math.round(Number(raw));
+ if(raw===''||raw==null||!(n>=0&&n<=100000)){ alert('Type the XP you earned in this block.'); return; }
+ e.xpGot=n; save(); evoPartCache={at:0,wk:null,ov:null}; render();
+}
+function xpPlanHTML(t,e,i){
+ const cfg=state.evo; if(!cfg.xpTarget||!i.xp) return '';
+ const id=t.id; let h='<div class="evoList">';
+ const started=e.actualStart!=null;
+ if(e.xpNeed>0) h+=evoRowHTML(true,'XP target — <b>'+e.xpNeed+' XP</b>','');
+ else if(e.xpNeedLate) h+=evoRowHTML(false,'<span style="color:var(--red)">XP target was not set in the first '+cfg.setupMin+' minutes</span>','');
+ else if(!started) h+=evoRowHTML(false,'XP target (tap Start, then you have '+cfg.setupMin+' minutes)','');
+ else {
+  const left=xpSetupLeft(e);
+  if(left<-0.2) h+=evoRowHTML(false,'<span style="color:var(--red)">The '+cfg.setupMin+'-minute setup window closed</span>','');
+  else h+=evoRowHTML(false,'XP target — how much XP do you need in this block? <span class="tiny">('+fmtClock(Math.max(0,left))+' left)</span>','')
+   +'<div class="row" style="gap:6px;margin:4px 0"><input type="number" inputmode="numeric" id="xpNeed_'+id+'" placeholder="XP I need" style="width:130px"><button class="gold" onclick="xpSaveNeed(\''+id+'\')">Save target</button></div><p class="tiny">Then take your starting XP picture below.</p>';
+ }
+ if(e.xpNeed>0){
+  if(e.xpGot!=null) h+=evoRowHTML(true,'XP earned — <b>'+e.xpGot+'</b> '+(Number(e.xpGot)>=e.xpNeed?'(target hit ✅)':'(target not hit yet)'),'');
+  else h+=evoRowHTML(false,'XP earned (type it when you are done)','');
+  if(e.xpGot==null||Number(e.xpGot)<e.xpNeed) h+='<div class="row" style="gap:6px;margin:4px 0"><input type="number" inputmode="numeric" id="xpGot_'+id+'" placeholder="XP I earned" value="'+(e.xpGot!=null?e.xpGot:'')+'" style="width:130px"><button class="gold" onclick="xpSaveGot(\''+id+'\')">Save XP earned</button></div>';
+ }
+ h+='</div>';
+ if(e.xpNeed>0&&e.xpGot!=null&&Number(e.xpGot)>=e.xpNeed&&i.phase==='work') h+='<p class="tiny" style="color:var(--green)"><b>Target hit!</b> You can submit early once '+cfg.earlyPct+'% of the block has passed.</p>';
+ return h;
+}
+/* ---------- need more time: one extension, half credit ---------- */
+function xpExtendOffer(t,e,i){
+ const w=e.win; if(!w||w.ext||e.status!=='inProgress'||e.actualStart==null) return '';
+ if(!(i.phase==='window'||i.phase==='late')) return '';
+ return '<div class="exRow"><b>Need more time?</b><div class="tiny">Add '+state.evo.extMin+' minutes to finish. The card then counts for half credit.</div><button class="orange full" style="margin-top:6px" onclick="xpExtend(\''+t.id+'\')">⏳ Add '+state.evo.extMin+' minutes (half credit)</button></div>';
+}
+function xpExtend(taskId){
+ const e=scheduleEntry(taskId), w=e.win, t=evoTaskObj(taskId); if(!w||w.ext||e.status!=='inProgress') return;
+ const i=evoInfo(t||{}); if(!i.tracked||(i.phase!=='window'&&i.phase!=='late')) return;
+ const ext=state.evo.extMin;
+ w.e0=w.e; w.e=w.e+ext; w.ext=ext; e.dur=(e.dur||(t&&t.duration)||0)+ext;
+ auditLog('ext',taskId,'Took a '+ext+'-minute extension on '+((t&&t.name)||taskId));
+ evoPartCache={at:0,wk:null,ov:null}; save(); render();
+}
+/* ---------- stretch time (after an early finish) ---------- */
+function stretchActive(e){ return !!(e&&e.stretch&&!e.stretch.claimed&&nowF()<e.stretch.until); }
+function stretchPanelHTML(t,e){
+ if(!e.stretch) return '';
+ const S=e.stretch;
+ if(S.claimed) return '<div class="exRow"><b>⚡ Stretch time</b><div class="tiny">You told Dad what you did. He decides the bonus.</div></div>';
+ if(nowF()>=S.until) return '<div class="exRow"><b>⚡ Stretch time is over</b><div class="tiny">Next time, use it. Extra reps are how you separate yourself.</div></div>';
+ return '<div class="exRow"><b>⚡ Stretch time: '+fmtClock(S.until-nowF())+' left</b><div class="tiny">You finished early. Use the extra minutes to get better: harder problems in this subject, read ahead, or study film. No phone.</div>'
+  +'<div class="row" style="gap:6px;margin-top:6px"><input type="text" id="stretchTxt_'+t.id+'" maxlength="100" placeholder="What did you do with it?" style="flex:1"><button class="gold" onclick="stretchClaim(\''+t.id+'\')">Tell Dad</button></div></div>';
+}
+function stretchClaim(taskId){
+ const e=scheduleEntry(taskId); if(!e.stretch||e.stretch.claimed) return;
+ const inp=document.getElementById('stretchTxt_'+taskId); const txt=(inp&&inp.value||'').trim();
+ if(!txt){ alert('Tell Dad what you did.'); return; }
+ const nm=((evoTaskObj(taskId)||{}).name||'a block');
+ state.extra.awards.unshift({id:exId('a'),at:Date.now(),date:localDateKey(),name:'Stretch time ('+nm+'): '+txt.slice(0,80),pts:0,src:'claim',status:'pending'});
+ e.stretch.claimed=true; save(); render();
+}
+
+/* ---------- football season ---------- */
+function seasonOn(){ return !!(state.season&&state.season.on); }
+function seasonToggle(){ state.season.on=!state.season.on; auditLog('season',null,'Football season '+(state.season.on?'ON':'OFF')); save(); render(); }
+
+/* ---------- "What time is training today?" ---------- */
+function trainOptions(){ return (state.trainAsk&&state.trainAsk.options||['11:00','12:00']).slice().sort(function(a,b){return parseClock(a)-parseClock(b);}); }
+function trainDeadlineMin(){ const o=trainOptions(); return parseClock(o[0])-Math.round((state.trainAsk.hoursBefore||1)*60); }
+function trainStartFor(d){
+ d=d||new Date(); const T=state.trainAsk;
+ if(!T||!T.on) return state.trainerInfo.start;
+ const a=T.days[localDateKey(d)]; if(a&&a.start) return a.start;
+ if(localDateKey(d)===localDateKey()) return trainOptions()[0];
+ return state.trainerInfo.start;
+}
+function trainAskOpen(){
+ try{
+  const T=state.trainAsk; if(!T||!T.on) return false;
+  if(resolvedDayType()!=='trainerDay') return false;
+  if(T.days[localDateKey()]) return false;
+  return nowF()<trainDeadlineMin();
+ }catch(e){ return false; }
+}
+function trainAskAuto(){
+ try{
+  const T=state.trainAsk; if(!T||!T.on||resolvedDayType()!=='trainerDay') return;
+  const k=localDateKey(); if(T.days[k]) return;
+  if(nowF()>=trainDeadlineMin()){ T.days[k]={start:trainOptions()[0],at:Date.now(),auto:true}; auditLog('train','trainer','No answer by '+v34Clk(trainDeadlineMin())+'; training set to '+clock12(trainOptions()[0])); save(); }
+ }catch(e){}
+}
+function trainAnswer(start){
+ const T=state.trainAsk, k=localDateKey(), cur=T.days[k];
+ const locked=cur&&(cur.auto||nowF()>=trainDeadlineMin());
+ if(locked&&!v34Guard('change today’s training time')) return;
+ T.days[k]={start:start,at:Date.now(),auto:false};
+ auditLog('train','trainer','Training time set to '+clock12(start));
+ evoPartCache={at:0,wk:null,ov:null}; save(); render();
+}
+function trainBannerHTML(){
+ try{
+  const T=state.trainAsk; if(!T||!T.on||resolvedDayType()!=='trainerDay') return '';
+  const k=localDateKey(), a=T.days[k];
+  if(!a||nowF()<trainDeadlineMin()){
+   const cur=a&&a.start;
+   return '<div class="v32Bn hot"><span class="v32BnT">🏋️ What time is training today?</span><span class="tiny">Answer by '+v34Clk(trainDeadlineMin())+'. Your day is planned for '+clock12(cur||trainOptions()[0])+' until you answer, then it re-times itself.</span>'
+    +'<span class="row" style="gap:6px;margin-top:6px">'+trainOptions().map(function(o){ return '<button class="'+(cur===o?'green':'gold')+'" onclick="trainAnswer(\''+o+'\')">'+clock12(o)+(cur===o?' ✓':'')+'</button>'; }).join('')+'</span></div>';
+  }
+  return '';
+ }catch(e){ return ''; }
+}
+function trainSetOptions(){
+ const a=document.getElementById('trOpt1'), b=document.getElementById('trOpt2'), h=document.getElementById('trHrs');
+ const o=[a&&a.value,b&&b.value].filter(function(x){return x;});
+ if(!o.length){ alert('Pick at least one time.'); return; }
+ state.trainAsk.options=o; const n=Number(h&&h.value); if(n>=0.25&&n<=3) state.trainAsk.hoursBefore=n; save(); render();
+}
+function trainToggle(){ state.trainAsk.on=!state.trainAsk.on; save(); render(); }
+function trainClearToday(){ delete state.trainAsk.days[localDateKey()]; save(); render(); }
+function seasonBoxHTML(){
+ const T=state.trainAsk, o=trainOptions(), a=T.days[localDateKey()];
+ return '<p class="small">Turn football season on only when games start. Off-season, Game Day is greyed out and Thursday runs as a regular home day.</p>'
+  +'<button class="full '+(seasonOn()?'green':'')+'" onclick="seasonToggle()">'+(seasonOn()?'🏈 Football season is ON — tap to turn off':'Off-season — tap when football season starts')+'</button>'
+  +'<div class="label" style="margin-top:14px">Training time question</div><p class="small">On training days the app asks Jr which time training is. He has until '+v34Clk(trainDeadlineMin())+'. If he does not answer it locks to the earliest time and the whole day re-times around it.</p>'
+  +'<button class="chip full" onclick="trainToggle()">'+(T.on?'Question is ON — tap to turn off':'Question is OFF — tap to turn on')+'</button>'
+  +'<div class="row" style="gap:8px;margin-top:8px"><div><div class="tiny">Time 1</div><input type="time" id="trOpt1" value="'+(o[0]||'11:00')+'"></div><div><div class="tiny">Time 2</div><input type="time" id="trOpt2" value="'+(o[1]||'12:00')+'"></div><div><div class="tiny">Hours before</div><input type="number" step="0.25" id="trHrs" value="'+T.hoursBefore+'" style="width:80px"></div></div>'
+  +'<button class="gold full" style="margin-top:8px" onclick="trainSetOptions()">Save times</button>'
+  +'<div class="exRow"><b>Today</b><div class="tiny">'+(resolvedDayType()==='trainerDay'?(a?'Training at '+clock12(a.start)+(a.auto?' (no answer, set automatically)':' (Jr answered)'):'Not answered yet. Planned for '+clock12(o[0])+'.'):'Not a training day.')+'</div>'+(a?'<button class="chip" style="margin-top:6px" onclick="trainClearToday()">Ask him again</button>':'')+'</div>'
+  +'<div class="label" style="margin-top:14px">XP rules (school blocks)</div><div class="grid3"><div><div class="tiny">Setup minutes</div><input type="number" value="'+state.evo.setupMin+'" onchange="state.evo.setupMin=Math.max(1,Math.min(10,Number(this.value)||5));save()"></div><div><div class="tiny">Early submit %</div><input type="number" value="'+state.evo.earlyPct+'" onchange="state.evo.earlyPct=Math.max(40,Math.min(95,Number(this.value)||60));save()"></div><div><div class="tiny">Extension min</div><input type="number" value="'+state.evo.extMin+'" onchange="state.evo.extMin=Math.max(5,Math.min(30,Number(this.value)||15));save()"></div></div>'
+  +'<button class="chip full" style="margin-top:8px" onclick="state.evo.xpTarget=!state.evo.xpTarget;save();render()">'+(state.evo.xpTarget?'XP target is REQUIRED — tap to turn off':'XP target is off — tap to require it')+'</button>';
+}
 
 boot();
 </script>
