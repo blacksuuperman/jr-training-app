@@ -495,7 +495,7 @@ const DAYS_TOTAL=30;
 // must survive every future update instead of getting wiped. Any new state
 // field a future round adds gets backfilled by an explicit migration line
 // below (state.x = state.x || ...) instead of relying on a full reset.
-const BUILD_VERSION='v34-extra-mile-integrity';
+const BUILD_VERSION='v34-1-extra-mile-integrity';
 const FORCE_RESET_ON_UPDATE=false;
 const baseWeight=0;
 
@@ -899,6 +899,11 @@ exEnsure();
 state.lockedIn = (state.lockedIn&&typeof state.lockedIn==='object') ? state.lockedIn : {};
 if(!Array.isArray(state.lockedIn.videos)) state.lockedIn.videos=[];
 if(!state.lockedIn.seen||typeof state.lockedIn.seen!=='object') state.lockedIn.seen={};
+// v34.1: Dad's training-clips playlist, added once (removing it later keeps it removed)
+(function(){ const L=state.lockedIn; if(!Array.isArray(L.seeded)) L.seeded=[];
+ if(L.seeded.indexOf('pl1')===-1){ L.seeded.push('pl1');
+  if(!L.videos.some(function(v){ return /PLcd9qVEKVV7QTCHGgAy1mjN9LSaJtdub2/.test(v.url||''); }))
+   L.videos.push({id:'lkseedpl1',title:'Training clips from Dad',url:'https://www.youtube.com/playlist?list=PLcd9qVEKVV7QTCHGgAy1mjN9LSaJtdub2',note:'Watch these with your full attention, then think about what you can use at practice.',added:Date.now(),order:Date.now()}); } })();
 state.pcTerms = (state.pcTerms&&typeof state.pcTerms==='object') ? state.pcTerms : {};
 if(!Array.isArray(state.rewards.menu)) state.rewards.menu=[
  {id:'m_drink',name:'A drink I pick (store or drive-thru)',cost:120,on:true},
