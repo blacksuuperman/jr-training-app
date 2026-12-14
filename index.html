@@ -497,7 +497,7 @@ const DAYS_TOTAL=30;
 // must survive every future update instead of getting wiped. Any new state
 // field a future round adds gets backfilled by an explicit migration line
 // below (state.x = state.x || ...) instead of relying on a full reset.
-const BUILD_VERSION='v37-rest-clock-3d-film';
+const BUILD_VERSION='v37-1-clock-fix';
 const FORCE_RESET_ON_UPDATE=false;
 const baseWeight=0;
 
@@ -10886,7 +10886,7 @@ function exAwardNow(){
 }
 function exPreset(id){ const m=state.extra.menu.find(function(x){return x.id===id;}); if(!m) return; exLaneDraft=m.lane||''; const n=document.getElementById('exName'), p=document.getElementById('exPts'); if(n) n.value=m.name; if(p) p.value=m.pts; }
 function exClaim(){
- if(v34ClockBad()){ alert('Fix your phone clock first (set it to automatic).'); return; }
+ if(v34ClockBad()){ alert(v37ClockMsg()); return; }
  const n=document.getElementById('exClaimText'); const text=(n&&n.value||'').trim();
  if(!text){ alert('Tell Dad what you did.'); return; }
  state.extra.awards.unshift({id:exId('a'),at:Date.now(),date:localDateKey(),name:text.slice(0,100),pts:0,src:'claim',lane:exClaimLane,status:'pending'});
@@ -10909,7 +10909,7 @@ function exJobAdd(){
 function exJobDel(id){ if(!confirm('Remove this job?')) return; state.extra.jobs=state.extra.jobs.filter(function(j){return j.id!==id;}); save(); render(); }
 function exJobSet(id,status){
  const j=state.extra.jobs.find(function(x){return x.id===id;}); if(!j) return;
- if(status==='claimed'||status==='submitted'){ if(v34ClockBad()){ alert('Fix your phone clock first (set it to automatic).'); return; } }
+ if(status==='claimed'||status==='submitted'){ if(v34ClockBad()){ alert(v37ClockMsg()); return; } }
  j.status=status; j.at=Date.now(); save(); render();
 }
 function exJobDecide(id,ok){
@@ -10923,7 +10923,7 @@ function exJobDecide(id,ok){
 /* daily duties (dog yard etc.) */
 function exDutyToday(id){ const L=state.extra.dailyLog[localDateKey()]; return (L&&L[id])||null; }
 function exDutyDone(id){
- if(v34ClockBad()){ alert('Fix your phone clock first (set it to automatic).'); return; }
+ if(v34ClockBad()){ alert(v37ClockMsg()); return; }
  const k=localDateKey(); const L=state.extra.dailyLog[k]=state.extra.dailyLog[k]||{};
  if(L[id]) return; L[id]={status:'pending',at:Date.now()}; save(); render();
 }
@@ -11164,7 +11164,7 @@ function v34Evo2(){
 /* ---------- XP target: typed in the first minutes of the block, with the starting picture ---------- */
 function xpSetupLeft(e){ if(e.actualStart==null) return null; return state.evo.setupMin-(nowF()-e.actualStart); }
 function xpSaveNeed(taskId){
- if(v34ClockBad()){ alert('Fix your phone clock first (set it to automatic).'); return; }
+ if(v34ClockBad()){ alert(v37ClockMsg()); return; }
  const e=scheduleEntry(taskId); const inp=document.getElementById('xpNeed_'+taskId); const n=Math.round(Number(inp&&inp.value));
  if(e.actualStart==null){ alert('Tap Start on this block first.'); return; }
  if(e.xpNeed>0) return;
@@ -12593,6 +12593,51 @@ function v37AfterRender(){
  document.head.appendChild(st);
 })();
 try{ setInterval(function(){ try{ v37PopCheck(); }catch(e){} },30000); }catch(e){}
+
+
+/* =====================================================================
+   V37.1: phone-clock check made much harder to trip by mistake
+   (the old check could flag a correct phone clock as wrong)
+   ===================================================================== */
+function v37ClockMsg(){
+ try{ v34ClockCheck(); }catch(e){}
+ const d=(state.clock&&Math.abs(state.clock.drift))||0;
+ return 'The app thinks your phone clock is off'+(d?' by about '+d+' minutes':'')+'. On your iPhone: Settings, General, Date and Time, turn on Set Automatically. Then tap Check Again on the orange bar at the top of the Today screen. If your clock is already automatic, tell Dad: he can turn this check off for 24 hours in Parent, Integrity.';
+}
+function v34ClockApply(serverMs,ageMs){
+ exEnsure(); const C=state.clock;
+ const now=Date.now();
+ // Servers differ: some send the real current time in Date, some send when the
+ // file was first made and expect you to add Age. Use whichever fits better.
+ const dA=now-serverMs, dB=ageMs?now-(serverMs+ageMs):dA;
+ const drift=Math.abs(dA)<=Math.abs(dB)?dA:dB;
+ const over=Math.abs(drift)>8*60000, was=!!C.bad;
+ C.strikes=over?(C.strikes||0)+1:0;
+ const bad=over&&C.strikes>=2;   // two separate bad readings in a row, never one
+ C.bad=bad; C.drift=Math.round(drift/60000); C.at=now;
+ if(bad&&!was) auditLog('clock',null,'Phone clock is '+Math.abs(C.drift)+' min '+(drift>0?'ahead of':'behind')+' real time');
+ save(); if(bad!==was) render();
+ if(over&&!bad) setTimeout(v34ClockCheck,15000);   // confirm quickly before ever flagging
+}
+function v34ClockCheck(){
+ try{
+  if(/^(127\.0\.0\.1|localhost)$/.test(location.hostname) && !window.__clkTest) return;
+  fetch('manifest.json?clk='+Date.now()+'_'+Math.floor(Math.random()*1e6),{cache:'no-store'}).then(function(r){
+   const d=Date.parse(r.headers.get('date')||''); const age=Number(r.headers.get('age')||0);
+   if(d) v34ClockApply(d,age*1000);
+  }).catch(function(){});
+  exEnsure();
+  if(state.clock.last && Date.now()<state.clock.last-3*60000){ auditLog('clock',null,'Clock moved BACK by '+Math.round((state.clock.last-Date.now())/60000)+' min'); }
+  state.clock.last=Math.max(state.clock.last||0,Date.now());
+ }catch(e){}
+}
+function v37ClockRecheck(){
+ exEnsure(); state.clock.strikes=1; state.clock.bad=false; save(); render(); v34ClockCheck();
+}
+function v34ClockBannerHTML(){
+ if(!v34ClockBad()) return '';
+ return '<div class="v32Bn hot"><span class="v32BnT">⚠️ Your phone’s clock looks off</span><span class="tiny">The app reads about '+Math.abs(state.clock.drift)+' min different from real time. Cards submitted now will not count. Set the clock to automatic in Settings, then tap Check Again.</span><button class="chip" style="margin-top:6px" onclick="v37ClockRecheck()">🔄 Check Again</button></div>';
+}
 
 
 try{ v35Ensure(); }catch(e){ console.error(e); }
