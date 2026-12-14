@@ -418,7 +418,7 @@ a.frLink{text-decoration:none;color:#fff;display:inline-flex;align-items:center;
       <div>
         <div class="tag">BlackSuperman Youth Performance</div>
         <h1>Jr Level 13 Athlete Hub</h1>
-        <p class="small" id="heroSub">Finish Speed & Agility, Workout, and Touches to earn the next day. Check-In unlocks every 5 days.</p>
+        <p class="small" id="heroSub">Finish Footwork, Workout, and Touches to earn the next day. Check-In unlocks every 5 days.</p>
       </div>
       <div class="status"><b id="dayLabel">Day 1</b><span class="small" id="readinessLabel">Green Light</span></div>
     </div>
@@ -478,6 +478,8 @@ a.frLink{text-decoration:none;color:#fff;display:inline-flex;align-items:center;
 <script src="schedule-guides.js"></script>
 <script src="game-schedule.js"></script>
 <script src="black-history.js"></script>
+<script src="gym-program.js"></script>
+<script src="heritage-lessons.js"></script>
 <script src="values-lessons.js"></script>
 <script src="football-demos.js"></script>
 <script src="football-demos-positions.js"></script>
@@ -495,7 +497,7 @@ const DAYS_TOTAL=30;
 // must survive every future update instead of getting wiped. Any new state
 // field a future round adds gets backfilled by an explicit migration line
 // below (state.x = state.x || ...) instead of relying on a full reset.
-const BUILD_VERSION='v34-1-extra-mile-integrity';
+const BUILD_VERSION='v36-hips-protein-speed';
 const FORCE_RESET_ON_UPDATE=false;
 const baseWeight=0;
 
@@ -553,7 +555,7 @@ footballSpeed:'https://www.youtube.com/watch?v=_JVAshIAVnw'
 
 const YT_HOST='https://www.youtube.com/embed/';
 const tiles=[
- ['morning','⚡','Speed & Agility','Warm up, quick feet, acceleration, COD, cooldown'],
+ ['morning','⚡','Footwork','Stop on a dime, lateral quickness, hole movement. Outdoor or garage.'],
  ['strength','🏋️','Workout','Strength, power, and core'],
  ['touches','🏈','Football Touches','Catching and ball skill ladder'],
  ['dadtalk','🎮','Check-In','Every 5 days — adjusts your next block']
@@ -624,7 +626,7 @@ function defaultState(){
  return {day:1,maxUnlocked:1,mode:'outdoor',level:'varsity',accent:'#3b82f6',profileWeight:'',height:'',age:'',screen:'today',musicOpen:false,musicSrc:'',musicUrl:'',logs:{},completed:{},skipped:{},adapt:{day1:{status:'Green Light',mult:1,note:'Start clean. Earn the next day with details.'}},dadStep:0,checkinDraft:{},checkinHistory:[],lastCheckinAt:0,onboarded:false,onboardStep:0,posMode:'hybrid',offPos:'',defPos:'',nutriUnit:'oz',nutriPicks:{carb:'',protein:'',veggie:'',fat:''},buildVersion:BUILD_VERSION,
   scheduleLogs:{},dayTypeOverrides:{},trainerSuspended:false,
   gameInfo:{opponent:'',kickoff:'17:30',location:'',teamArrival:'16:30',driveMinutes:40,trafficBuffer:15},
-  trainerInfo:{start:'11:30',durationMin:90,driveMinutes:35},
+  trainerInfo:{start:'12:00',durationMin:90,driveMinutes:35},
   // v21: team practice (be there 6:50 PM), the normal pattern of day types per
   // weekday, the reading book + essays, nightly star grades and the weekend
   // video-game tiers. All editable by a parent; every field has a default
@@ -636,9 +638,9 @@ function defaultState(){
   academic:defaultAcademicProfile(),
   responsibilityAssignment:{},accountabilityLog:{},
   trainingGateDate:'',nutritionGateDate:'',nutritionGoal:'',
-  // Speed & Agility, Workout, and Football Touches each earn their OWN next
+  // Footwork, Workout, and Football Touches each earn their OWN next
   // day independently now (see portionAdvanceHTML/advancePortion below) —
-  // missing the gym for a week no longer holds back Speed & Agility or
+  // missing the gym for a week no longer holds back Footwork or
   // Football Touches from progressing.
   portionDay:{morning:1,strength:1,touches:1},
   // What gear is actually available today. Defaults to "have it" — tap to
@@ -821,7 +823,7 @@ state.scheduleLogs = state.scheduleLogs || {};
 state.dayTypeOverrides = state.dayTypeOverrides || {};
 state.trainerSuspended = !!state.trainerSuspended;
 state.gameInfo = state.gameInfo || {opponent:'',kickoff:'17:30',location:'',teamArrival:'16:30',driveMinutes:40,trafficBuffer:15};
-state.trainerInfo = state.trainerInfo || {start:'11:30',durationMin:90,driveMinutes:35};
+state.trainerInfo = state.trainerInfo || {start:'12:00',durationMin:90,driveMinutes:35};
 state.practiceInfo = (state.practiceInfo && typeof state.practiceInfo==='object') ? state.practiceInfo : {start:'18:50',durationMin:120,driveMinutes:30};
 if(!state.practiceInfo.start) state.practiceInfo.start='18:50';
 if(!(state.practiceInfo.durationMin>0)) state.practiceInfo.durationMin=120;
@@ -847,7 +849,7 @@ state.evo = (state.evo && typeof state.evo==='object') ? state.evo : {};
  if(typeof E.startMin!=='number') E.startMin=(E.startDate===localDateKey())?(new Date().getHours()*60+new Date().getMinutes()):0;
  // v25: the grade has four parts. Parents' nightly grade is the majority; participation, film study and nutrition make up the rest.
  if(!E.weights || typeof E.weights!=='object'){ const part=Math.max(0,Math.min(40,Number(E.weightPct)||20)); E.weights={parent:100-part-25,part:part,film:10,nutri:10,train:5}; }
- // v30: a fifth part, 5% for finishing Speed, Agility & Footwork training. Parents drop from 60 to 55; a customized split gives the 5 from parents (down to 51), then participation.
+ // v30: a fifth part, 5% for finishing Footwork training. Parents drop from 60 to 55; a customized split gives the 5 from parents (down to 51), then participation.
  if(typeof E.weights.train!=='number'){ const W=E.weights; W.train=5; if(W.parent===60&&W.part===20&&W.film===10&&W.nutri===10){ W.parent=55; } else { let need=5; const take=Math.min(need,Math.max(0,W.parent-51)); W.parent-=take; need-=take; if(need>0) W.part=Math.max(0,W.part-need); } }
  if(!/^\d{4}-\d{2}-\d{2}$/.test(E.scoreStart||'')){ E.scoreStart=localDateKey(); E.scoreStartMin=new Date().getHours()*60+new Date().getMinutes(); }
 })();
@@ -1050,7 +1052,7 @@ function save(){
 function clamp(n,min,max){return Math.max(min,Math.min(max,Number(n)||min));}
 function currentKey(){return 'day'+state.day;}
 function logFor(day=state.day){const k='day'+day; if(!state.logs[k])state.logs[k]={}; return state.logs[k];}
-// Speed & Agility ('morning'), Workout ('strength'), and Football Touches
+// Footwork ('morning'), Workout ('strength'), and Football Touches
 // ('touch'/'touches') each log against THEIR OWN portionDay now instead of
 // the shared state.day, so one falling behind (no gym this week) never
 // clobbers or gets clobbered by the others. Nutrition, water, and body
@@ -1129,7 +1131,7 @@ function dayTheme(d){
   'Mobility, Elastic Reset, Prep'
  ][day-1];
 }
-// Speed & Agility, Workout, and Football Touches each track their own
+// Footwork, Workout, and Football Touches each track their own
 // "which of the 30 program days am I on" counter now (state.portionDay),
 // so a plan-generating function sets this right before it needs weekly
 // scaling — see morningPlan/strengthPlan/touchPlan below.
@@ -1194,6 +1196,7 @@ function levelNotice(){
  return name+' is the collegiate challenge with the most volume, longest intent, and the highest standard. No lazy reps.';
 }
 function morningPlan(){
+ if(typeof v35FootworkOn==='function'&&v35FootworkOn()) return v35FootworkPlan();
  const d=state.portionDay.morning; planDayOverride=d;
  const day=((d-1)%7)+1, mode=state.mode;
  const prog=['mechanics','power','game speed','peak','polish'][phaseIndexForDay(d)];
@@ -1247,7 +1250,7 @@ function morningPlan(){
  return warm.concat(list).concat(footworkBlock());
 }
 // Dedicated footwork/lateral-quickness/quick-feet block, added to every
-// Speed & Agility session on top of the day's regular plan above — this is
+// Footwork session on top of the day's regular plan above — this is
 // the ladder/cones work specifically, tailored harder for Running Back
 // footwork (press-and-cut vision) when that's the athlete's offensive
 // position. Each drill checks equipmentOwned first and swaps to a real
@@ -1492,6 +1495,7 @@ function nutritionTargets(){
   calLow=Math.round(calLow*0.95); calHigh=Math.round(calHigh*0.96);
   fatLow=Math.round(fatLow*0.9); fatHigh=Math.round(fatHigh*0.92);
  }
+ if(state.nutri2&&state.nutri2.on){ const pt=v35NutriTargets(); calLow=pt.cal-150; calHigh=pt.cal+200; proteinLow=pt.protein-15; proteinHigh=pt.protein+15; fatLow=Math.round(pt.cal*0.25/9); fatHigh=Math.round(pt.cal*0.32/9); }
  let carbLow=Math.round((calLow-(proteinHigh*4)-(fatHigh*9))/4);
  let carbHigh=Math.round((calHigh-(proteinLow*4)-(fatLow*9))/4);
  carbLow=Math.max(Math.round(weight*(goal==='speed'?1.75:1.6)),carbLow);
@@ -1550,8 +1554,8 @@ function bananaLabel(g){
  const fracSym=frac===0.25?'¼':frac===0.5?'½':frac===0.75?'¾':'';
  return (whole>0?whole+' ':'')+(fracSym?fracSym+' ':'')+'banana'+(count>1?'s':'');
 }
-function mealSlots(){ return ['breakfast','lunch','dinner','shake1','shake2']; }
-function slotLabel(s){ return {breakfast:'Breakfast',lunch:'Lunch',dinner:'Dinner',shake1:'Shake 1',shake2:'Shake 2'}[s]||s; }
+function mealSlots(){ return ['breakfast','shake1','lunch','dinner','shake2','bed']; }
+function slotLabel(s){ return {breakfast:'Oatmeal',lunch:'Lunch / After-training',dinner:'Dinner',shake1:'Pre-training shake',shake2:'Pre-bed shake',bed:'Bedtime PB&J'}[s]||s; }
 function isShakeSlot(s){ return s==='shake1'||s==='shake2'; }
 function mealLogFor(){ const l=logFor(); if(!l.mealLog)l.mealLog={}; return l.mealLog; }
 function remainingSlots(){ const ml=mealLogFor(); return mealSlots().filter(s=>!ml[s]); }
@@ -1757,8 +1761,8 @@ function checkinDue(){ return checkinCompletedCount()>0 && checkinCompletedCount
 function reqDadComplete(){ return !checkinDue(); }
 function dayRequirements(){
  return [
-  ['Speed & Agility', reqWorkoutComplete('morning')],
-  ['Workout', reqWorkoutComplete('strength')],
+  ['Footwork', reqWorkoutComplete('morning')],
+  ['Workout', reqWorkoutComplete('strength')||v35GymDoneToday()],
   ['Football Touches', reqTouchesComplete()],
   ['Nutrition logged (does not block advancing)', reqNutritionComplete()],
   ['Check-In up to date', reqDadComplete()]
@@ -2228,7 +2232,7 @@ function saveSection(name){
   state.trainDays[localDateKey()]=Date.now(); evoPartCache={at:0,wk:null,ov:null};
   let trMsg=''; try{ trMsg=trainResultText(trainRecordSave()); }catch(err){ console.error('trainRecordSave',err); }
   save(); render();
-  alert((trMsg?trMsg+'\n\n':'')+'Speed & Agility saved and complete for Day '+day+'. This session moves forward on its own — tap "Start Day '+Math.min(day+1,DAYS_TOTAL)+'" below whenever you are ready, no need to wait on Workout or Touches.');
+  alert((trMsg?trMsg+'\n\n':'')+'Footwork saved and complete for Day '+day+'. This session moves forward on its own — tap "Start Day '+Math.min(day+1,DAYS_TOTAL)+'" below whenever you are ready, no need to wait on Workout or Touches.');
   return;
  }
  if(name==='Strength work'){
@@ -2262,7 +2266,7 @@ function completionHTML(){
 // obvious from wherever you are, not just from Home.
 function missingSummary(){
  const req=dayRequirements();
- const missing=[!req[0][1]&&'Speed & Agility',!req[1][1]&&'Workout',!req[2][1]&&'Football Touches'].filter(Boolean);
+ const missing=[!req[0][1]&&'Footwork',!req[1][1]&&'Workout',!req[2][1]&&'Football Touches'].filter(Boolean);
  if(!missing.length)return 'All 3 sessions are done — tap Complete Day to move to the next day.';
  return 'Still needed before the day can advance: '+missing.join(', ')+'.';
 }
@@ -2310,7 +2314,7 @@ function renderHome(){
   <button class="chip" onclick="openTrainingGate(true)">Change</button>
  </div></div>
  <div class="inner"><div class="small">Independent Progress</div>
-  <div class="row" style="justify-content:space-between;margin-top:6px"><span class="tiny">⚡ Speed & Agility</span><b>Day ${state.portionDay.morning}</b></div>
+  <div class="row" style="justify-content:space-between;margin-top:6px"><span class="tiny">⚡ Footwork</span><b>Day ${state.portionDay.morning}</b></div>
   <div class="row" style="justify-content:space-between;margin-top:4px"><span class="tiny">🏋️ Workout</span><b>Day ${state.portionDay.strength}</b></div>
   <div class="row" style="justify-content:space-between;margin-top:4px"><span class="tiny">🏈 Football Touches</span><b>Day ${state.portionDay.touches}</b></div>
   <p class="tiny" style="margin-top:6px">Each one advances the moment IT is finished — missing the gym for a while never holds back the other two.</p>
@@ -2342,16 +2346,17 @@ function soloPartnerBadgeHTML(type){
 }
 function renderMorning(){
  const sp=soloPartnerFor('morning');
- if(!sp){ document.getElementById('screen_morning').innerHTML=soloPartnerPromptHTML('morning','Speed & Agility'); return; }
+ if(!sp){ document.getElementById('screen_morning').innerHTML=soloPartnerPromptHTML('morning','Footwork'); return; }
  const list=morningPlanForSession();
  if(guided.morning.idx>=list.length)guided.morning.idx=0;
  const md=state.portionDay.morning;
- const header=`<div class="row" style="justify-content:space-between"><div><div class="small">${phaseForDay(md)}</div><h2>Speed, Agility & Plyos</h2><div class="small">${dayTheme(md)}</div></div><span class="badge goldTxt">${modeLabel()}</span></div>
+ const header=`<div class="row" style="justify-content:space-between"><div><div class="small">${phaseForDay(md)}</div><h2>Footwork</h2><div class="small">${v35FootworkOn()?v35FwTheme(md):dayTheme(md)}</div></div><span class="badge goldTxt">${modeLabel()}</span></div>
  ${soloPartnerBadgeHTML('morning')}
+ ${v35WhereHTML()}
  ${equipmentNoteHTML()}
  <details class="clean"><summary>Why this workout</summary><div class="detailBody"><p class="small">The coach cycle changes every day and progresses every week. ${modeNotice()} ${levelNotice()} This session now includes a dedicated footwork, lateral quickness, and quick-feet block every day${state.offPos==='RB'?' with extra Running Back cut-and-vision work':''}. No time, rep, or completed boxes during speed work — train straight through, rest like an athlete, then tap Save once at the end.</p></div></details>
  <details class="clean"><summary>See full plan (${list.length} drills)</summary><div class="detailBody">${list.map(outlineRow).join('')}</div></details>`;
- document.getElementById('screen_morning').innerHTML=header+renderGuidedCard('morning',list)+morningProgressHTML()+`<button class="green full" style="margin-top:10px" onclick="saveSection('Morning work')">Save Morning Work</button>`+(reqWorkoutComplete('morning')?portionAdvanceHTML('morning',md,'Speed, Agility & Plyos'):'')+dayProgressFooterHTML();
+ document.getElementById('screen_morning').innerHTML=header+renderGuidedCard('morning',list)+morningProgressHTML()+`<button class="green full" style="margin-top:10px" onclick="saveSection('Morning work')">Save Morning Work</button>`+(reqWorkoutComplete('morning')?portionAdvanceHTML('morning',md,'Footwork'):'')+v36SpeedBoardHTML()+dayProgressFooterHTML();
  flushMediaBoxes();
 }
 function renderStrength(){
@@ -2573,7 +2578,7 @@ function suppChecklistHTML(){
 }
 
 // Ties supplement timing to whatever the athlete actually completed today
-// (Speed & Agility / Workout / Football Touches) instead of generic advice
+// (Footwork / Workout / Football Touches) instead of generic advice
 // that ignores the day's actual training, and flags anything not yet
 // logged so the timing guidance stays honest.
 function todaysCompletedModules(){
@@ -2588,17 +2593,17 @@ function supplementStackHTML(){
  const d=supplementDoses(state.age);
  if(d.age<=8) return `<details class="clean"><summary>Supplement Timing Stack</summary><div class="detailBody"><div class="coachBubble"><strong>Ages 4–8: food and water only</strong><p>At this age there is no supplement stack. No creatine, no protein powders, no amino-acid or collagen products, no pre-workouts, no energy drinks. Growth, sleep, play and regular meals do the work. A children’s multivitamin or vitamin D is a pediatrician’s call. If anything is ever added, choose products tested by a third party and give them only as the doctor directs.</p></div></details>`;
  const done=todaysCompletedModules();
- const doneNames=[done.morning&&'Speed & Agility',done.strength&&'Workout',done.touches&&'Football Touches'].filter(Boolean);
- const missingNames=[!done.morning&&'Speed & Agility',!done.strength&&'Workout',!done.touches&&'Football Touches'].filter(Boolean);
+ const doneNames=[done.morning&&'Footwork',done.strength&&'Workout',done.touches&&'Football Touches'].filter(Boolean);
+ const missingNames=[!done.morning&&'Footwork',!done.strength&&'Workout',!done.touches&&'Football Touches'].filter(Boolean);
  const eaaTiming=doneNames.length
   ?`Today's completed session${doneNames.length>1?'s are':' is'} <b>${doneNames.join(' and ')}</b> — sip it during whichever one is still ahead today, or right before the next one starts.`
-  :`Nothing is logged as done yet today — sip it during Speed & Agility, Workout, or Football Touches, whichever happens first.`;
+  :`Nothing is logged as done yet today — sip it during Footwork, Workout, or Football Touches, whichever happens first.`;
  const postTiming=doneNames.length
   ?`<b>${doneNames.join(' and ')}</b> ${doneNames.length>1?'are':'is'} already done today — have this within an hour of finishing that session.`
   :`Have this within an hour of finishing today's first training session.`;
  const flagBlock=missingNames.length
   ?`<div class="inner"><h3>Not Yet Logged Today</h3><p class="small"><b>${missingNames.join(', ')}</b> ${missingNames.length>1?"haven't":"hasn't"} been marked complete yet. The timing above will shift once that session happens — check back here after logging it.</p></div>`
-  :`<div class="inner"><h3>All Sessions Logged</h3><p class="small">Speed & Agility, Workout, and Football Touches are all done for today — the timing above reflects the actual training that happened.</p></div>`;
+  :`<div class="inner"><h3>All Sessions Logged</h3><p class="small">Footwork, Workout, and Football Touches are all done for today — the timing above reflects the actual training that happened.</p></div>`;
  return `<details class="clean"><summary>Supplement Timing Stack</summary><div class="detailBody">
   ${creatineCardHTML(d)}
   <div class="inner"><h3>During Training — EAA / Aminos (optional)</h3><p class="small"><b>${d.eaa}g mixed in water</b>. ${eaaTiming} Only useful if the athlete is not already hitting the protein target from food — convenience, not magic.</p></div>
@@ -2631,6 +2636,7 @@ function renderNutrition(){
  ${remainingTodayHTML(rem)}
  <details class="clean"><summary>Today's full targets</summary><div class="detailBody"><table class="dataTable"><tr><td>Calories</td><td>${nt.calLow} to ${nt.calHigh}</td></tr><tr><td>Water</td><td>${nt.water} oz</td></tr><tr><td>Protein</td><td>${nt.proteinLow} to ${nt.proteinHigh} g</td></tr><tr><td>Carbs</td><td>${nt.carbLow} to ${nt.carbHigh} g</td></tr><tr><td>Fat</td><td>${nt.fatLow} to ${nt.fatHigh} g</td></tr></table><p class="small">These are training targets built for strong, big, fast, and mobile all at once — not a medical diet. Hard days push calories and carbs higher.</p></div></details>
  ${nutriProfileHTML()}
+ ${v35WeighHTML()}
  ${nutriMealBuilderHTML()}
  ${waterHTML(l,nt)}
  ${nutriShopHTML()}
@@ -2700,7 +2706,7 @@ function renderDadTalk(){
    document.getElementById('screen_dadtalk').innerHTML=`
    <div class="row" style="justify-content:space-between"><div><div class="small">Every 5 completed days</div><h2>Check-In</h2></div><span class="badge goldTxt">${completedCount}/${target} days</span></div>
    ${fieldHTML(completedCount-(state.lastCheckinAt||0),5)}
-   <div class="coachBubble"><strong>Not due yet</strong><p>${remaining<=0?'Unlocking now — head back to Home and reopen this to begin.':`Finish ${remaining} more completed day${remaining===1?'':'s'} of Speed & Agility, Workout, and Touches to unlock your next Check-In.`}</p></div>
+   <div class="coachBubble"><strong>Not due yet</strong><p>${remaining<=0?'Unlocking now — head back to Home and reopen this to begin.':`Finish ${remaining} more completed day${remaining===1?'':'s'} of Footwork, Workout, and Touches to unlock your next Check-In.`}</p></div>
    ${last?`<details class="clean"><summary>Review your last Check-In</summary><div class="detailBody"><div class="coachBubble"><strong>Dad Word</strong><p>${escapeHTML(last.message)}</p></div></div></details>`:''}`;
    return;
  }
@@ -2837,7 +2843,7 @@ function skipToday(){
 }
 function renderSettings(){
  const colors=['#facc15','#22c55e','#38bdf8','#3b82f6','#a78bfa','#8b5cf6','#fb7185','#ef4444','#f97316','#14b8a6','#06b6d4','#84cc16','#eab308','#ffffff','#0ea5e9','#d946ef'];
- document.getElementById('screen_settings').innerHTML=`${settingsBackBtn()}<h2>Settings</h2><p class="small">The athlete can change the vibe, training environment, and athlete tier any day. The next day is earned by finishing Speed & Agility, Workout, and Touches — Check-In runs every 5 completed days.</p>
+ document.getElementById('screen_settings').innerHTML=`${settingsBackBtn()}<h2>Settings</h2><p class="small">The athlete can change the vibe, training environment, and athlete tier any day. The next day is earned by finishing Footwork, Workout, and Touches — Check-In runs every 5 completed days.</p>
  <div class="inner"><h3>Install As An App</h3><p class="small">Gets a real home-screen icon, opens full-screen with no browser bar, and still works with no signal at the field. Not on the App Store or Play Store — installs straight from this page.</p>
  <button id="installBtn" class="gold full hidden" onclick="promptInstall()">Install Athlete Hub</button>
  <p class="tiny" style="margin-top:8px"><b>iPhone:</b> tap the Share icon in Safari, then "Add to Home Screen."<br><b>Android:</b> tap the button above, or the browser menu, then "Install app" / "Add to Home Screen."</p></div>
@@ -2865,7 +2871,7 @@ function renderSettings(){
  <div class="checkItem"><span>Day 6</span><span class="badge goldTxt">Test, Contrast, Recovery Power</span></div>
  <div class="checkItem"><span>Day 7</span><span class="badge goldTxt">Mobility, Elastic Reset, Prep</span></div>
  </div><p class="small">Every new week keeps this structure but progresses volume, intensity, and the coach expectation.</p></div>
- <div class="inner"><h3>Progress</h3><p class="small">Speed & Agility is on Day ${state.portionDay.morning}, Workout is on Day ${state.portionDay.strength}, and Football Touches is on Day ${state.portionDay.touches} — each one advances on its own the moment IT is finished (tap "Start Day N" at the bottom of that module), so missing the gym for a while never holds back Speed & Agility or Touches. Calendar day ${state.day} of ${DAYS_TOTAL} still drives nutrition logging and Check-In, which comes up every 5 completed days — currently ${checkinCompletedCount()} of ${nextCheckinTarget()}.</p>
+ <div class="inner"><h3>Progress</h3><p class="small">Footwork is on Day ${state.portionDay.morning}, Workout is on Day ${state.portionDay.strength}, and Football Touches is on Day ${state.portionDay.touches} — each one advances on its own the moment IT is finished (tap "Start Day N" at the bottom of that module), so missing the gym for a while never holds back Footwork or Touches. Calendar day ${state.day} of ${DAYS_TOTAL} still drives nutrition logging and Check-In, which comes up every 5 completed days — currently ${checkinCompletedCount()} of ${nextCheckinTarget()}.</p>
  <button class="orange full" onclick="skipToday()">Skip Today (injury or unavailable)</button></div>
  <details class="clean"><summary>Sync With Mom ${syncConnected()?'🔗':''}</summary><div class="detailBody">${syncPanelHTML()}</div></details>
  <details class="clean"><summary>Film Study</summary><div class="detailBody"><p class="small">Start Film Study over from the beginning: positions are chosen again, and the teaching cards and questions start fresh. School work and everything else stay as they are. A backup copy is kept.</p><button class="orange full" onclick="frRestartFilmStudy()">🔄 Restart Film Study From The Beginning</button>${hasFilmBackup()?'<button class="chip full" style="margin-top:8px" onclick="frRestoreFilmBackup()">Bring back my earlier Film Study progress</button>':''}</div></details>
@@ -3021,6 +3027,7 @@ function subjectNeedsRepeat(sub){
 // repeat block reads consistently with the rest of that day's schedule.
 function weakSubjectRepeatTasks(startClock,academyLabel){
  const out=[];
+ if(!(state.doubleDays&&state.doubleDays.on)) return out; // v35: second-rep (double day) blocks are off unless a parent turns them on
  REPEATABLE_SUBJECTS.forEach(sub=>{
   if(!subjectNeedsRepeat(sub)) return;
   const found=weeklyAcademicAverages().find(a=>a.sub===sub);
@@ -3065,7 +3072,7 @@ function baseDayType(d=new Date()){
  const dow=d.getDay();
  const pat=(state.weekPattern && WEEK_PATTERN_CHOICES.includes(state.weekPattern[dow]) && state.weekPattern[dow]) || DEFAULT_WEEK_PATTERN[dow];
  if(pat==='trainerDay' && state.trainerSuspended) return 'homeDevelopment';
- if(pat==='gameDay' && !(state.season&&state.season.on)) return 'normalHome'; // v34: football season is over
+ if((pat==='gameDay'||pat==='practiceDay') && !(state.season&&state.season.on)) return 'normalHome'; // v34/v35: football season is over, Game and Practice are locked
  return pat;
 }
 function resolvedDayType(d=new Date()){
@@ -3279,7 +3286,7 @@ function normalHomeDayTasks(d,dev){
  d=asDate(d);
  return flow([
   task('wake','Wake Up','Hygiene','6:00',15,{priority:1,fixed:true,instructions:WAKE_CHECKLIST}),
-  task('movement','Speed, Agility & Footwork Training','Training','6:00',45,{priority:1,completionType:'training',trainingFocus:'morning',instructions:[dev?'No trainer this week — Speed & Agility still happens every weekday morning. Footwork, lateral quickness, and quick feet, with the ladder and cones.':'Every weekday morning (not Saturday or Sunday) starts with Speed & Agility — footwork, lateral quickness, and quick feet, with the ladder and cones.','Opens the Speed, Agility & Plyos module.']}),
+  task('movement','Footwork Training','Training','6:00',45,{priority:1,completionType:'training',trainingFocus:'morning',instructions:[dev?'No trainer this week — Footwork still happens every weekday morning: stop on a dime, then north-south, lateral quickness and movement in the hole.':'Every weekday morning (not Saturday or Sunday) starts with Footwork — stop on a dime, go north-south, side-to-side quickness and movement in the hole. Cold or raining? Pick Garage inside the card.','Opens the Footwork module. It counts about a quarter of your grade.']}),
   ...morningShowerTasks(d),
   task('breakfast','Breakfast','Meal','6:00',30,{instructions:BREAKFAST_CHECKLIST}),
   washDishesTask('washDishesBreakfast'),
@@ -3297,7 +3304,8 @@ function normalHomeDayTasks(d,dev){
   ...histTasksFor(d),
   filmStudyTask(30),
   prepTask('snackPrep','home',20),
-  task('training','Workout & Football Touches','Training','6:00',80,{priority:1,completionType:'training',trainingFocus:'afternoon',instructions:['Speed & Agility already happened this morning — this block is Workout (strength) and Football Touches.']}),
+  task('training','Workout & Football Touches','Training','6:00',80,{priority:1,completionType:'training',trainingFocus:'afternoon',instructions:['Footwork already happened this morning — this block is Workout (strength) and Football Touches.']}),
+  ...v35GymTasks(d,'home'),
   showerAfterTask('Shower After Training'),
   recoveryShakeTask(),
   task('dinner','Dinner','Meal','6:00',40,{instructions:['Family dinner']}),
@@ -3343,6 +3351,7 @@ function trainerDayTasks(d){
   recoveryShakeTask(),
   task('lunch','Lunch And Recovery','Meal','6:00',40,{instructions:['Eat a real lunch with protein and carbs','Hydrate','Light stretch or rest']}),
   cleanKitchenTask(),
+  ...v35GymTasks(d,'trainer'),
   task('reading',tsa('Reading And Comprehension'),'Academic','6:00',30,{completionType:'academic',sub:'reading',instructions:['Challenging material. Log the start and end chapter and page, write the synopsis, and answer the comprehension questions.']}),
   task('break2','Break','Recovery','6:00',10,{priority:3,instructions:['Short reset.']}),
   ...histTasksFor(d),
@@ -3465,6 +3474,7 @@ function saturdayTasks(d){
   cleanKitchenTask(),
   task('lifeSkills','Life Skills','LifeSkills','6:00',45,{priority:1,instructions:['Cooking, laundry, budgeting, money, home repair, organization, communication, job skills, first aid, or time management — pick one.']}),
   filmStudyTask(25),
+  ...v35GymTasks(d,'weekend'),
   task('afternoon','Football, Volunteering, Or Family Time','Training','6:00',120,{priority:3,instructions:['Football development, volunteering, youth group, family activities, recovery, household projects, or other approved activities.','No recreational electronics during the reset period.']}),
   showerAfterTask('Shower After Activity'),
   (games&&!games.chosenBlock)?games:null,
@@ -3554,6 +3564,10 @@ function tasksForDayType(type,d){
  return out;
 }
 function tasksForDayTypeBase(type,d){
+ d=d||new Date();
+ return v35Post(type,tasksForDayTypeBase0(type,d),d);
+}
+function tasksForDayTypeBase0(type,d){
  d=d||new Date();
  if(type==='normalHome') return normalHomeDayTasks(d,false);
  if(type==='trainerDay') return trainerDayTasks(d);
@@ -4962,7 +4976,7 @@ const PICKER_TYPES=[['normalHome','🏠','Home'],['trainerDay','🏋️','Traini
 function pickDayType(k){
  const base=baseDayType(), cur=resolvedDayType();
  if(k===cur) return;
- if(k==='gameDay'&&!seasonOn()){ alert('Football season is over. A parent can turn it back on in Parent → Season & training.'); return; }
+ if((k==='gameDay'||k==='practiceDay')&&!seasonOn()){ alert('Football season is over, so Game and Practice are locked. A parent can turn the season back on in Parent → Season & training.'); return; }
  if(!approvalsUnlocked){
   const c=window.prompt('Parent code to change today’s plan:');
   if(c===null) return;
@@ -4977,7 +4991,7 @@ function dayTypePickerHTML(cur){
  else if(cur==='practiceDay') info='🏈 Be there at <b>'+clock12(state.practiceInfo.start)+'</b>';
  else if(cur==='gameDay') info='🏟️ Team arrival <b>'+clock12(state.gameInfo.teamArrival)+'</b>';
  if(isRecoveryMorning()) info+=(info?' • ':'')+'🚿 Recovery shower this morning';
- const chips=PICKER_TYPES.map(p=>{ const off=(p[0]==='gameDay'&&!seasonOn()); return '<button class="chip dtChip '+(cur===p[0]?'on':'')+'" '+(off?'disabled style="opacity:.35" title="Football season is over" ':'')+'onclick="pickDayType(\''+p[0]+'\')">'+p[1]+' '+p[2]+(off?' (off-season)':'')+'</button>'; }).join('');
+ const chips=PICKER_TYPES.map(p=>{ const off=((p[0]==='gameDay'||p[0]==='practiceDay')&&!seasonOn()); return '<button class="chip dtChip '+(cur===p[0]?'on':'')+'" '+(off?'disabled style="opacity:.55;background:#111;color:#777;border-color:#333" title="Football season is over" ':'')+'onclick="pickDayType(\''+p[0]+'\')">'+p[1]+' '+p[2]+(off?' (off-season)':'')+'</button>'; }).join('');
  return '<div class="dtBar"><span class="tiny">Today is a:</span>'+chips+'</div>'+(info?'<div class="tiny" style="margin-bottom:6px">'+info+'</div>':'');
 }
 
@@ -5311,12 +5325,13 @@ function trainingTaskHTML(t){
  const rows=(focus==='morning'?[req[0]]:focus==='afternoon'?[req[1],req[2]]:[req[0],req[1],req[2]])
   .map(r=>`<div class="checkItem"><span>${r[0]}</span><span class="badge ${r[1]?'good':'warn'}">${r[1]?'Done':'Not yet'}</span></div>`).join('');
  const target=focus==='morning'?'morning':focus==='afternoon'?'strength':'home';
- const btnLabel=focus==='morning'?'Open Speed & Agility':focus==='afternoon'?'Open Workout & Touches':'Open Training App';
+ const btnLabel=focus==='morning'?'Open Footwork':focus==='afternoon'?'Open Workout & Touches':'Open Training App';
  const equipNote=focus==='morning'?equipmentNoteHTML():'';
  return `<div class="inner"><h3>${t.name}</h3><p class="small">${(t.instructions||[]).join(' ')}</p>
  ${equipNote}
  <div class="completionList" style="margin-top:6px">${rows}</div>
  <button class="gold full" style="margin-top:10px" onclick="showScreen('${target}')">${btnLabel}</button>
+ ${t.id==='trainer'?v35CoachBoxHTML(t):''}
  </div>`;
 }
 
@@ -5385,6 +5400,10 @@ function taskDetailHTML(t){
   if(t.sub==='writing' && t.essay) return flipBtn+academicTaskHTML(t,essayPanelHTML(t))+gateWrap(t);
   return flipBtn+academicTaskHTML(t)+approvalCompletionControlsHTML(t);
  }
+ if(t.completionType==='gym') return v35GymTaskHTML(t);
+ if(t.completionType==='mobility') return v36MobTaskHTML(t);
+ if(t.completionType==='heritageLesson') return herTaskHTML(t);
+ if(t.completionType==='fridayReview') return frTaskHTML(t);
  if(t.completionType==='training') return trainingTaskHTML(t);
  return `<div class="inner"><h3>${t.name}</h3>${(t.instructions||[]).map(i=>`<div class="checkItem"><span>☐ ${i}</span></div>`).join('')}</div>`+genericCompletionControlsHTML(t);
 }
@@ -5413,7 +5432,7 @@ const TASK_ICONS={
  travel:'🚗',weakest:'🎯',weeklyPlanning:'📝',
  washDishesBreakfast:'🧽',washDishesLunch:'🧽',washDishesDinner:'🧽',
  cleanKitchen:'🧽',houseInspection:'🔍',filmStudy:'🎬',nightlyGrade:'⭐',videoGames:'🎮',
- postSnack:'🥛',practice:'🏈',weakReview:'📘',values:'🌟',supp_am:'💧',supp_morning:'💊',supp_pre:'⚡',supp_post:'🥤',recoveryShake:'🥤'
+ postSnack:'🥛',practice:'🏈',weakReview:'📘',values:'🌟',supp_am:'💧',supp_morning:'💊',supp_pre:'⚡',supp_post:'🥤',recoveryShake:'🥤',dailyGames:'🎮',gym:'🏋️',mobility:'🧘',heritage:'🌍',fridayReview:'🏆',bedSandwich:'🥪'
 };
 function taskHeroIcon(t){ if(String(t.id).indexOf('watch_')===0) return '🏈'; return TASK_ICONS[t.id]||categoryIcon(t.category); }
 
@@ -6327,9 +6346,9 @@ function guidedList(type){
  return touchPlanForSession();
 }
 function resetGuidedProgress(){ guided.morning.idx=0; guided.strength.idx=0; guided.touches.idx=0; }
-// Independent per-portion advancement: Speed & Agility, Workout, and
+// Independent per-portion advancement: Footwork, Workout, and
 // Football Touches each earn their OWN next day the moment THEY are
-// finished — this is what lets Speed & Agility and Touches keep moving all
+// finished — this is what lets Footwork and Touches keep moving all
 // week even if the gym is closed and Workout stays stuck repeating the
 // same day until it is actually completed.
 function portionAdvanceHTML(type,day,label){
@@ -6346,7 +6365,7 @@ function advancePortion(type){
  save(); render(); window.scrollTo({top:0,behavior:'smooth'});
 }
 // What gear he's marked available today (set in the Training entry gate).
-// Shown at the top of Speed & Agility since that's where the ladder/cones
+// Shown at the top of Footwork since that's where the ladder/cones
 // footwork block lives.
 function equipmentNoteHTML(){
  const eq=state.equipmentOwned||{ladder:true,cones:true};
@@ -8052,7 +8071,7 @@ function evoPctLabel(p){ return p==null?'—':(Math.round(p)+'%'); }
 function pctToLetter(p){ return p==null?'—':letterForAvg(p/20); }
 /* ---------- v25: Film Study score + Nutrition logging, the other two parts of his grade ---------- */
 const FILM_MIN=15; // a Film Room session has at least 15 questions; unanswered ones count as misses
-const NUTRI_SLOTS=['breakfast','lunch','dinner','shake1','shake2'];
+const NUTRI_SLOTS=['breakfast','lunch','dinner','shake1','shake2','bed'];
 function filmDayRecord(correct,sess,review){
  const k=localDateKey(); const d=state.filmDays[k]=state.filmDays[k]||{right:0,answered:0,planned:0};
  if(review){ // v33 review round: a right answer is worth HALF a point; it never counts as a new question
@@ -8090,9 +8109,9 @@ function filmDayStats(key,sched){
  return {key,right:0,answered:0,den:FILM_MIN,pct:0,required:true,done:false};
 }
 function nutriDueMin(slot,sched){
- const ids={breakfast:['breakfast','hygieneBreakfast'],lunch:['lunch'],dinner:['dinner'],shake1:['snackPrep','trainPrep'],shake2:['postSnack','recoveryShake']};
+ const ids={breakfast:['breakfast','hygieneBreakfast'],lunch:['lunch'],dinner:['dinner'],shake1:['preShake','snackPrep','trainPrep'],shake2:['bedShake','postSnack','recoveryShake'],bed:['bedSandwich']};
  if(ids[slot]&&sched){ for(let i=0;i<ids[slot].length;i++){ const t=sched.tasks.find(x=>x.id===ids[slot][i]&&x.schedEnd!=null); if(t) return t.schedEnd+45; } }
- return {breakfast:570,lunch:840,dinner:1170,shake1:960,shake2:1230}[slot];
+ return {breakfast:570,lunch:840,dinner:1170,shake1:960,shake2:1230,bed:1290}[slot];
 }
 function nutriDayStats(key,sched){
  const cfg=evoCfg(); const isToday=(key===localDateKey()); const nf=nowF();
@@ -8110,8 +8129,8 @@ function nutriDayStats(key,sched){
 function evoMeanPct(list){ const v=list.filter(x=>x!=null); return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:null; }
 function evoFilmRange(keys,sched){ const d=keys.map(k=>filmDayStats(k,k===localDateKey()?sched:null)); return {pct:evoMeanPct(d.map(x=>x.pct)),days:d}; }
 function evoNutriRange(keys,sched){ const d=keys.map(k=>nutriDayStats(k,k===localDateKey()?sched:null)); return {pct:evoMeanPct(d.map(x=>x.pct)),days:d}; }
-/* v30: Speed, Agility & Footwork training (the morning session) is worth its own slice of the grade. A day is 100 when it was finished
-   (the Speed & Agility section saved as complete, or its schedule card completed) and 0 once the card is past due. Days with no such session are left out. */
+/* v30: Footwork training (the morning session) is worth its own slice of the grade. A day is 100 when it was finished
+   (the Footwork section saved as complete, or its schedule card completed) and 0 once the card is past due. Days with no such session are left out. */
 function trainDayStats(key,sched){
  const cfg=evoCfg(); const isToday=(key===localDateKey()); const nf=nowF();
  const lg=(state.scheduleLogs[key]||{}).movement;
@@ -8134,7 +8153,7 @@ function evoWeights(){
  const t=(w.parent+w.part+w.film+w.nutri+tr)||100;
  return {parent:w.parent/t,part:w.part/t,film:w.film/t,nutri:w.nutri/t,train:tr/t,raw:Object.assign({train:tr},w)};
 }
-const EVO_COMP_LABEL={parent:'Mom & Dad’s nightly grade',part:'Participation (on-time cards)',film:'Film Study score',nutri:'Nutrition logging',train:'Speed, Agility & Footwork training'};
+const EVO_COMP_LABEL={parent:'Mom & Dad’s nightly grade',part:'Participation (on-time cards)',film:'Film Study score',nutri:'Nutrition logging',train:'Footwork training'};
 const EVO_COMP_ICON={parent:'⭐',part:'🎯',film:'🎬',nutri:'🍽️',train:'⚡'};
 function evoOverall(keys,partKeys){ // week-style overall: parents' nightly grade + participation + film study + nutrition
  const nights=keys.map(k=>state.nightlyGrades[k]).filter(Boolean);
@@ -8610,7 +8629,7 @@ function renderGrades(){
   +grBox('gr_pts','⭐ My Bonus Points',fmtPts(pointsBalance(sched))+' points · shop & cash in',ptsBoxHTML(),false)
   +grBox('gr_film','🎬 Film Study score','today '+evoPctLabel(filmDayStats(todayKey,sched).pct)+' · week '+evoPctLabel(ov.film.pct),filmBoxHTML(ov,sched),false)
   +grBox('gr_nut','🍽️ Nutrition logging','today '+evoPctLabel(nutriDayStats(todayKey,sched).pct)+' · week '+evoPctLabel(ov.nutri.pct),nutriBoxHTML(ov,sched),false)
-  +grBox('gr_train','⚡ Speed, Agility & Footwork','today '+(function(){ const t=trainDayStats(todayKey,sched); return t.done?'done ✅':(t.pending?'waiting':(t.required?'missed':'no session')); })()+' · week '+evoPctLabel(ov.train.pct),trainBoxHTML(ov,sched),false)
+  +grBox('gr_train','⚡ Footwork','today '+(function(){ const t=trainDayStats(todayKey,sched); return t.done?'done ✅':(t.pending?'waiting':(t.required?'missed':'no session')); })()+' · week '+evoPctLabel(ov.train.pct),trainBoxHTML(ov,sched),false)
   +grBox('gr_part','🎯 Participation','today '+evoPctLabel(today.pct)+' · week '+evoPctLabel(wkPart.pct),partTop,false)
   +grBox('gr_cmt','💬 Comments from Mom & Dad','last 30 days',grCommentsHTML(),false)
   +grBox('gr_trend','📈 Last 30 days','trends & habits',grTrendHTML(),false)
@@ -8621,7 +8640,7 @@ function renderGrades(){
 function gradeBuildHTML(ov){
  const rows=ov.comps.map(c=>{
   const raw=ov.weights.raw[c.k]; const pct=c.pct;
-  const tips={parent:'Mom and Dad grade you each night on participation, attitude, behavior, schoolwork and effort. This is the biggest part, so every day counts.',part:'Submit each card in the last '+evoCfg().windowMin+' minutes of its block with everything filled in (school blocks also need the XP pictures and grades).',film:'Finish the Film Room session. Your score is right answers out of the questions in the session. Unanswered questions count as misses.',nutri:'Log every meal on its meal card (or in Nutrition) the day you eat it: breakfast, lunch, dinner and both shakes.',train:'Finish your Speed, Agility & Footwork training on the days it is scheduled. Done is 100%, missed is 0%.'}[c.k];
+  const tips={parent:'Mom and Dad grade you each night on participation, attitude, behavior, schoolwork and effort. This is the biggest part, so every day counts.',part:'Submit each card in the last '+evoCfg().windowMin+' minutes of its block with everything filled in (school blocks also need the XP pictures and grades).',film:'Finish the Film Room session. Your score is right answers out of the questions in the session. Unanswered questions count as misses.',nutri:'Log every meal on its meal card (or in Nutrition) the day you eat it: breakfast, lunch, dinner and both shakes.',train:'Finish your Footwork training on the days it is scheduled. Done is 100%, missed is 0%.'}[c.k];
   return '<div class="gbRow"><div class="gbHead"><b>'+EVO_COMP_ICON[c.k]+' '+EVO_COMP_LABEL[c.k]+'</b><span>worth '+raw+'%</span></div>'
    +'<div class="gbBar"><i style="width:'+(pct==null?0:Math.max(2,Math.min(100,pct)))+'%"></i></div>'
    +'<div class="tiny">'+(pct==null?'No score yet this week — it does not count until it has one.':'Your score: <b>'+Math.round(pct)+'%</b> '+pctToLetter(pct)+(c.share!=null?' · counts '+Math.round(c.share*100)+'% of your grade right now':''))+'</div><div class="tiny" style="opacity:.85">'+tips+'</div></div>';
@@ -8632,7 +8651,7 @@ function gradeBuildHTML(ov){
 function trainBoxHTML(ov,sched){
  const t=trainDayStats(localDateKey(),sched);
  const days=ov.train.days.filter(d=>d.pct!=null&&d.key!==localDateKey()).map(d=>'<div class="checkItem"><span>'+dkLabel(d.key)+'</span><span class="tiny">'+(d.done?'done ✅':'missed')+'</span></div>').join('');
- return '<p class="small">'+(t.done?'Today: <b>done ✅</b>':(t.pending?'Today’s Speed, Agility &amp; Footwork training is waiting for you.':(t.required?'Today’s session was missed.':'No Speed &amp; Agility session scheduled today.')))+'</p>'
+ return '<p class="small">'+(t.done?'Today: <b>done ✅</b>':(t.pending?'Today’s Footwork training is waiting for you.':(t.required?'Today’s session was missed.':'No Speed &amp; Agility session scheduled today.')))+'</p>'
   +(days||'<p class="small">No sessions counted yet this week.</p>')
   +'<p class="tiny">It counts '+evoWeights().raw.train+'% of your grade. Finishing the session is all it takes.</p><button class="gold full" onclick="showScreen(\'morning\')">Open Speed &amp; Agility</button>';
 }
@@ -8781,7 +8800,7 @@ function partBoxHTML(){
    +'<div class="label">🎯 Participation — on-time cards (%)</div><input id="evoWPart" type="number" min="0" max="49" value="'+cfg.weights.part+'">'
    +'<div class="label">🎬 Film Study score (%)</div><input id="evoWFilm" type="number" min="0" max="49" value="'+cfg.weights.film+'">'
    +'<div class="label">🍽️ Nutrition logging (%)</div><input id="evoWNutri" type="number" min="0" max="49" value="'+cfg.weights.nutri+'">'
-   +'<div class="label">⚡ Speed, Agility &amp; Footwork training (%)</div><input id="evoWTrain" type="number" min="0" max="49" value="'+(cfg.weights.train||0)+'">'
+   +'<div class="label">⚡ Footwork training (%)</div><input id="evoWTrain" type="number" min="0" max="49" value="'+(cfg.weights.train||0)+'">'
    +'<div class="label">Start counting from</div><input id="evoStart" type="date" value="'+cfg.startDate+'">'
    +'<div class="label">Which cards are tracked, and which need XP pictures + grades</div>'+catBoxes
    +'<button class="gold full" style="margin-top:10px" onclick="evoSaveSettings()">Save rules</button><p class="tiny">Fixed events (wake-up, trainer, game, bedtime), Screen Time, the nightly grade and video-game time are never tracked. Sick, travel and special-event days are skipped.</p>',false);
@@ -8896,6 +8915,12 @@ function renderParent(){
    ['pcterms','📋','Play-call terms',Object.keys(state.pcTerms).length?Object.keys(state.pcTerms).length+' edited':'cheat-sheet wording'],
    ['hype','🔥','Game Day Mode',seasonOn()?((state.hype.on?'on':'off')+' · hype, drive, highlights'):'off-season (greyed out)'],
    ['season','🏈','Season & training time',(seasonOn()?'football season ON':'off-season')+' · training question '+(state.trainAsk.on?'on':'off')],
+   ['mobility','🧘','Hips & mobility',(function(){ try{ mobEnsure(); const R=state.mob.days[localDateKey()]; return state.mob.on?(R&&R.finished?'done today':'daily routine'):'off'; }catch(e){ return 'daily'; } })()],
+   ['speed','⏱','Speed scoreboard',(function(){ try{ const ch=speedChange(SPEED_METRICS[1]); return ch?('5-10-5 '+(ch.pct>=0?'+':'')+ch.pct+'%'):'log baseline'; }catch(e){ return 'objective'; } })()],
+   ['gym','🏋️','Gym program',(function(){ gymEnsure(); return state.gym.on?('week '+gymCycleWeek()+' of 12 · '+gymPhaseFor(gymCycleWeek()).name):'off'; })()],
+   ['nutri2','🥣','Nutrition plan',(function(){ try{ return v35NutriTile(); }catch(e){ return 'plan'; } })()],
+   ['heritage','🌍','Heritage & Friday review',(function(){ try{ return v35HeritageTile(); }catch(e){ return 'lessons'; } })()],
+   ['dgames','🎮','Daily game time',(function(){ try{ const S=v35GameStatus(); return !S.on?'off':(S.applies?(S.earned?'earned '+S.minutes+' min today':'not earned yet today'):'weekend rules'); }catch(e){ return 'daily'; } })()],
    ['supp','💊','Vitamins & supplements',state.supp.enabled?suppItems().filter(function(i){return i.on;}).length+' items on his schedule':'off'],
    ['games','🏈','Games to watch',activeWatchGames().filter(g=>g.date>=localDateKey()).length+' on his schedule'],
    ['logs','📜','Strikes & saved logs','60 days'],
@@ -8904,9 +8929,15 @@ function renderParent(){
   el.innerHTML=top+'<p class="small">Pick a box. Everything is its own small section so nothing is overwhelming.</p><div class="parentTiles">'+tiles.map(t=>'<button class="pTile" onclick="openParentBox(\''+t[0]+'\')"><span class="pIcon">'+t[1]+'</span><b>'+t[2]+'</b><small>'+t[3]+'</small></button>').join('')+'</div>';
   return;
  }
- const titles={season:'🏈 Season & training time',extra:'🚀 Extra Mile & jobs',integ:'🛡 Integrity',hype:'🔥 Game Day Mode',supp:'💊 Vitamins & supplements',lessons:'📚 Daily lessons',points:'⭐ Bonus points',rewards:'🎁 Rewards shop',answers:'📝 Answers & training log',locked:'📹 Locked In videos',pcterms:'📋 Play-call terms',games:'🏈 Games to watch',grades:'📊 Grades by day',cards:'🗂 Card review',part:'🎯 Participation',comments:'💬 Comments',checkins:'🔍 Check-ins waiting',sync:'📲 Sync to phones',logs:'📜 Strikes & saved logs',settings:'⚙️ App settings'};
+ const titles={mobility:'🧘 Hips & mobility',speed:'⏱ Speed scoreboard',dgames:'🎮 Daily game time',gym:'🏋️ Gym program',nutri2:'🥣 Nutrition plan',heritage:'🌍 Heritage & Friday review',season:'🏈 Season & training time',extra:'🚀 Extra Mile & jobs',integ:'🛡 Integrity',hype:'🔥 Game Day Mode',supp:'💊 Vitamins & supplements',lessons:'📚 Daily lessons',points:'⭐ Bonus points',rewards:'🎁 Rewards shop',answers:'📝 Answers & training log',locked:'📹 Locked In videos',pcterms:'📋 Play-call terms',games:'🏈 Games to watch',grades:'📊 Grades by day',cards:'🗂 Card review',part:'🎯 Participation',comments:'💬 Comments',checkins:'🔍 Check-ins waiting',sync:'📲 Sync to phones',logs:'📜 Strikes & saved logs',settings:'⚙️ App settings'};
  let body='';
- if(parentBox==='season') body=seasonBoxHTML();
+ if(parentBox==='mobility') body=mobBoxHTML();
+ else if(parentBox==='speed') body=speedBoxHTML();
+ else if(parentBox==='gym') body=gymBoxHTML();
+ else if(parentBox==='dgames') body=dgBoxHTML();
+ else if(parentBox==='nutri2') body=v35NutriBoxHTML();
+ else if(parentBox==='heritage') body=v35HeritageBoxHTML();
+ else if(parentBox==='season') body=seasonBoxHTML();
  else if(parentBox==='extra') body=extraAdminHTML();
  else if(parentBox==='integ') body=intBoxHTML();
  else if(parentBox==='hype') body=hypeBoxHTML();
@@ -8964,7 +8995,7 @@ function tutSteps(){
    +'<div>🎯 <b>Participation</b> (on-time cards)</div><div class="tutW">'+R.part+'%</div>'
    +'<div>🎬 <b>Film Study</b> score</div><div class="tutW">'+R.film+'%</div>'
    +'<div>🍽️ <b>Nutrition</b> logging</div><div class="tutW">'+R.nutri+'%</div>'
-   +'<div>⚡ <b>Speed, Agility &amp; Footwork</b> training</div><div class="tutW">'+(R.train||0)+'%</div></div>'
+   +'<div>⚡ <b>Footwork</b> training</div><div class="tutW">'+(R.train||0)+'%</div></div>'
    +'<p class="tiny">Example: parents 90, participation 80, film 70, nutrition 100, training 100 gives <b>'+ex.tot+'%</b>. A part with no score yet is left out until it has one.</p>'
    +'<p>It moves up and down all day as you do the work. Open the <b>Grades</b> tab to see every part.</p>'},
   {icon:'🎬',title:'Points for Film Study and meals',html:
@@ -9006,6 +9037,28 @@ function tutSteps(){
    +'<p>Stay consistent and you move up: <b>Rookie → Starter → Captain</b>. Higher levels multiply your extra points. Pick a <b>weekly goal</b> and beat it for a bonus.</p>'
    +'<p><b>School blocks:</b> after you tap Start you have 5 minutes to type how much XP you need and take your starting XP picture. Hit your XP early and you can submit after 60% of the block, then use the spare minutes as <b>Stretch time</b>. Need more time? You can add 15 minutes once, for half credit.</p>'
    +'<p><b>Rules:</b> cards go in order and not before their time. Skipping or changing the day needs Mom or Dad’s code. Finishing a long block in a few minutes gets flagged, and your phone’s clock is checked against real time, so changing it will not help.</p>'}
+  ,{icon:'⚡',title:'New: Footwork, the gym and your food',html:
+   '<p><b>Footwork</b> replaces Speed & Agility. It is stop on a dime, then north and south, side-to-side power, and moving through the hole. It counts about a <b>quarter of your grade</b>, so get up and do it. Cold or raining? Tap <b>Garage</b> inside the card.</p>'
+   +'<p><b>Gym days</b> are Dad\'s program: Day A, B and C over 12 weeks. Log your weights and reps. Form first, every rep.</p>'
+   +'<p><b>Food</b> is part of training now: oatmeal, a pre-training shake, an after-training meal, dinner, a pre-bed shake and a bedtime PB&J. Every meal card shows the exact measurements.</p>'}
+  ,{icon:'🌍',title:'New: Heritage, Friday tests and game time',html:
+   '<p>You now have two daily lessons. <b>Black History</b> teaches you a person each day. <b>Heritage</b> teaches Haiti, French Guiana and pride in who you are.</p>'
+   +'<p>On <b>Friday</b> you review the week and take a test on each. Score <b>85% or better</b> and you earn bonus points.</p>'
+   +'<p><b>Game time</b> can be earned every day. Finish school, training, Footwork, history and heritage about <b>92% right</b> with nothing skipped or rushed and you earn it. Demand the best of yourself.</p>'}
+  ,{icon:'🎯',title:'Your goal this season',html:
+   '<p>Three things: <b>get faster</b>, <b>get stronger and more explosive</b>, and <b>put on 5 to 10 pounds of lean muscle</b>.</p>'
+   +'<p>Foot speed is what we measure. Every 4 weeks you log your 10-yard sprint, 5-10-5 shuttle, broad jump, vertical jump, clean stops and clean cone-gate reps in the Footwork screen. <b>Your only competition is your last number.</b></p>'
+   +'<p>What moves those numbers: sharp stops and cuts, strong glutes and hamstrings, open hips, lean muscle, and sleep.</p>'}
+  ,{icon:'🥣',title:'Eat to get faster',html:
+   '<p>Your food plan has six feedings: <b>oatmeal</b>, a <b>pre-training shake</b> about 1.5 hours before training (or before noon if training is later), an <b>after-training meal</b>, <b>dinner</b>, a <b>pre-bed shake</b> and a <b>bedtime PB&J with milk</b>.</p>'
+   +'<p>Your daily target is set for your weight: about <b>19.5 calories</b> and <b>1.4 grams of protein per pound</b>. Each meal card shows the exact cups, tablespoons and teaspoons. Weigh in once a week, same morning.</p>'}
+  ,{icon:'🧘',title:'Open your hips every day',html:
+   '<p>Tight hips slow your first step and limit your cuts. Every day you get a guided <b>Hips And Mobility</b> routine of about 11 minutes with a timer on each stretch: 90/90 switches, hip flexors, figure-4, deep squat, frog, butterfly and more.</p>'
+   +'<p>Go slow, breathe, stretch to a pull and never to pain. Rate how open your hips feel at the end. Doing it every day is what opens them.</p>'}
+  ,{icon:'📊',title:'How you are graded now',html:
+   '<p>Your grade is made of five parts: Mom and Dad\'s nightly grade <b>40%</b>, on-time cards <b>15%</b>, Film Study <b>10%</b>, food logging <b>10%</b>, and <b>Footwork 25%</b>. Skipping the morning costs you.</p>'
+   +'<p>Letter grades: <b>A is 90% or more</b>, B is 70%, C is 50%, D is 30%.</p>'
+   +'<p><b>Game time:</b> to earn it on a school day you need about <b>92%</b> on everything with nothing skipped or rushed. <b>Friday tests:</b> 85% or better earns bonus points. Demand the best from yourself.</p>'}
  ];
 }
 function tutorialOpen(i){ tutIdx=Math.max(0,Math.min(tutSteps().length-1,i||0)); tutorialRender(); }
@@ -9020,7 +9073,7 @@ function tutorialRender(){
   +'<div class="tutBtns">'+(tutIdx>0?'<button class="tutBack" onclick="tutorialOpen('+(tutIdx-1)+')">Back</button>':'<span></span>')
   +(tutIdx<n-1?'<button class="gold" onclick="tutorialOpen('+(tutIdx+1)+')">Next</button>':'<button class="green" onclick="tutorialClose()">Got it</button>')+'</div></div></div>';
 }
-const TUT_VER=34, TUT_NEW_FROM=15; // v26 added steps 7+, v28 added the vitamin/flexible-day step
+const TUT_VER=36, TUT_NEW_FROM=18; // v26 added steps 7+, v28 added the vitamin/flexible-day step
 function tutorialClose(){ tutIdx=-1; tutorialRender(); if(!state.tutorialSeen||state.tutorialVer<TUT_VER){ state.tutorialSeen=true; state.tutorialVer=TUT_VER; save(); } }
 function tutorialMaybeAuto(){
  if(tutIdx>=0||!appEntered||!state.onboarded) return;
@@ -9299,7 +9352,7 @@ function ptsVoucherSet(id,status){ const v=state.points.vouchers.find(function(x
 /* =====================================================================
    v28 — vitamin & supplement reminder cards on the schedule.
    Four small cards a day around a two-a-day athlete's training:
-     am       Wake-up water       (before the morning Speed & Agility session)
+     am       Wake-up water       (before the morning Footwork session)
      morning  Morning vitamins    (with breakfast)
      pre      Training fuel       (before the afternoon session)
      post     Recovery fuel       (after the afternoon session)
@@ -9422,14 +9475,15 @@ function suppAdd(){
    * Everything he logs also feeds the Nutrition screen (same state.l.mealLog the old builder used).
    * Foods: built-in list (food-db.js, per 100 g), a USDA online search, and his own numbers from a label.
    ===================================================================== */
-const MEAL_MAP={breakfast:'breakfast',hygieneBreakfast:'breakfast',lunch:'lunch',dinner:'dinner',snackPrep:'shake1',trainPrep:'shake1',postSnack:'shake2',recoveryShake:'shake2'};
-const MEAL_GROUP={breakfast:'morning',lunch:'lunch',dinner:'dinner',shake1:'pre',shake2:'post'};
+const MEAL_MAP={breakfast:'breakfast',hygieneBreakfast:'breakfast',lunch:'lunch',dinner:'dinner',preShake:'shake1',bedShake:'shake2',bedSandwich:'bed',postSnack:'shake2',recoveryShake:'shake2'};
+const MEAL_GROUP={breakfast:'morning',lunch:'lunch',dinner:'dinner',shake1:'pre',shake2:'post',bed:'bedtime'};
 const MEAL_INFO={
- breakfast:{icon:'🥣',name:'Meal 1',tip:'A liquid or high-protein first meal fuels fastest: a shake or smoothie, eggs and oats, or Greek yogurt with fruit.'},
- lunch:{icon:'🥪',name:'Lunch',tip:'Protein, a carb, a veggie and a fruit.'},
+ breakfast:{icon:'🥣',name:'Oatmeal',tip:'Peanut butter honey oatmeal with a little protein powder. Open the recipe for the exact measurements.'},
+ lunch:{icon:'🍔',name:'Lunch / After-training meal',tip:'After training: two burgers with egg and rice, or Mom\'s meal with extra protein and carbs.'},
  dinner:{icon:'🍽️',name:'Dinner',tip:'Protein, a carb and a veggie. Rebuild what training used.'},
- shake1:{icon:'⚡',name:'Pre-training fuel',tip:'Something light and easy to digest 30 to 45 minutes before training: a banana, toast with peanut butter, or a small shake.'},
- shake2:{icon:'🥤',name:'Recovery shake',tip:'Protein plus a carb within an hour after training.'}
+ shake1:{icon:'⚡',name:'Pre-training shake',tip:'1 hour 30 to 1 hour 45 minutes before the later of training or noon: milk, protein, banana, honey.'},
+ shake2:{icon:'🥛',name:'Pre-bed shake',tip:'Two hours before lights out: milk, protein, peanut butter.'},
+ bed:{icon:'🥪',name:'Bedtime PB&J',tip:'Whole-wheat peanut butter and jelly about 45 minutes before lights out.'}
 };
 function mealSlotForTask(t){ return t?(MEAL_MAP[t.id]||null):null; }
 let mealUI={}; // per slot: {q,res,sel,qty,unit,msg,online,custom}
@@ -9505,6 +9559,7 @@ function mealPanelInner(slot,opts){
  opts=opts||{}; const info=MEAL_INFO[slot]; const logged=mealGet(slot); const u=mealU(slot);
  let h='<div class="inner mlHead"><div class="tiny">'+(opts.catch?'Make-up log for '+escapeHTML(dkLabel(mealKey()))+' · half points':(opts.fromNutrition?'Log what you ate':'Eat, log it, take your vitamins'))+'</div><h3 style="margin:2px 0">'+info.icon+' '+escapeHTML(info.name)+'</h3><div class="tiny" style="opacity:.85">'+escapeHTML(info.tip)+'</div></div>';
  // ---- what he ate
+ h+=v35RecipeHTML(slot);
  h+='<div class="inner"><div class="label" style="margin-top:0">🍽️ What did you eat or drink?</div>';
  if(logged){
   const its=logged.items||[];
@@ -9975,7 +10030,7 @@ function ptsRules(){
  return [
   ['⭐','Mom & Dad nightly grade (the biggest one)','4.5★+ = '+m+' · 4★+ = '+Math.round(m*0.7)+' · 3.5★+ = '+Math.round(m*0.4)+' · 3★+ = '+Math.round(m*0.15)],
   ['🍽️','Log every meal on time','+'+mt+' each, half if logged late · +'+ptsV('mealAll')+' when all 5 are logged'],
-  ['⚡','Morning Speed, Agility & Footwork','+'+ptsV('trainBase')+' for finishing · +'+ptsV('trainBonus')+' more when '+state.points.train.minPct+'%+ of the drills are checked off AND your time is within '+state.points.train.tolMin+' min of the plan'],
+  ['⚡','Morning Footwork','+'+ptsV('trainBase')+' for finishing · +'+ptsV('trainBonus')+' more when '+state.points.train.minPct+'%+ of the drills are checked off AND your time is within '+state.points.train.tolMin+' min of the plan'],
   ['🎬','Film Study','your score ÷ '+(100/ptsV('filmMax'))+' (up to '+ptsV('filmMax')+', needs 50%+). Only right answers count'],
   ['🏛️','History test','up to 6 (first try); retakes earn half. Only right answers count'],
   ['🌟','Character lesson','3 of 3 = 4 · 2 of 3 = 2 · the card needs 2 of 3 to count'],
@@ -9983,19 +10038,19 @@ function ptsRules(){
   ['🌤️','Saturday and Sunday','everything counts double']
  ];
 }
-const MEAL_ORDER=['breakfast','lunch','shake1','dinner','shake2'];
+const MEAL_ORDER=['breakfast','shake1','lunch','dinner','shake2','bed'];
 function dayStartMs(key){ const d=keyToLocalDate(key); d.setHours(0,0,0,0); return d.getTime(); }
 /* The window a meal log counts in: on time until the meal's due time; after that it still counts for half until the next meal's due time
    (halfway through that stretch he gets a reminder). On the day this version was installed, every missed meal can be logged until midnight. */
 function mealDueMin(slot,sched){ // like nutriDueMin, but a meal card he has not started does not float forward with the clock
- const ids={breakfast:['breakfast','hygieneBreakfast'],lunch:['lunch'],dinner:['dinner'],shake1:['snackPrep','trainPrep'],shake2:['postSnack','recoveryShake']};
+ const ids={breakfast:['breakfast','hygieneBreakfast'],lunch:['lunch'],dinner:['dinner'],shake1:['preShake','snackPrep','trainPrep'],shake2:['bedShake','postSnack','recoveryShake'],bed:['bedSandwich']};
  if(ids[slot]&&sched){ for(let i=0;i<ids[slot].length;i++){ const t=sched.tasks.find(function(x){return x.id===ids[slot][i]&&x.schedEnd!=null;}); if(t){ const e=t.entry||{}; const started=e.status==='completed'||e.actualStart!=null; return (started?t.schedEnd:(parseClock(t.start)+(t.nominalDuration||t.duration)))+45; } } }
  return nutriDueMin(slot,null);
 }
 function mealWindowMs(key,slot,sched){
  const base=dayStartMs(key); const s=(key===localDateKey())?(sched||null):null;
- const due=mealDueMin(slot,s); const i=MEAL_ORDER.indexOf(slot);
- let endMin=(i>=0&&i<MEAL_ORDER.length-1)?mealDueMin(MEAL_ORDER[i+1],s):(1440+mealDueMin('breakfast',null));
+ const due=mealDueMin(slot,s); const MO=v35MealOrder(s); const i=MO.indexOf(slot);
+ let endMin=(i>=0&&i<MO.length-1)?mealDueMin(MO[i+1],s):(1440+mealDueMin('breakfast',null));
  endMin=Math.max(endMin,due+30);
  let end=base+endMin*60000;
  const g=state.catchup.graceDate;
@@ -10041,7 +10096,7 @@ function pointsDay(key,sched){
  const nu=state.nutriDays[key]||{}; let mp=0,mn=0,late=0;
  NUTRI_SLOTS.forEach(function(s){ const r=nu[s]; if(!r) return; const x=mealSlotPts(r); if(x>0){ mp+=x; mn++; if(r.st==='late') late++; } });
  if(mn){ parts.push(['Meals logged ('+mn+(late?', '+late+' late at half':'')+')',mp]); if(mn>=NUTRI_SLOTS.length) parts.push(['All meals logged',ptsV('mealAll')]); }
- const tp=trainPtsFor(key); if(tp){ const r=state.trainLog[key]; parts.push(['Speed, Agility & Footwork'+(r&&r.ok?' (full marks)':''),tp]); }
+ const tp=trainPtsFor(key); if(tp){ const r=state.trainLog[key]; parts.push(['Footwork'+(r&&r.ok?' (full marks)':''),tp]); }
  const fs=filmDayStats(key,null);
  if(fs&&fs.done&&fs.pct!=null&&fs.pct>=50) parts.push(['Film Study '+Math.round(fs.pct)+'%',Math.round(fs.pct/100*ptsV('filmMax'))]);
  const hp=histPoints(state.histDays[key]); if(hp) parts.push(['History test',hp]);
@@ -10265,7 +10320,7 @@ function quizMissing(t){
  return [];
 }
 
-/* ---------- morning Speed, Agility & Footwork: check off drills, time it, keep a growth record ---------- */
+/* ---------- morning Footwork: check off drills, time it, keep a growth record ---------- */
 function morningDrillLogHTML(e){
  const l=portionLogFor('morning'); const done=!!l['morning_'+e.id+'_done'];
  return '<div class="inner" style="margin-top:8px">'
@@ -11070,7 +11125,7 @@ function intBoxHTML(){
 }
 function v34TodayBannerHTML(){
  trainAskAuto();
- let h=trainBannerHTML()+v34ClockBannerHTML();
+ let h=trainBannerHTML()+v34ClockBannerHTML()+v35GameBannerHTML();
  try{ const lg=state.scheduleLogs[localDateKey()]||{}; Object.keys(lg).forEach(function(id){ const e=lg[id]; if(stretchActive(e)) h+='<div class="v32Bn hot"><span class="v32BnT">⚡ Stretch time: '+fmtClock(e.stretch.until-nowF())+' left</span><span class="tiny">You finished early. Open that card and use it, then tell Dad what you did.</span></div>'; }); }catch(e){}
  try{
   if(nowF()>=15*60) state.extra.daily.filter(function(d){return d.on;}).forEach(function(d){ if(!exDutyToday(d.id)) h+='<div class="v32Bn"><span class="v32BnT">🐕 '+escapeHTML(d.name)+'</span><span class="tiny">Not done yet today. Do it, then tap “I did it” in Grades → Extra Mile.</span></div>'; });
@@ -11183,7 +11238,7 @@ function trainStartFor(d){
  d=d||new Date(); const T=state.trainAsk;
  if(!T||!T.on) return state.trainerInfo.start;
  const a=T.days[localDateKey(d)]; if(a&&a.start) return a.start;
- if(localDateKey(d)===localDateKey()) return trainOptions()[0];
+ if(localDateKey(d)===localDateKey()) return trainDefault();
  return state.trainerInfo.start;
 }
 function trainAskOpen(){
@@ -11198,7 +11253,7 @@ function trainAskAuto(){
  try{
   const T=state.trainAsk; if(!T||!T.on||resolvedDayType()!=='trainerDay') return;
   const k=localDateKey(); if(T.days[k]) return;
-  if(nowF()>=trainDeadlineMin()){ T.days[k]={start:trainOptions()[0],at:Date.now(),auto:true}; auditLog('train','trainer','No answer by '+v34Clk(trainDeadlineMin())+'; training set to '+clock12(trainOptions()[0])); save(); }
+  if(nowF()>=trainDeadlineMin()){ T.days[k]={start:trainDefault(),at:Date.now(),auto:true}; auditLog('train','trainer','No answer by '+v34Clk(trainDeadlineMin())+'; training set to '+clock12(trainDefault())); save(); }
  }catch(e){}
 }
 function trainAnswer(start){
@@ -11215,7 +11270,7 @@ function trainBannerHTML(){
   const k=localDateKey(), a=T.days[k];
   if(!a||nowF()<trainDeadlineMin()){
    const cur=a&&a.start;
-   return '<div class="v32Bn hot"><span class="v32BnT">🏋️ What time is training today?</span><span class="tiny">Answer by '+v34Clk(trainDeadlineMin())+'. Your day is planned for '+clock12(cur||trainOptions()[0])+' until you answer, then it re-times itself.</span>'
+   return '<div class="v32Bn hot"><span class="v32BnT">🏋️ What time is training today?</span><span class="tiny">Answer by '+v34Clk(trainDeadlineMin())+'. Your day is planned for '+clock12(cur||trainDefault())+' until you answer, then it re-times itself.</span>'
     +'<span class="row" style="gap:6px;margin-top:6px">'+trainOptions().map(function(o){ return '<button class="'+(cur===o?'green':'gold')+'" onclick="trainAnswer(\''+o+'\')">'+clock12(o)+(cur===o?' ✓':'')+'</button>'; }).join('')+'</span></div>';
   }
   return '';
@@ -11241,6 +11296,818 @@ function seasonBoxHTML(){
   +'<div class="label" style="margin-top:14px">XP rules (school blocks)</div><div class="grid3"><div><div class="tiny">Setup minutes</div><input type="number" value="'+state.evo.setupMin+'" onchange="state.evo.setupMin=Math.max(1,Math.min(10,Number(this.value)||5));save()"></div><div><div class="tiny">Early submit %</div><input type="number" value="'+state.evo.earlyPct+'" onchange="state.evo.earlyPct=Math.max(40,Math.min(95,Number(this.value)||60));save()"></div><div><div class="tiny">Extension min</div><input type="number" value="'+state.evo.extMin+'" onchange="state.evo.extMin=Math.max(5,Math.min(30,Number(this.value)||15));save()"></div></div>'
   +'<button class="chip full" style="margin-top:8px" onclick="state.evo.xpTarget=!state.evo.xpTarget;save();render()">'+(state.evo.xpTarget?'XP target is REQUIRED — tap to turn off':'XP target is off — tap to require it')+'</button>';
 }
+
+/* ==V35-BEGIN== */
+/* =====================================================================
+   v35 — off-season lock, noon training default, Footwork (outdoor +
+   garage), Gym program, Nutrition plan, Heritage + Friday review.
+   ===================================================================== */
+function v35Ensure(){
+ if(!state.v35||typeof state.v35!=='object') state.v35={};
+ const V=state.v35;
+ if(!state.doubleDays||typeof state.doubleDays!=='object') state.doubleDays={on:false};
+ if(!state.footwork||typeof state.footwork!=='object') state.footwork={days:{}};
+ if(!state.footwork.days||typeof state.footwork.days!=='object') state.footwork.days={};
+ if(!state.equipmentOwned||typeof state.equipmentOwned!=='object') state.equipmentOwned={};
+ if(!V.migrated){
+  V.migrated=true;
+  // gear Rico still has to order: mini hurdles, bands, jump rope
+  ['hurdles','bands','rope'].forEach(function(k){ if(typeof state.equipmentOwned[k]==='undefined') state.equipmentOwned[k]=false; });
+  // training defaults to noon
+  if(state.trainerInfo&&state.trainerInfo.start==='11:30') state.trainerInfo.start='12:00';
+ }
+ // Footwork is about a quarter of the grade (runs once, as soon as the grade settings exist)
+ if(!V.wDone&&state.evo&&state.evo.weights){
+  V.wDone=true;
+  const W=state.evo.weights;
+  if(W.parent===55&&W.part===20&&W.film===10&&W.nutri===10&&W.train===5){ W.parent=40; W.part=15; W.film=10; W.nutri=10; W.train=25; }
+  else {
+   const oth=(W.parent||0)+(W.part||0)+(W.film||0)+(W.nutri||0), f=oth>0?75/oth:0;
+   W.parent=Math.round(W.parent*f); W.part=Math.round(W.part*f); W.film=Math.round(W.film*f); W.nutri=Math.round(W.nutri*f); W.train=25;
+   W.parent+=100-(W.parent+W.part+W.film+W.nutri+W.train);
+  }
+ }
+ try{ gymEnsure(); nutri2Ensure(); herEnsure(); dgEnsure(); }catch(e){}
+ if(state.trainAsk&&typeof state.trainAsk==='object'&&!state.trainAsk.defaultStart) state.trainAsk.defaultStart='12:00';
+}
+function trainDefault(){
+ const T=state.trainAsk||{}; const o=trainOptions();
+ const d=T.defaultStart||'12:00';
+ return o.indexOf(d)>=0?d:o[o.length-1];
+}
+
+/* ---------- Footwork (replaces Speed / Agility / Plyos) ---------- */
+function v35FootworkOn(){ return true; }
+function v35FwDay(){ const d=state.portionDay.morning; return ((d-1)%7)+1; }
+const V35_FW_THEMES=['Stop On A Dime','Movement In The Hole','Speed-Skater Lateral Power','Quick Feet, Old-School Rhythm','Cuts And Combos','Compete And Test','Recovery Feet'];
+function v35FwTheme(d){ return V35_FW_THEMES[((d-1)%7)]; }
+function fwWhere(){ const k=localDateKey(); return state.footwork.days[k]||'outdoor'; }
+function fwSetWhere(w){ state.footwork.days[localDateKey()]=w; guided.morning.idx=0; save(); render(); }
+function v35WhereHTML(){
+ const w=fwWhere();
+ return '<div class="coachBubble" style="margin-top:8px"><strong>Where are you training today?</strong>'
+  +'<div class="row" style="gap:6px;margin-top:6px"><button class="'+(w==='outdoor'?'green':'gold')+'" onclick="fwSetWhere(\'outdoor\')">☀️ Outdoor</button><button class="'+(w==='garage'?'green':'gold')+'" onclick="fwSetWhere(\'garage\')">🏠 Garage</button></div>'
+  +'<p class="tiny" style="margin-top:6px">'+(w==='garage'
+   ?'Garage mode: shorter distances, no long sprints. Sweep the floor, keep it dry, move the cars and bikes, wear shoes with grip.'
+   :'Cold or raining? Tap Garage. Same session, shorter space, nothing skipped.')+'</p></div>';
+}
+function fwHave(k){ return !(state.equipmentOwned&&state.equipmentOwned[k]===false); }
+function v35FootworkPlan(){
+ const day=v35FwDay(), g=fwWhere()==='garage', rb=state.offPos==='RB';
+ const yd=g?'3 yards':'8 yards', yd5=g?'3 yards':'5 yards';
+ const L=[];
+ L.push(ex('fwWarm'+day,'Footwork Warm-Up',1,'8 minutes','none',g?'Ankle bounces, leg swings, hip openers, lateral lunges, high knees in place, light shuffles. Sweep the floor first.':'A skips, high knees, leg swings, hip openers, lateral lunges, two smooth build-ups.','warm'));
+ const lad=function(id,name,cue,vid){ L.push(fwHave('ladder')?ex(id,name,3,'2 trips down','40 sec',cue,vid):ex(id+'Alt',name+' (tape or chalk lines)',3,'2 trips down','40 sec','No ladder today: lay 6 lines of tape or chalk about a foot apart and run the same pattern. '+cue,vid)); };
+ const hur=function(id,name,sets,reps,cue){ L.push(fwHave('hurdles')?ex(id,name,sets,reps,'45 sec',cue,'hurdleHop'):ex(id+'Alt',name+' (over a line)',sets,reps,'45 sec','No mini hurdles yet: hop side to side over a tape line instead. '+cue,'hurdleHop')); };
+ if(day===1){
+  lad('fw1Ali','Ali Shuffle Ladder','Two quick steps in each box, hips low, eyes up, hands working.','icky');
+  L.push(ex('fw1Stick','Stick-The-Stop',5,yd+' build, then stop','60 sec','Run, plant both feet in two steps, freeze for two full seconds. Hips back, chest over knees, knees over toes. No sliding, no falling forward.','decel'));
+  L.push(ex('fw1NS','Stop, Then North-South',4,'3 shuffle steps then '+yd5+' straight, each side','60 sec','Shuffle three steps to the side, plant the outside foot hard, then drive straight up the field. Shoulders square to the goal line. This is the stop-on-a-dime rep.','shuffleSprint'));
+  hur('fw1Hop','Lateral Mini-Hurdle Hops',3,'6 each way','Two feet, quick, quiet landing. Stick the last hop for one second.');
+  L.push(g?ex('fw1Wall','Wall Drive Triple Switches',4,'5 switches each leg','35 sec','First-step mechanics in the garage. Hips tall, punch down, violent first step.','wallDrive'):ex('fw1First','First Three Steps',5,'10 yards','75 sec','Falling start. Three violent steps, then stop and breathe. Quality only.','falling'));
+ } else if(day===2){
+  lad('fw2Inout','In-In-Out-Out Ladder','Quick feet, stay on the balls of your feet, no stomping.','pogo');
+  L.push(ex('fw2Press','Jab-Step Press And Cut',4,'each side','60 sec','Press the gap, jab step one way, plant the outside foot and cut back downhill. Eyes up the whole time, like reading a hole.','lDrill'));
+  L.push(ex('fw2Gate','Cone Gate Squeeze',5,'1 rep each','60 sec','Set two cones about three feet apart. That is the hole. Run at it, turn your shoulders skinny, get through without touching a cone, then burst.'+(fwHave('cones')?'':' No cones: use two shoes.'),'sprintStick'));
+  L.push(ex('fw2Chop','Chop Feet In Traffic',4,'8 seconds, then burst','50 sec','Run in place with tiny choppy steps in a square one yard wide, then burst on the call. Feet never stop. This is movement in a crowded hole.','pogo'));
+  L.push(ex('fw2Bounce','Bounce It Outside',3,'each side','60 sec','Press inside, plant, bounce outside. Hips point up the field right after the plant.','shuffleSprint'));
+  if(rb) L.push(ex('fw2Vision','RB Vision Cut',3,'4 reps','50 sec','Partner points left or right as you press the gap. Read it, plant, cut. Fast eyes, quiet shoulders.','lDrill'));
+ } else if(day===3){
+  L.push(ex('fw3Skater','Speed-Skater Bounds, Stick',4,'5 each side','60 sec','Push off the outside leg, long, low bound, land on one foot and hold for one second. Swing the arms like a speed skater.','lateralBound'));
+  L.push(ex('fw3Shuf','Skater Shuffle, Low And Long',4,'10 seconds','50 sec','Long push, hips low, chest up, stay wide. It is the speed-skater lateral move turned into a football shuffle.','shuffleSprint'));
+  L.push(fwHave('bands')?ex('fw3Band','Mini-Band Lateral Walks',3,'12 steps each way','40 sec','Band above the knees. Stay low, knees out, no leaning.','pogo'):ex('fw3BandAlt','Slow Side Shuffle (no band yet)',3,'12 steps each way','40 sec','Slow and low. Squeeze the outside hip each step.','pogo'));
+  L.push(ex('fw3Burst','Shuffle To Sprint',5,'3 steps then '+yd5,'60 sec','Shuffle three steps, open your hips, accelerate.','shuffleSprint'));
+  hur('fw3Hop','Lateral Hop, Stick',3,'5 each way','Hop across and stick each landing for one second.');
+  L.push(g?ex('fw3Wall','Wall Drive Holds',3,'20 seconds each leg','35 sec','Posture and first step.','wallDrive'):ex('fw3Fall','Falling Start Sprints',4,'10 yards','75 sec','Fall forward, drive out. Quality over speed.','falling'));
+ } else if(day===4){
+  L.push(fwHave('rope')?ex('fw4Rope','Jump Rope',4,'30 seconds','30 sec','Light on the toes, wrists turn the rope, steady rhythm.','pogo'):ex('fw4RopeAlt','Pretend Jump Rope (no rope yet)',4,'30 seconds','30 sec','Same bounce and wrist circles, no rope. Light on your toes.','pogo'));
+  lad('fw4Icky','Icky Shuffle Ladder','Old-school rhythm: in, out, side. Hands and feet together.','icky');
+  lad('fw4Two','Two-Feet-In Ladder','One foot in each box, keep the tempo, eyes up.','pogo');
+  L.push(ex('fw4Pogo','Pogo Hops',3,'20 seconds','40 sec','Ankles stiff like springs, tall posture, quiet feet.','pogo'));
+  L.push(ex('fw4Wick','Line Rhythm Run',4,g?'2 short trips':'2 trips','45 sec','Quick steps over marked lines, eyes up, no reaching.','wickets'));
+ } else if(day===5){
+  L.push(ex('fw5Shuttle','5-10-5 Shuttle',4,g?'short 2-4-2 yards':'1 shuttle','90 sec','Touch the line, drop your hips, push off the outside foot, explode. Low the whole time.','shuttle'));
+  L.push(ex('fw5L','3-Cone L Drill',3,'1 rep each way','90 sec','Tight turns, no wide arcs, plant and go.'+(g?' Garage: use a shorter 2-3 yard version.':''),'lDrill'));
+  L.push(ex('fw5W','W-Drill Cuts',3,'1 pattern','60 sec','Plant, cut, drive. Short sharp steps between cones.','dbW'));
+  L.push(ex('fw5Jump','Jump-Cut Series',4,'each side','60 sec','Three-step approach, plant the outside foot, cut 45 degrees, accelerate.','lDrill'));
+  L.push(ex('fw5React','Stop-And-Go Reaction',5,'12 seconds','50 sec','Partner or timer calls Go, Stop, Left, Right. React and stay low.','shuffleSprint'));
+ } else if(day===6){
+  L.push(ex('fw6Stick','Stick-The-Stop Test',3,'best reps only','90 sec','Three best stops. A good rep is two steps, frozen, no slide.','decel'));
+  L.push(ex('fw6Shuttle','Timed 5-10-5',3,g?'short shuttle':'1 shuttle','120 sec','Best three tries. Write the best time in the log.','shuttle'));
+  L.push(ex('fw6Gate','Cone Gate Squeeze, Clean Reps',3,'count the clean ones','60 sec','A clean rep means no cone touched and no stumble. Write down how many.','sprintStick'));
+  hur('fw6Hop','Lateral Hop, Stick',3,'6 each way','Stay quick and quiet.');
+ } else {
+  L.push(ex('fw7Mob','Extended Mobility Flow',1,'10 minutes','none','Hips, ankles, calves, hamstrings, groin, shoulders. Easy and slow.','warm'));
+  lad('fw7Ladder','Easy Ladder Rhythm','Light and relaxed, 60 percent effort.','icky');
+  L.push(ex('fw7Pogo','Easy Pogo Rhythm',3,'15 seconds','40 sec','Elastic reset, nothing hard.','pogo'));
+ }
+ return L;
+}
+
+
+/* =====================================================================
+   v35 GYM — Jr's 12-week program from gym-program.js. Dad coaches.
+   ===================================================================== */
+function gymEnsure(){
+ if(!state.gym||typeof state.gym!=='object') state.gym={};
+ const G=state.gym;
+ if(typeof G.on!=='boolean') G.on=true;
+ if(!G.days||typeof G.days!=='object') G.days={1:'A',3:'B',6:'C'};
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(G.startDate||'')) G.startDate=localDateKey();
+ if(!['off','show','coach'].includes(G.trainerMode)) G.trainerMode='coach';
+ if(typeof G.time!=='string') G.time='';
+ if(!G.log||typeof G.log!=='object') G.log={};
+ if(!G.tests||typeof G.tests!=='object') G.tests={};
+ if(!G.coachNote) G.coachNote='';
+}
+function gymKeyDate(k){ const p=k.split('-').map(Number); return new Date(p[0],p[1]-1,p[2],12,0,0); }
+function gymWeekNum(d){
+ gymEnsure();
+ d=d||new Date();
+ const a=gymKeyDate(state.gym.startDate), b=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12,0,0);
+ const n=Math.floor(Math.round((b-a)/86400000)/7);
+ return Math.max(1,n+1);
+}
+function gymCycleWeek(d){ return ((gymWeekNum(d)-1)%12)+1; }
+function gymPhaseFor(week){ const P=window.GYM_PROGRAM.phases; return P.find(function(p){return p.weeks.indexOf(week)>=0;})||P[0]; }
+function gymIsLight(week){ return window.GYM_PROGRAM.lightWeeks.indexOf(week)>=0; }
+function gymSets(item,week){ const s=item.sets; if(!gymIsLight(week)) return s; return Math.max(2,Math.round(s*2/3)); }
+function gymLetterFor(d){ gymEnsure(); d=d||new Date(); const L=state.gym.days[d.getDay()]; return (L==='A'||L==='B'||L==='C')?L:''; }
+function v35GymTasks(d,kind){
+ try{
+  gymEnsure(); d=asDate(d);
+  const G=state.gym; if(!G.on) return [];
+  const L=gymLetterFor(d); if(!L) return [];
+  if(kind==='trainer' && G.trainerMode!=='show') return [];
+  const prog=window.GYM_PROGRAM; const day=prog.days[L];
+  const t=task('gym','Gym Session: '+day.title.replace(/^Day [ABC]: /,''),'Training','6:00',70,{priority:2,completionType:'gym',gymLetter:L,instructions:['Dad coaches this session. Form first, light weight, quick bar speed.']});
+  if(G.time) t.startAt=G.time;
+  return [t];
+ }catch(e){ return []; }
+}
+function gymLogFor(key){ gymEnsure(); const G=state.gym; if(!G.log[key]) G.log[key]={}; return G.log[key]; }
+function gymSetField(key,id,field,val){ const l=gymLogFor(key); if(!l[id]) l[id]={}; l[id][field]=String(val||'').slice(0,20); save(); }
+function gymToggle(key,id){ const l=gymLogFor(key); if(!l[id]) l[id]={}; l[id].done=!l[id].done; save(); render(); }
+function gymLast(id,letter,beforeKey){
+ const G=state.gym, keys=Object.keys(G.log).filter(function(k){return k<beforeKey;}).sort().reverse();
+ for(let i=0;i<keys.length;i++){ const r=G.log[keys[i]][letter+'_'+id]; if(r&&(r.w||r.r)) return r; }
+ return null;
+}
+function gymTestsHTML(week){
+ const prog=window.GYM_PROGRAM; if(prog.testWeeks.indexOf(week)<0) return '';
+ const T=state.gym.tests[week]||{};
+ return '<div class="coachBubble" style="margin-top:8px"><strong>Test week '+week+'</strong><p class="tiny">Log your best number today. Jumps, sprints and agility only, no max lifts.</p>'
+  +prog.tests.map(function(x){ return '<div class="row" style="gap:6px;margin-top:4px;align-items:center"><span class="tiny" style="flex:1">'+x.name+' ('+x.unit+')</span><input style="width:90px" type="number" step="0.01" value="'+(T[x.id]||'')+'" onchange="gymTestSet('+week+',\''+x.id+'\',this.value)"></div>'; }).join('')+'</div>';
+}
+function gymTestSet(week,id,v){ gymEnsure(); if(!state.gym.tests[week]) state.gym.tests[week]={}; state.gym.tests[week][id]=String(v||''); save(); }
+function v35GymTaskHTML(t){
+ gymEnsure();
+ const prog=window.GYM_PROGRAM, key=localDateKey(), L=t.gymLetter||gymLetterFor(), day=prog.days[L];
+ const wk=gymCycleWeek(), ph=gymPhaseFor(wk), light=gymIsLight(wk), log=gymLogFor(key);
+ const done=day.items.filter(function(i){ const r=log[L+'_'+i.id]; return r&&r.done; }).length;
+ const rows=day.items.map(function(i){
+  const id=L+'_'+i.id, r=log[id]||{}, last=gymLast(i.id,L,key), sets=gymSets(i,wk);
+  return '<div class="exRow" style="margin-top:8px"><div class="row" style="justify-content:space-between;gap:8px"><b>'+i.id+'. '+i.name+'</b><span class="badge '+(r.done?'good':'')+'">'+sets+' x '+i.reps+'</span></div>'
+   +'<div class="tiny">Rest '+i.rest+'</div><div class="tiny">'+i.cue+'</div>'
+   +(i.clean?'<div class="tiny" style="color:#fbbf24">This phase: '+ph.clean+'</div>':'')
+   +(last?'<div class="tiny">Last time: '+(last.w||'?')+' lb x '+(last.r||'?')+'</div>':'')
+   +'<div class="row" style="gap:6px;margin-top:6px;align-items:center"><input style="width:78px" type="number" inputmode="decimal" placeholder="lb" value="'+(r.w||'')+'" onchange="gymSetField(\''+key+'\',\''+id+'\',\'w\',this.value)"><input style="width:78px" placeholder="reps" value="'+(r.r||'')+'" onchange="gymSetField(\''+key+'\',\''+id+'\',\'r\',this.value)"><button class="'+(r.done?'green':'gold')+'" style="flex:1" onclick="gymToggle(\''+key+'\',\''+id+'\')">'+(r.done?'Done ✓':'Mark done')+'</button></div></div>';
+ }).join('');
+ return '<div class="inner"><h3>🏋️ '+day.title+'</h3>'
+  +'<p class="small">Week '+wk+' of 12 · '+ph.name+' phase · effort about RPE '+ph.rpe+(light?' · <b>lighter week, sets are cut by about a third</b>':'')+'</p>'
+  +'<p class="tiny">'+ph.note+'</p>'
+  +(G_coachNote()?'<div class="coachBubble"><strong>Coach says</strong><p class="small">'+G_coachNote()+'</p></div>':'')
+  +'<details class="clean" style="margin-top:6px"><summary>Warm-up (10 minutes)</summary><div class="detailBody">'+prog.warm.map(function(w){ return '<p class="small"><b>'+w.name+'.</b> '+w.detail+'</p>'; }).join('')+'</div></details>'
+  +gymTestsHTML(wk)
+  +rows
+  +'<p class="tiny" style="margin-top:8px"><b>Cool-down.</b> '+prog.cool+'</p>'
+  +'<p class="small" style="margin-top:6px">'+done+' of '+day.items.length+' exercises done</p>'
+  +'<button class="chip full" onclick="gymShowSheet()">📋 Coach sheet (copy or share)</button></div>'
+  +genericCompletionControlsHTML(t);
+}
+function G_coachNote(){ return (state.gym&&state.gym.coachNote)?String(state.gym.coachNote).replace(/[<>&]/g,''):''; }
+function v35CoachText(L,d){
+ gymEnsure(); const prog=window.GYM_PROGRAM; d=d||new Date(); L=L||gymLetterFor(d)||'A';
+ const wk=gymCycleWeek(d), ph=gymPhaseFor(wk), light=gymIsLight(wk), day=prog.days[L], key=localDateKey(d);
+ let o=["JR'S GYM SESSION, "+day.title.toUpperCase(),
+  'Athlete: Jr, 13, running back. Week '+wk+' of 12, '+ph.name+' phase, effort RPE '+ph.rpe+(light?' (LIGHTER WEEK: sets cut by about a third)':''),
+  '',
+  'RULES FOR THE COACH:'].concat(prog.rules.map(function(r){return '- '+r;}));
+ o.push('','THIS PHASE, CLEAN WORK: '+ph.clean,'','WARM-UP (10 min):');
+ prog.warm.forEach(function(w){ o.push('- '+w.name+': '+w.detail); });
+ o.push('','EXERCISES:');
+ day.items.forEach(function(i){
+  const last=gymLast(i.id,L,key);
+  o.push(i.id+'. '+i.name+': '+gymSets(i,wk)+' x '+i.reps+', rest '+i.rest+(last?' (last time '+(last.w||'?')+' lb x '+(last.r||'?')+')':''),'   Cue: '+i.cue);
+ });
+ o.push('','COOL-DOWN: '+prog.cool);
+ if(state.gym.coachNote) o.push('','NOTE FROM DAD: '+state.gym.coachNote);
+ return o.join('\n');
+}
+function gymShowSheet(){
+ const txt=v35CoachText();
+ const d=document.createElement('div'); d.id='gymSheet'; d.style.cssText='position:fixed;inset:0;background:#000d;z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px';
+ d.innerHTML='<div style="background:#111827;color:#e5e7eb;max-width:560px;width:100%;max-height:90vh;overflow:auto;border-radius:14px;padding:14px"><h3 style="margin:0 0 8px">Coach sheet</h3><pre id="gymSheetTxt" style="white-space:pre-wrap;font-size:12px;line-height:1.4"></pre><div class="row" style="gap:8px;margin-top:10px"><button class="green" style="flex:1" onclick="gymCopy()">Copy</button><button class="gold" style="flex:1" onclick="gymShare()">Share</button><button class="orange" style="flex:1" onclick="document.getElementById(\'gymSheet\').remove()">Close</button></div></div>';
+ document.body.appendChild(d); document.getElementById('gymSheetTxt').textContent=txt;
+}
+function gymCopy(){ const t=v35CoachText(); try{ navigator.clipboard.writeText(t).then(function(){ alert('Copied. Paste it into a text or email.'); },function(){ prompt('Copy this:',t); }); }catch(e){ prompt('Copy this:',t); } }
+function gymShare(){ const t=v35CoachText(); if(navigator.share){ navigator.share({title:"Jr's gym session",text:t}).catch(function(){}); } else gymCopy(); }
+function v35CoachBoxHTML(t){
+ try{
+  gymEnsure(); const G=state.gym; if(!G.on||G.trainerMode!=='coach') return '';
+  const L=gymLetterFor(); if(!L) return '';
+  const day=window.GYM_PROGRAM.days[L];
+  return '<div class="coachBubble" style="margin-top:8px"><strong>🏋️ For the trainer: '+day.title+'</strong><p class="small">Today is a lifting day. Hand your trainer the sheet: exercises, sets, reps, rest, and form cues for a 13-year-old (light, technique first, no maxes).</p><button class="gold full" onclick="gymShowSheet()">📋 Open coach sheet</button></div>';
+ }catch(e){ return ''; }
+}
+function gymBoxHTML(){
+ gymEnsure(); const G=state.gym, prog=window.GYM_PROGRAM, wk=gymCycleWeek(), ph=gymPhaseFor(wk);
+ const dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+ const sel=dn.map(function(n,i){ const v=G.days[i]||''; return '<div><div class="tiny">'+n+'</div><select onchange="gymSetDay('+i+',this.value)">'+['','A','B','C'].map(function(o){ return '<option value="'+o+'"'+(o===v?' selected':'')+'>'+(o||'off')+'</option>'; }).join('')+'</select></div>'; }).join('');
+ const tests=Object.keys(G.tests).sort(function(a,b){return a-b;}).map(function(w){ const T=G.tests[w]; return '<div class="exRow"><b>Week '+w+'</b><div class="tiny">'+prog.tests.map(function(x){ return x.name+': '+(T[x.id]||'-'); }).join(' · ')+'</div></div>'; }).join('')||'<p class="tiny">No test numbers yet.</p>';
+ const logs=Object.keys(G.log).sort().reverse().slice(0,6).map(function(k){ const n=Object.keys(G.log[k]).filter(function(i){return G.log[k][i].done;}).length; return '<div class="exRow"><b>'+k+'</b><div class="tiny">'+n+' exercises marked done</div></div>'; }).join('')||'<p class="tiny">No sessions logged yet.</p>';
+ return '<p class="small">Jr\'s gym program is a three-day, 12-week plan (Day A lower power, Day B upper and lateral, Day C total-body power and speed). You coach it. Right now: <b>week '+wk+', '+ph.name+' phase</b>'+(gymIsLight(wk)?' (lighter week)':'')+'.</p>'
+  +'<button class="full '+(G.on?'green':'')+'" onclick="state.gym.on=!state.gym.on;save();render()">'+(G.on?'Gym is ON, tap to turn off':'Gym is OFF, tap to turn on')+'</button>'
+  +'<div class="label" style="margin-top:12px">Which days, which session</div><div class="grid3">'+sel+'</div>'
+  +'<div class="label" style="margin-top:12px">On training days (when a trainer works with him)</div>'
+  +'<select onchange="state.gym.trainerMode=this.value;save();render()"><option value="off"'+(G.trainerMode==='off'?' selected':'')+'>Lifting off on trainer days</option><option value="show"'+(G.trainerMode==='show'?' selected':'')+'>Show the gym card anyway</option><option value="coach"'+(G.trainerMode==='coach'?' selected':'')+'>Coach sheet for the trainer (recommended)</option></select>'
+  +'<div class="label" style="margin-top:12px">Gym time (optional, not before)</div><input type="time" value="'+G.time+'" onchange="state.gym.time=this.value;save();render()">'
+  +'<div class="label" style="margin-top:12px">Program start date</div><input type="date" value="'+G.startDate+'" onchange="gymSetStart(this.value)"><p class="tiny">Week 1 starts on this date. Change it to move him up or back a week.</p>'
+  +'<div class="label" style="margin-top:12px">Note to Jr (shows on his gym card)</div><input type="text" maxlength="140" value="'+(G.coachNote||'').replace(/"/g,'&quot;')+'" onchange="state.gym.coachNote=this.value;save()">'
+  +'<button class="chip full" style="margin-top:10px" onclick="gymShowSheet()">📋 Preview today\'s coach sheet</button>'
+  +'<div class="label" style="margin-top:12px">Test numbers</div>'+tests
+  +'<div class="label" style="margin-top:12px">Recent sessions</div>'+logs
+  +'<div class="label" style="margin-top:12px">Safety</div>'+prog.rules.map(function(r){return '<p class="tiny">• '+r+'</p>';}).join('');
+}
+function gymSetDay(i,v){ gymEnsure(); if(v) state.gym.days[i]=v; else delete state.gym.days[i]; save(); render(); }
+function gymSetStart(v){ if(/^\d{4}-\d{2}-\d{2}$/.test(v)){ state.gym.startDate=v; save(); render(); } }
+function v35GymDoneToday(){ try{ const l=(state.scheduleLogs[localDateKey()]||{}).gym; return !!(l&&l.status==='completed'); }catch(e){ return false; } }
+
+
+/* =====================================================================
+   v35 NUTRITION — Jr's lean-muscle plan: exact recipes, shake timing,
+   six feedings, weekly weigh-in. Typical food values, approximate.
+   ===================================================================== */
+function nutri2Ensure(){
+ if(!state.nutri2||typeof state.nutri2!=='object') state.nutri2={};
+ const N=state.nutri2;
+ if(typeof N.on!=='boolean') N.on=true;
+ if(typeof N.half!=='boolean') N.half=null; // null = decide from weight
+ if(!N.weigh||typeof N.weigh!=='object') N.weigh={};
+ if(!N.note) N.note='';
+}
+function nutri2Half(){ nutri2Ensure(); return state.nutri2.half===true; } // full scoops unless a parent picks half
+function v35NutriTargets(){
+ // v36: protein is 1.4 g per pound and calories about 19.5 per pound of body weight (176 lb = 246 g and 3,430 calories)
+ let w=0; try{ w=Number(athleteWeight())||0; }catch(e){}
+ if(!(w>60&&w<400)) return {cal:3430,protein:246,half:nutri2Half(),weight:0};
+ return {cal:Math.round(w*19.5/10)*10,protein:Math.round(w*1.4),half:nutri2Half(),weight:w};
+}
+const V35_RECIPES={
+ breakfast:{icon:'🥣',title:'Peanut butter honey oatmeal',kcal:570,protein:32,when:'First thing after Footwork and a rinse. Eat within 30 minutes of finishing.',
+  items:['3/4 cup rolled oats','1 cup whole milk','1/2 cup water','1 small pinch of salt','1/2 scoop protein powder (a scoop is usually about 1/3 cup, which is about 2 1/2 tablespoons, so half a scoop is about 1 1/4 tablespoons; check your label)','1 tablespoon peanut butter','2 teaspoons honey','1/4 teaspoon cinnamon','Optional: 1/4 teaspoon vanilla and 1/2 a sliced banana'],
+  steps:['Put the oats, milk, water and salt in a pot. Heat on medium-low, stirring now and then, for 4 to 5 minutes until thick.','Turn off the heat and let it sit 1 minute.','In a small cup, whisk the protein powder with 2 tablespoons of cold milk until smooth. (Powder dumped straight into hot oats gets clumpy.)','Stir the smooth mix into the oats.','Stir in the peanut butter, cinnamon and vanilla, then drizzle the honey on top. Add the banana.']},
+ shake1:{icon:'⚡',title:'Pre-training shake',kcal:395,protein:33,when:'1 hour 30 to 1 hour 45 minutes before the later of training time or noon. For noon training that is 10:15 to 10:30.',
+  items:['1 cup whole milk','1 scoop protein powder (about 1/3 cup)','1 medium banana','1 teaspoon honey','4 to 5 ice cubes'],
+  steps:['Put the milk in the blender first, then the powder, banana, honey and ice.','Blend 30 seconds until smooth. Drink it all, then a glass of water.','Keep it low in fat so it digests before training.']},
+ lunch:{icon:'🍔',title:'After-training meal',kcal:1000,protein:70,when:'Within 60 minutes after training. Protein and carbs, nothing skipped.',
+  items:['Option 1: two burgers. Two 4-ounce raw patties of 90% lean beef (cook to 160 degrees F), 2 buns, 2 eggs (one on each burger), 2 slices of cheese, 1 cup cooked white rice, and a piece of fruit or 1 cup of orange juice.','Option 2: Mom\'s meal, if she cooked. Ask her for extra protein and carbs: 6 to 8 ounces of meat or fish, 1 1/2 to 2 cups of rice, pasta or potatoes, a vegetable, and a glass of milk.'],
+  steps:['REMIND MOM before training: "I need extra protein and carbs for my after-training meal."','For burgers: form the patties, cook in a hot pan 4 to 5 minutes a side until no pink, fry the eggs in the same pan, then stack burger, cheese and egg.','Sit down and eat it all. This is where the muscle gets built.']},
+ dinner:{icon:'🍽️',title:'Dinner with extra protein',kcal:750,protein:50,when:'Family dinner.',
+  items:['Family dinner','Make sure you eat about 8 ounces of meat, chicken or fish in total (or 4 eggs); ask for a second helping if needed','A glass of milk (1 cup)'],steps:['Eat the protein first, then the sides.']},
+ shake2:{icon:'🥛',title:'Pre-bed shake',kcal:365,protein:36,when:'Two hours before lights out. For 9:30 lights out that is 7:30.',
+  items:['1 cup whole milk','1 scoop protein powder (about 1/3 cup)','1 tablespoon peanut butter','3 to 4 ice cubes'],
+  steps:['Blend everything 30 seconds until smooth.','A slow-digesting casein protein is fine here.']},
+ bed:{icon:'🥪',title:'Bedtime peanut butter and jelly with milk',kcal:550,protein:23,when:'About 45 minutes before lights out.',
+  items:['2 slices whole-wheat bread','2 tablespoons peanut butter','1 tablespoon jelly','1 cup milk'],
+  steps:['Spread the peanut butter on one slice and the jelly on the other, put them together, and eat it with the glass of milk.']}
+};
+function v35RecipeHTML(slot){
+ try{
+  nutri2Ensure(); if(!state.nutri2.on) return '';
+  const r=V35_RECIPES[slot]; if(!r) return '';
+  const half=nutri2Half();
+  let items=r.items.slice();
+  if(half&&(slot==='shake1'||slot==='shake2')) items[1]=items[1].replace('1 scoop protein powder (about 1/3 cup)','1/2 scoop protein powder (about 2 tablespoons plus 2 teaspoons, a lighter setting for your size)');
+  return '<details class="clean" '+(slot==='breakfast'?'':'')+' style="margin-top:8px"><summary>'+r.icon+' How to make it · about '+r.kcal+' calories, '+r.protein+' g protein</summary><div class="detailBody"><p class="tiny"><b>When:</b> '+r.when+'</p><p class="small"><b>You need</b></p>'
+   +items.map(function(x){ return '<p class="small">• '+escapeHTML(x)+'</p>'; }).join('')
+   +'<p class="small" style="margin-top:6px"><b>How</b></p>'+r.steps.map(function(x,i){ return '<p class="small">'+(i+1)+'. '+escapeHTML(x)+'</p>'; }).join('')
+   +'<p class="tiny" style="margin-top:6px">Food values are typical, so check them against your protein powder label.</p></div></details>';
+ }catch(e){ return ''; }
+}
+function v35MealOrder(s){
+ const slots=['breakfast','shake1','lunch','dinner','shake2','bed'];
+ const fb={breakfast:570,shake1:660,lunch:840,dinner:1170,shake2:1230,bed:1290};
+ return slots.map(function(sl){ let m=null; try{ m=mealDueMin(sl,s); }catch(e){} return {sl:sl,m:(typeof m==='number'&&isFinite(m))?m:fb[sl]}; }).sort(function(a,b){return a.m-b.m;}).map(function(x){return x.sl;});
+}
+/* ---------- schedule: trims, pre-shake, pre-bed shake, PB&J, no separate recovery shake ---------- */
+const V35_TRIM={correction:20,houseInspection:15,fastMath:20,cleanKitchen:20,indepReading:20,values:10,tomorrowPrep:10,responsibility:40};
+function v35Post(type,list,d){
+ try{
+  if(!Array.isArray(list)||!list.length) return list;
+  const home=(type==='normalHome'||type==='homeDevelopment'), trainer=(type==='trainerDay'), wkend=(type==='saturday'||type==='sunday');
+  if(!(home||trainer||wkend)) return list;
+  let L=list.map(function(t){ return Object.assign({},t); });
+  const byId=function(id){ return L.find(function(t){return t.id===id;}); };
+  if(home||trainer){
+   L.forEach(function(t){
+    if(V35_TRIM[t.id]) t.duration=Math.min(t.duration,V35_TRIM[t.id]);
+    if(t.id==='math') t.duration=Math.min(t.duration,home&&type==='homeDevelopment'?60:50);
+    if(t.id==='gym') t.duration=60;
+   });
+  }
+  nutri2Ensure();
+  try{ L=v36MobInsert(type,L); }catch(e){ console.error(e); }
+  if(state.nutri2.on){
+   L=L.filter(function(t){ return t.id!=='recoveryShake'; });
+   const br=byId('breakfast'); if(br){ br.name='Breakfast: Oatmeal'; br.instructions=['Make the peanut butter honey oatmeal (recipe is in the meal card below).','Eat, hydrate, put food away, wash or load the dishes, wipe the area.']; }
+   if(trainer){ const lu=byId('lunch'); if(lu){ lu.name='After-Training Meal'; lu.duration=Math.max(lu.duration,40); lu.instructions=['Two burgers with an egg on each and rice, or Mom\'s meal.','Remind Mom: you need extra protein and carbs after training.']; } }
+   if(home){ const di=byId('dinner'); if(di){ di.name='Dinner (extra protein and carbs)'; di.instructions=['Family dinner. Eat the protein first, add a second helping of protein and a glass of milk.']; } }
+   // gym day: the gym session is the workout, so the afternoon block is touches only
+   if(home&&byId('gym')){ const tr=byId('training'); if(tr){ tr.name='Football Touches (Gym Day)'; tr.duration=40; tr.instructions=['Gym day: the Gym Session covers your strength work. This block is Football Touches.']; } }
+  }
+  if(home||trainer) L=flow(L,'6:00'); // fresh start times after the trims, so the anchors below land where the day really is
+  const bed=L.find(function(t){return t.id==='bedtime';}); const bedMin=bed?parseClock(bed.start):1290;
+  // Earned video-game time is protected: a shake or sandwich never lands inside the game block, it moves just before or just after it.
+  const avoid=function(startMin,dur,before){ const g=L.find(function(t){return t.id==='videoGames';}); if(!g) return startMin; const gs=parseClock(g.start), ge=gs+g.duration; if(startMin+dur>gs&&startMin<ge) return (before||ge+dur>bedMin)?Math.max(0,gs-dur):ge; return startMin; };
+  const mk=function(id,name,min,ins,startMin,before){ startMin=avoid(startMin,min,before); const t=task(id,name,'Meal',minToHHMM(startMin),min,{priority:2,fixed:true,instructions:ins}); t._at=startMin; return t; };
+  if(state.nutri2.on){
+   // pre-training shake
+   let base=null;
+   if(trainer){ const tr=byId('trainer'); if(tr) base=parseClock(tr.start); }
+   else { const g=byId('training')||byId('gym'); if(g) base=parseClock(g.start); }
+   if(base!=null){
+    const when=Math.max(base,720)-105;
+    { const t=mk('preShake','Pre-Training Shake',10,['Blend and drink the pre-training shake now, 1 hour 30 to 1 hour 45 minutes before training.','Recipe is in the meal card. Log it below.'],when,true); L.splice(v35InsertIdx(L,t._at),0,t); }
+   }
+   { const t=mk('bedShake','Pre-Bed Shake',10,['Blend and drink the pre-bed shake, two hours before lights out.','Log it below.'],bedMin-120,true); L.splice(v35InsertIdx(L,t._at),0,t); }
+   { const t=mk('bedSandwich','Bedtime Peanut Butter And Jelly',10,['Two slices whole-wheat bread, 2 tablespoons peanut butter, 1 tablespoon jelly.','Eat it about 45 minutes before lights out. Log it below.'],bedMin-45,false); L.splice(v35InsertIdx(L,t._at),0,t); }
+  }
+  if(trainer){ // Black History and Heritage fill the late-morning gap before training
+   const lh=L.find(function(t){return t.id==='leaveHome';}), tp=L.findIndex(function(t){return t.id==='trainPrep';});
+   if(tp>=0){ const mv=L.filter(function(t){return t.id==='history';}); L=L.filter(function(t){return t.id!=='history';}); const tp2=L.findIndex(function(t){return t.id==='trainPrep';}); L.splice.apply(L,[tp2,0].concat(mv)); L[L.findIndex(function(t){return t.id==='trainPrep';})].duration=25; if(lh) L[L.findIndex(function(t){return t.id==='trainPrep';})].startAt=minToHHMM(parseClock(lh.start)-25); }
+  }
+  { const ni=L.findIndex(function(t){return t.id==='nightRoutine';}), bi=L.findIndex(function(t){return t.id==='bedtime';}); if((home||trainer)&&ni>=0&&bi>=0&&ni<bi-1){ const nr=L.splice(ni,1)[0]; L.splice(bi-1,0,nr); } } // brush teeth after the bedtime sandwich
+  // heritage and Friday review cards
+  try{ L=v35HeritageInsert(type,L,d); }catch(e){}
+  if(home||trainer){ try{ L=v35DailyGameInsert(type,L,d); }catch(e){} }
+  if(home||trainer) L=flow(L,'6:00');
+  return L;
+ }catch(e){ console.error('v35Post',e); return list; }
+}
+function v35InsertIdx(L,targetMin){
+ for(let i=1;i<L.length;i++){ const t=L[i]; if(t.id==='bedtime') return i; if(t.fixed) continue; if(parseClock(t.start)>=targetMin) return i; }
+ const b=L.findIndex(function(t){return t.id==='bedtime';}); return b>=0?b:L.length;
+}
+/* ---------- weekly weigh-in ---------- */
+function v35WeighList(){ nutri2Ensure(); const W=state.nutri2.weigh; return Object.keys(W).sort().map(function(k){ return {k:k,lb:Number(W[k].lb)||0,waist:Number(W[k].waist)||0}; }).filter(function(x){return x.lb>0;}); }
+function v35WeighAdvice(){
+ const L=v35WeighList(); if(L.length<2) return {rate:null,msg:'Weigh in once a week, same morning, after the bathroom and before breakfast. Waist at the belly button. A good gain is about a quarter to half a pound a week.',tone:'ok'};
+ const rates=[]; for(let i=1;i<L.length;i++){ const days=Math.max(1,Math.round((gymKeyDate(L[i].k)-gymKeyDate(L[i-1].k))/86400000)); rates.push((L[i].lb-L[i-1].lb)/days*7); }
+ const last=rates[rates.length-1], prev=rates.length>1?rates[rates.length-2]:last;
+ const f=function(x){ return (Math.round(x*100)/100)+' lb a week'; };
+ const wa=L.filter(function(x){return x.waist>0;});
+ if(wa.length>=3 && wa[wa.length-1].waist-wa[wa.length-3].waist>=1) return {rate:last,msg:'Waist is up an inch or more over the last few weigh-ins. Take the bedtime sandwich off for two weeks, use 1/2 cup rice at the after-training meal and show the doctor if it keeps growing.',tone:'warn'};
+ if(last>0.75&&prev>0.75) return {rate:last,msg:'Gaining '+f(last)+' two weeks in a row, which is faster than lean gain. Drop the bedtime sandwich and halve the rice for two weeks.',tone:'warn'};
+ if(last<0.25&&prev<0.25) return {rate:last,msg:'Gaining '+f(last)+' two weeks in a row, which is slower than the goal. Add a cup of milk to the PB&J, a banana to the oatmeal and one more tablespoon of peanut butter in it.',tone:'warn'};
+ if(last<0.25) return {rate:last,msg:'This week was '+f(last)+', a bit under the quarter-pound goal. One slow week is normal. If next week is slow too, add milk to the PB&J and a banana to the oatmeal.',tone:'ok'};
+ if(last>0.75) return {rate:last,msg:'This week was '+f(last)+', faster than the goal. One fast week happens. If next week is fast too, drop the bedtime sandwich for two weeks.',tone:'ok'};
+ return {rate:last,msg:'Gaining '+f(last)+'. That is right on the target of a quarter to half a pound. Keep going.',tone:'good'};
+}
+function v35WeighSave(){
+ const lb=document.getElementById('nwLb'), wa=document.getElementById('nwWaist'); const v=Number(lb&&lb.value);
+ if(!(v>40&&v<400)){ alert('Type his weight in pounds.'); return; }
+ nutri2Ensure(); state.nutri2.weigh[localDateKey()]={lb:v,waist:Number(wa&&wa.value)||0};
+ state.profileWeight=String(v); save(); render();
+}
+function v35WeighHTML(){
+ nutri2Ensure(); if(!state.nutri2.on) return '';
+ const A=v35WeighAdvice(), L=v35WeighList(), cur=(state.nutri2.weigh[localDateKey()]||{});
+ return '<div class="inner"><h3>⚖️ Weekly weigh-in</h3><p class="small">Goal: +5 to 10 pounds of lean muscle over several months while getting faster. One weigh-in a week.</p>'
+  +'<div class="row" style="gap:8px;margin-top:6px"><input id="nwLb" type="number" step="0.1" placeholder="lb" value="'+(cur.lb||'')+'" style="width:100px"><input id="nwWaist" type="number" step="0.25" placeholder="waist in" value="'+(cur.waist||'')+'" style="width:100px"><button class="green" onclick="v35WeighSave()">Save</button></div>'
+  +'<div class="coachBubble" style="margin-top:8px"><strong>'+(A.tone==='warn'?'Adjust:':A.tone==='good'?'On track':'How it works')+'</strong><p class="small">'+A.msg+'</p></div>'
+  +(L.length?'<p class="tiny" style="margin-top:6px">'+L.slice(-6).map(function(x){ return x.k.slice(5)+': '+x.lb+' lb'+(x.waist?' / '+x.waist+' in':''); }).join(' · ')+'</p>':'')+'</div>';
+}
+function v35NutriTile(){ const t=v35NutriTargets(); return t.cal+' cal · '+t.protein+' g protein'; }
+function v35NutriBoxHTML(){
+ nutri2Ensure(); const N=state.nutri2, t=v35NutriTargets();
+ return '<p class="small">Jr\'s lean-muscle plan has six feedings a day: oatmeal, pre-training shake, after-training meal, dinner, pre-bed shake and a bedtime PB&J. Each meal card shows the exact cups, tablespoons and teaspoons.</p>'
+  +'<button class="full '+(N.on?'green':'')+'" onclick="state.nutri2.on=!state.nutri2.on;save();render()">'+(N.on?'Plan is ON, tap to turn off':'Plan is OFF, tap to turn on')+'</button>'
+  +'<div class="exRow" style="margin-top:8px"><b>Daily targets</b><div class="tiny">About '+t.cal+' calories (19.5 per pound) and '+t.protein+' g protein (1.4 g per pound)'+(t.weight?' for '+t.weight+' lb':', until his weight is entered in the Nutrition screen')+'. The meals supply about 245 g. Protein at 1.4 g per pound is above the usual 0.6 to 0.9 g per pound youth guidance, so it is a parent choice: keep him well hydrated and have his doctor look it over.</div></div>'
+  +'<div class="label" style="margin-top:12px">Protein scoops in the shakes</div><select onchange="state.nutri2.half=this.value===\'auto\'?null:(this.value===\'half\');save();render()"><option value="auto"'+(state.nutri2.half===null?' selected':'')+'>Full scoop (default)</option><option value="full"'+(state.nutri2.half===false?' selected':'')+'>Full scoop</option><option value="half"'+(state.nutri2.half===true?' selected':'')+'>Half scoop</option></select>'
+  +'<div class="label" style="margin-top:12px">Gear and supplies</div>'
+  +['hurdles:Mini hurdles','bands:Resistance bands','rope:Jump rope'].map(function(x){ const p=x.split(':'); const have=!(state.equipmentOwned&&state.equipmentOwned[p[0]]===false); return '<button class="chip full" style="margin-top:6px" onclick="state.equipmentOwned.'+p[0]+'='+(!have)+';save();render()">'+(have?'✅ We have ':'⬜ Still need to order ')+p[1]+' (tap to switch)</button>'; }).join('')
+  +'<div class="label" style="margin-top:12px">Weigh-ins</div>'+v35WeighHTML()
+  +'<div class="label" style="margin-top:12px">Safety</div><p class="tiny">Food first. Use a third-party-tested protein (NSF Certified for Sport or Informed Sport). No creatine, pre-workout, fat burners or stimulant mass gainers at his age. Have his doctor or a sports dietitian look over the plan. Values here are approximate.</p>';
+}
+
+
+/* =====================================================================
+   v35 HERITAGE (Haiti, French Guiana, pride) + FRIDAY REVIEW & TEST
+   Two separate tracks: Black History (existing card) and Heritage (this).
+   ===================================================================== */
+function herEnsure(){
+ if(!state.heritage||typeof state.heritage!=='object') state.heritage={};
+ const H=state.heritage;
+ if(typeof H.on!=='boolean') H.on=true;
+ if(!H.days||typeof H.days!=='object') H.days={};
+ if(!H.rev||typeof H.rev!=='object') H.rev={};
+ if(!(H.ptsTrack>=0)) H.ptsTrack=15;
+ if(!(H.ptsBoth>=0)) H.ptsBoth=10;
+ if(!(H.minPct>=50&&H.minPct<=100)) H.minPct=85;
+ if(!(H.offset>=0)) H.offset=0;
+}
+const HER_LABELS=['WHO','WHAT','WHEN','WHY'], HER_Q=3, HER_MAX_MISS=1, HER_MIN_READ_SEC=20;
+function herList(){ return Array.isArray(window.HERITAGE)?window.HERITAGE:[]; }
+function herPlan(key){
+ herEnsure(); const L=herList(); if(!L.length||!isWeekdayKey(key)) return null;
+ const n=weekdayIndex(key); const i=(n+state.heritage.offset)%L.length;
+ return {i:i,n:n,lesson:L[i],key:key};
+}
+function herRec(key){
+ key=key||localDateKey(); const p=herPlan(key); if(!p) return null;
+ let R=state.heritage.days[key];
+ if(!R||typeof R!=='object'){ R=state.heritage.days[key]={}; }
+ if(R.id==null){ R.id=p.lesson.id; R.stage='read'; R.readStart=Date.now(); R.att=[]; R.pos=0; R.cur=0; R.ref=''; }
+ return R;
+}
+function herReadDone(){
+ const R=herRec(); if(!R||R.stage!=='read') return;
+ const el=(Date.now()-(R.readStart||0))/1000;
+ if(el<HER_MIN_READ_SEC){ alert('Take your time. Read every paragraph first. Try again in about '+Math.ceil(HER_MIN_READ_SEC-el)+' seconds.'); return; }
+ R.att[0]={picks:[null,null,null],order:[0,1,2]}; R.cur=0; R.pos=0; R.stage='quiz'; save(); render();
+}
+function herPick(o){
+ const R=herRec(); if(!R||R.stage!=='quiz') return; const att=R.att[R.cur]; const qi=att.order[R.pos]; if(att.picks[qi]!=null) return;
+ att.picks[qi]=o; save(); render();
+}
+function herNext(){
+ const R=herRec(); if(!R||R.stage!=='quiz') return; const att=R.att[R.cur]; if(att.picks[att.order[R.pos]]==null) return;
+ R.pos++;
+ if(R.pos>=HER_Q){
+  const sc=lsCountRight(att); R.tries=R.cur+1; if(R.cur===0) R.s1=sc;
+  if(HER_Q-sc<=HER_MAX_MISS){ R.sFinal=sc; R.stage='reflect'; } else { R.lastScore=sc; R.stage='review'; R.reviewStart=Date.now(); }
+ }
+ save(); render();
+}
+function herRetake(){
+ const R=herRec(); if(!R||R.stage!=='review') return;
+ const el=(Date.now()-(R.reviewStart||0))/1000; if(el<HER_MIN_READ_SEC){ alert('Read the lesson again first. About '+Math.ceil(HER_MIN_READ_SEC-el)+' more seconds.'); return; }
+ const n=R.cur+1; R.att[n]={picks:[null,null,null],order:seededShuffle([0,1,2],hashKey(localDateKey())+n*31)}; R.cur=n; R.pos=0; R.stage='quiz'; save(); render();
+}
+function herSaveRef(){
+ const R=herRec(); if(!R||R.stage!=='reflect') return; const el=document.getElementById('herRef'); const v=(el&&el.value||'').trim();
+ if(v.length<25){ alert('Write a little more: two or three real sentences.'); return; }
+ R.ref=v.slice(0,800); R.stage='done'; R.doneAt=Date.now(); save(); render();
+}
+function herMissListHTML(R,L){
+ const att=R.att[R.cur]; if(!att) return ''; const miss=att.order.filter(function(qi){return att.picks[qi]!==0;}); if(!miss.length) return '';
+ return '<div class="label" style="margin-top:10px">What you missed</div>'+miss.map(function(qi){ const q=L.quiz[qi], pk=att.picks[qi]; return '<div class="lsRev"><div class="small"><b>'+escapeHTML(q[0])+'</b></div><div class="tiny" style="color:#ef4444">You picked: '+(pk==null?'no answer':escapeHTML(q[1+pk]))+'</div><div class="tiny" style="color:#22c55e">Right answer: '+escapeHTML(q[1])+'</div></div>'; }).join('');
+}
+function herTaskHTML(t){
+ herEnsure(); const key=localDateKey(), p=herPlan(key);
+ if(!p) return '<div class="inner"><h3>No heritage lesson today</h3><p class="small">Heritage lessons happen Monday to Friday.</p></div>';
+ const R=herRec(key), L=p.lesson;
+ const head='<div class="inner lsHead"><div class="tiny">Heritage · '+escapeHTML(L.track)+' · lesson '+(p.i+1)+' of '+herList().length+'</div><h3 style="margin:2px 0">🌍 '+escapeHTML(L.title)+'</h3><div class="tiny">Your roots. Your story. Know it and carry it with pride.</div></div>';
+ if(t.status==='completed'||R.stage==='done'&&t.status==='completed') return head+herSummaryHTML(R,L)+'<div class="coachBubble" style="margin-top:8px"><strong>Heritage lesson submitted ✅</strong></div>';
+ if(R.stage==='read') return head+'<div class="inner">'+lsParasHTML(L.paras,HER_LABELS)+'<div class="coachBubble"><strong>Remember</strong><p class="small">'+escapeHTML(L.remember)+'</p></div><button class="green full" style="margin-top:10px" onclick="herReadDone()">✅ I read it. Start the check</button><p class="tiny">Three questions come next. You can miss one.</p></div>';
+ if(R.stage==='quiz') return head+'<div class="inner">'+lsQuizHTML({key:'her'+key,quiz:L.quiz,att:R.att[R.cur],pos:R.pos,total:HER_Q,attNo:R.cur,label:(R.cur===0?'Check':'Retake '+R.cur),onPick:'herPick',onNext:'herNext',reveal:false})+'</div>';
+ if(R.stage==='review') return head+'<div class="inner"><h3>You got '+R.lastScore+' of '+HER_Q+'</h3><p class="small">Read the lesson again, then take the three questions again.</p>'+lsParasHTML(L.paras,HER_LABELS)+'<button class="gold full" style="margin-top:10px" onclick="herRetake()">🔁 Retake</button></div>';
+ if(R.stage==='reflect') return head+'<div class="inner"><h3>'+(herFinal(R)>=HER_Q?'🏆 Perfect':'✅ You passed')+' ('+herFinal(R)+' of '+HER_Q+')</h3>'+herMissListHTML(R,L)+'<div class="label" style="margin-top:10px">🧠 Think it through</div><p class="small">'+escapeHTML(L.think)+'</p><textarea id="herRef" rows="4" placeholder="Write in your own words..."></textarea><button class="green full" style="margin-top:8px" onclick="herSaveRef()">Save my answer</button></div>';
+ return head+herSummaryHTML(R,L)+'<button class="green full" style="margin-top:10px" onclick="quickComplete(\'heritage\')">Submit this lesson</button><p class="tiny">Submit is open in the last '+evoCfg().windowMin+' minutes of the block.</p>';
+}
+function herFinal(R){ return R.sFinal!=null?R.sFinal:(R.s1||0); }
+function herSummaryHTML(R,L){ return '<div class="inner"><div class="coachBubble"><strong>Score: '+herFinal(R)+' of '+HER_Q+'</strong></div><div class="coachBubble" style="margin-top:8px"><strong>Remember</strong><p class="small">'+escapeHTML(L.remember)+'</p></div>'+(R.ref?'<div class="coachBubble" style="margin-top:8px"><strong>Your answer</strong><p class="small">'+escapeHTML(R.ref)+'</p></div>':'')+'</div>'; }
+
+/* ---------- Friday review + test ---------- */
+function fridayKeysFor(key){
+ const d=keyToLocalDate(key); const dow=d.getDay(); const mon=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((dow+6)%7));
+ const out=[]; for(let i=0;i<5;i++){ const x=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i); out.push(localDateKey(x)); } return out;
+}
+function frRec(key){
+ key=key||localDateKey(); herEnsure(); let R=state.heritage.rev[key];
+ if(!R||typeof R!=='object'){
+  const keys=fridayKeysFor(key); const hq=[], gq=[];
+  keys.forEach(function(k,i){
+   const hp=histPlan(k); if(hp&&hp.day&&hp.day.quiz){ [(i*3)%10,(i*3+5)%10].forEach(function(qi){ hq.push({k:k,qi:qi,fig:hp.fig.name}); }); }
+   const gp=herPlan(k); if(gp){ [(i)%3,(i+1)%3].forEach(function(qi){ gq.push({k:k,qi:qi,t:gp.lesson.id}); }); }
+  });
+  R=state.heritage.rev[key]={stage:'intro',hq:hq.slice(0,10),gq:gq.slice(0,10),h:null,g:null,pos:0};
+ }
+ return R;
+}
+function frQuiz(R,track){
+ const refs=track==='h'?R.hq:R.gq;
+ return refs.map(function(r){
+  if(track==='h'){ const hp=histPlan(r.k); return hp&&hp.day&&hp.day.quiz[r.qi]; }
+  const gp=herPlan(r.k); return gp&&gp.lesson.quiz[r.qi];
+ }).filter(Boolean);
+}
+function frStart(){ const R=frRec(); if(!R||R.stage!=='intro') return; R.stage='review'; R.revStart=Date.now(); save(); render(); }
+function frToTest(track){
+ const R=frRec(); if(!R) return; if(R.stage==='review'){ const el=(Date.now()-(R.revStart||0))/1000; if(el<30){ alert('Look over the week first. About '+Math.ceil(30-el)+' more seconds.'); return; } }
+ const q=frQuiz(R,track); R.cur=track; R.att={picks:q.map(function(){return null;}),order:q.map(function(_,i){return i;})}; R.pos=0; R.stage='test'; save(); render();
+}
+function frPick(o){ const R=frRec(); if(!R||R.stage!=='test') return; const qi=R.att.order[R.pos]; if(R.att.picks[qi]!=null) return; R.att.picks[qi]=o; save(); render(); }
+function frNext(){
+ const R=frRec(); if(!R||R.stage!=='test') return; if(R.att.picks[R.att.order[R.pos]]==null) return; R.pos++;
+ const tot=R.att.picks.length;
+ if(R.pos>=tot){
+  const sc=lsCountRight(R.att); R[R.cur]={score:sc,total:tot,pct:Math.round(sc/Math.max(1,tot)*100),missed:R.att.order.filter(function(qi){return R.att.picks[qi]!==0;}).map(function(qi){ const q=frQuiz(R,R.cur)[qi]; return {q:q[0],right:q[1],picked:R.att.picks[qi]==null?'no answer':q[1+R.att.picks[qi]]}; })};
+  frAward(R,R.cur); R.stage='result';
+ }
+ save(); render();
+}
+function frAward(R,track){
+ herEnsure(); const H=state.heritage, key=localDateKey(); const res=R[track]; if(!res||res.awarded) return;
+ res.awarded=true;
+ if(res.pct>=H.minPct&&H.ptsTrack>0){ state.extra.awards.unshift({id:exId('a'),at:Date.now(),date:key,name:'Friday review: '+(track==='h'?'Black History':'Heritage')+' '+res.score+'/'+res.total,pts:H.ptsTrack,src:'review',status:'approved',decidedAt:Date.now()}); res.pts=H.ptsTrack; }
+ if(R.h&&R.g&&R.h.pct>=H.minPct&&R.g.pct>=H.minPct&&!R.bothAwarded&&H.ptsBoth>0){ R.bothAwarded=true; state.extra.awards.unshift({id:exId('a'),at:Date.now(),date:key,name:'Friday review: both tracks 85%+',pts:H.ptsBoth,src:'review',status:'approved',decidedAt:Date.now()}); }
+ try{ auditLog('review',null,'Friday review '+track+': '+res.score+'/'+res.total); }catch(e){}
+}
+function frResultHTML(R,track){
+ const r=R[track]; if(!r) return '';
+ const H=state.heritage;
+ return '<div class="coachBubble" style="margin-top:8px"><strong>'+(track==='h'?'Black History':'Heritage')+': '+r.score+' of '+r.total+' ('+r.pct+'%)</strong><p class="small">'+(r.pct>=H.minPct?'🏆 '+H.minPct+'% or better. +'+(r.pts||0)+' bonus points.':'Under '+H.minPct+'%, so no bonus points this week. Look at what you missed below and aim for it next Friday.')+'</p></div>'
+  +(r.missed&&r.missed.length?r.missed.map(function(m){ return '<div class="lsRev"><div class="small"><b>'+escapeHTML(m.q)+'</b></div><div class="tiny" style="color:#ef4444">You picked: '+escapeHTML(m.picked)+'</div><div class="tiny" style="color:#22c55e">Right answer: '+escapeHTML(m.right)+'</div></div>'; }).join(''):'');
+}
+function frTaskHTML(t){
+ herEnsure(); const key=localDateKey(), R=frRec(key), H=state.heritage;
+ const head='<div class="inner lsHead"><div class="tiny">Weekend kickoff</div><h3 style="margin:2px 0">🏆 Friday Review and Test</h3><div class="tiny">Review the week, then take one test on Black History and one on Heritage. Score '+H.minPct+'% or better on a test to earn bonus points. First try only.</div></div>';
+ if(t.status==='completed') return head+frResultHTML(R,'h')+frResultHTML(R,'g')+'<div class="coachBubble" style="margin-top:8px"><strong>Friday review submitted ✅</strong></div>';
+ if(R.stage==='intro') return head+'<div class="inner"><h3>How it works</h3>'+bulletsHTML(['Look over what you learned this week.','Test 1: 10 Black History questions.','Test 2: 10 Heritage questions.','Get '+H.minPct+'% or better (9 of 10) on a test: +'+H.ptsTrack+' bonus points. Both tests: +'+H.ptsBoth+' more.','Only your first try counts, so slow down and read each question.'])+'<button class="green full" style="margin-top:10px" onclick="frStart()">Start the review</button></div>';
+ if(R.stage==='review'){
+  const keys=fridayKeysFor(key);
+  const bh=keys.map(function(k){ const hp=histPlan(k); return hp?'<p class="small">• <b>'+escapeHTML(hp.fig.name)+':</b> '+escapeHTML(hp.day.remember||hp.day.title)+'</p>':''; }).join('');
+  const hr=keys.map(function(k){ const gp=herPlan(k); return gp?'<p class="small">• <b>'+escapeHTML(gp.lesson.title)+':</b> '+escapeHTML(gp.lesson.remember)+'</p>':''; }).join('');
+  return head+'<div class="inner"><h3>This week: Black History</h3>'+bh+'<h3 style="margin-top:10px">This week: Heritage</h3>'+hr+'<button class="green full" style="margin-top:10px" onclick="frToTest(\'h\')">Start Test 1: Black History</button></div>';
+ }
+ if(R.stage==='test'){ const q=frQuiz(R,R.cur); return head+'<div class="inner">'+lsQuizHTML({key:'fr'+R.cur+key,quiz:q,att:R.att,pos:R.pos,total:q.length,attNo:0,label:(R.cur==='h'?'Black History test':'Heritage test'),onPick:'frPick',onNext:'frNext',reveal:false})+'</div>'; }
+ if(R.stage==='result'){
+  const nextT=(R.cur==='h'&&!R.g);
+  return head+'<div class="inner">'+frResultHTML(R,R.cur)+(nextT?'<button class="green full" style="margin-top:10px" onclick="frToTest(\'g\')">Start Test 2: Heritage</button>':'')+'</div>'+(R.h&&R.g?frResultHTML(R,'h')+'<button class="green full" style="margin-top:10px" onclick="quickComplete(\'fridayReview\')">Submit Friday review</button>':'');
+ }
+ return head;
+}
+/* ---------- schedule cards ---------- */
+function v35HeritageInsert(type,L,d){
+ herEnsure(); if(!state.heritage.on) return L;
+ const home=(type==='normalHome'||type==='homeDevelopment'), trainer=(type==='trainerDay');
+ if(!(home||trainer)) return L;
+ const key=localDateKey(d); if(!herPlan(key)) return L;
+ const p=herPlan(key);
+ const t=task('heritage','Heritage: '+p.lesson.title,'Academic','6:00',15,{priority:2,completionType:'heritageLesson',instructions:['Read the short lesson on your roots, answer 3 questions, then write what you think.']});
+ let idx=-1;
+ if(home){ idx=L.findIndex(function(x){return x.id==='history';}); if(idx>=0) idx++; }
+ if(idx<0){ idx=L.findIndex(function(x){return x.id==='filmStudy';}); if(idx>=0) idx++; }
+ if(idx<0) return L;
+ L.splice(idx,0,t);
+ const dow=keyToLocalDate(key).getDay();
+ if(dow===5){
+  const fr=task('fridayReview','Friday Review And Test','Academic','6:00',20,{priority:2,completionType:'fridayReview',instructions:['Review the week, then take the Black History test and the Heritage test. 85% or better earns bonus points.']});
+  const fi=L.findIndex(function(x){return x.id==='filmStudy';}); L.splice(fi>=0?fi+1:idx+1,0,fr);
+ }
+ return L;
+}
+function v35HeritageTile(){ herEnsure(); const p=herPlan(localDateKey()); return p?p.lesson.title:'weekend, no lesson'; }
+function v35HeritageBoxHTML(){
+ herEnsure(); const H=state.heritage;
+ const wk=fridayKeysFor(localDateKey());
+ const reflects=Object.keys(H.days).sort().reverse().slice(0,8).map(function(k){ const R=H.days[k]; if(!R.ref) return ''; return '<div class="exRow"><b>'+k+' · '+escapeHTML((herList().find(function(l){return l.id===R.id;})||{}).title||'')+'</b><div class="small">'+escapeHTML(R.ref)+'</div></div>'; }).join('')||'<p class="tiny">No written answers yet.</p>';
+ const revs=Object.keys(H.rev).sort().reverse().slice(0,6).map(function(k){ const R=H.rev[k]; return '<div class="exRow"><b>Friday '+k+'</b><div class="tiny">Black History: '+(R.h?R.h.score+'/'+R.h.total:'-')+' · Heritage: '+(R.g?R.g.score+'/'+R.g.total:'-')+'</div></div>'; }).join('')||'<p class="tiny">No Friday tests yet.</p>';
+ return '<p class="small">Two separate daily cards: <b>Black History</b> (a person each weekday) and <b>Heritage</b> (Haiti, French Guiana and pride). On Fridays he reviews the week and takes a test on each. Score '+H.minPct+'% or better and he earns bonus points.</p>'
+  +'<button class="full '+(H.on?'green':'')+'" onclick="state.heritage.on=!state.heritage.on;save();render()">'+(H.on?'Heritage card is ON, tap to turn off':'Heritage card is OFF, tap to turn on')+'</button>'
+  +'<div class="label" style="margin-top:12px">Friday bonus points</div><div class="grid3"><div><div class="tiny">Each test</div><input type="number" min="0" max="100" value="'+H.ptsTrack+'" onchange="state.heritage.ptsTrack=Math.max(0,Math.min(100,Number(this.value)||0));save()"></div><div><div class="tiny">Both tests</div><input type="number" min="0" max="100" value="'+H.ptsBoth+'" onchange="state.heritage.ptsBoth=Math.max(0,Math.min(100,Number(this.value)||0));save()"></div><div><div class="tiny">Needed %</div><input type="number" min="50" max="100" value="'+H.minPct+'" onchange="state.heritage.minPct=Math.max(50,Math.min(100,Number(this.value)||85));save()"></div></div>'
+  +'<div class="label" style="margin-top:12px">Where the heritage lessons start</div><select onchange="state.heritage.offset=Number(this.value);save();render()">'+herList().map(function(l,i){ return '<option value="'+i+'"'+(H.offset===i?' selected':'')+'>'+(i+1)+'. '+escapeHTML(l.title)+'</option>'; }).join('')+'</select><p class="tiny">'+herList().length+' lessons, one each weekday, then they repeat.</p>'
+  +'<div class="label" style="margin-top:12px">Friday scores</div>'+revs
+  +'<div class="label" style="margin-top:12px">What he wrote</div>'+reflects
+  +'<p class="tiny" style="margin-top:10px">The lessons are general history written for a 13-year-old. Read them with him and add what your family knows.</p>';
+}
+
+
+/* =====================================================================
+   v35 DAILY GAME TIME — earned by finishing everything, about 92% right.
+   Schedule shows the block only once it is earned. The app cannot unlock
+   the PS5 or phone by itself: a parent does that in Family Sharing / PlayStation Family.
+   ===================================================================== */
+function dgEnsure(){
+ if(!state.dailyGames||typeof state.dailyGames!=='object') state.dailyGames={};
+ const D=state.dailyGames;
+ if(typeof D.on!=='boolean') D.on=true;
+ if(!(D.minPct>=70&&D.minPct<=100)) D.minPct=92;
+ if(!(D.minutes>=0&&D.minutes<=240)) D.minutes=45;
+ if(!(D.bonus>=0&&D.bonus<=120)) D.bonus=15;
+ if(!D.revoked||typeof D.revoked!=='object') D.revoked={};
+}
+function dgEntryScore(e){
+ let v=e.score!=null?Number(e.score):null;
+ if(v==null){ v=e.difficulty==='Very Hard'?55:e.difficulty==='Hard'?70:e.difficulty==='Normal'?85:95; if(e.help==='Yes') v-=10; }
+ return v;
+}
+function dgRequiredIds(type,d,key){
+ const home=(type==='normalHome'||type==='homeDevelopment'), trainer=(type==='trainerDay');
+ if(!(home||trainer)) return null;
+ const base=tasksForDayTypeBase0(type,d).map(function(t){return t.id;});
+ const want=['movement','mobility','fastMath','math','writing','science','reading','history','training','trainer','gym'];
+ const ids=want.filter(function(i){return base.indexOf(i)>=0;});
+ if(v35GymTasks(d,home?'home':'trainer').length&&ids.indexOf('gym')<0) ids.push('gym');
+ herEnsure(); if(state.heritage.on&&herPlan(key)) ids.push('heritage');
+ if(keyToLocalDate(key).getDay()===5&&state.heritage.on) ids.push('fridayReview');
+ return ids;
+}
+const DG_NAMES={movement:'Footwork',mobility:'Hips and mobility',fastMath:'Fast Math',math:'Math',writing:'Writing',science:'Science',reading:'Reading',history:'Black History',training:'Workout and Touches',trainer:'Trainer session',gym:'Gym session',heritage:'Heritage',fridayReview:'Friday review and test'};
+function v35GameStatus(key,d){
+ dgEnsure(); key=key||localDateKey(); d=d||keyToLocalDate(key);
+ const D=state.dailyGames; const out={on:D.on,earned:false,checks:[],minutes:0,applies:false};
+ if(!D.on) return out;
+ const type=resolvedDayType(d); const ids=dgRequiredIds(type,d,key); if(!ids) return out;
+ out.applies=true;
+ const lg=state.scheduleLogs[key]||{};
+ let flawless=true;
+ ids.forEach(function(id){
+  const e=lg[id]||{}; let done=e.status==='completed';
+  if(id==='movement'&&state.trainDays&&state.trainDays[key]) done=true;
+  if(id==='training'&&!done&&v35GymDoneToday&&key===localDateKey()&&ids.indexOf('gym')>=0) done=false;
+  let counted=true;
+  if(e.evo&&!(e.evoOverride==='count'||e.evo.counted)) counted=false;
+  const ok=done&&counted;
+  out.checks.push({id:id,label:DG_NAMES[id]||id,ok:ok,detail:ok?'done':(done?'did not count':'not done yet')});
+  if(ok&&e.sub){ const sc=dgEntryScore(e); const okS=sc>=D.minPct; out.checks.push({id:id+'_s',label:(DG_NAMES[id]||id)+' score '+Math.round(sc)+'%',ok:okS,detail:okS?'ok':'needs '+D.minPct+'%'}); if(sc<95) flawless=false; }
+ });
+ if(ids.indexOf('history')>=0){ const R=state.histDays[key]; if(R&&R.stage==='done'){ const pct=Math.round(((R.s1!=null?R.s1:0)/HIST_Q)*100); out.checks.push({id:'h_q',label:'Black History test first try '+pct+'%',ok:pct>=D.minPct,detail:pct>=D.minPct?'ok':'needs '+D.minPct+'%'}); if(pct<100) flawless=false; } }
+ if(ids.indexOf('heritage')>=0){ const R=state.heritage.days[key]; if(R&&(R.stage==='done'||R.stage==='reflect')){ const pct=Math.round(((R.s1!=null?R.s1:0)/HER_Q)*100); out.checks.push({id:'g_q',label:'Heritage check first try '+pct+'%',ok:pct>=D.minPct,detail:pct>=D.minPct?'ok':'needs '+D.minPct+'%'}); if(pct<100) flawless=false; } }
+ if(ids.indexOf('fridayReview')>=0){ const R=state.heritage.rev[key]; ['h','g'].forEach(function(tr){ if(R&&R[tr]){ const p=R[tr].pct; out.checks.push({id:'fr_'+tr,label:'Friday '+(tr==='h'?'Black History':'Heritage')+' test '+p+'%',ok:p>=D.minPct,detail:p>=D.minPct?'ok':'needs '+D.minPct+'%'}); if(p<100) flawless=false; } }); }
+ const flags=state.audit.filter(function(a){return a.day===key&&['fast','skip','reopen','daytype','clock'].indexOf(a.k)!==-1;}).length;
+ out.checks.push({id:'integ',label:'No skipped, reopened or rushed cards',ok:flags===0,detail:flags===0?'clean':flags+' flag'+(flags===1?'':'s')+' today'});
+ if(D.revoked[key]) out.checks.push({id:'rev',label:'Parent decision',ok:false,detail:'not approved today'});
+ out.earned=out.checks.length>0&&out.checks.every(function(c){return c.ok;});
+ out.minutes=out.earned?D.minutes+(flawless?D.bonus:0):0;
+ out.flawless=flawless;
+ return out;
+}
+function v35GameBannerHTML(){
+ try{
+  dgEnsure(); const S=v35GameStatus(); if(!S.on||!S.applies) return '';
+  const left=S.checks.filter(function(c){return !c.ok;});
+  if(S.earned) return '<div class="v32Bn good"><span class="v32BnT">🎮 Game time earned: '+S.minutes+' minutes'+(S.flawless?' (flawless bonus)':'')+'</span><span class="tiny">You finished everything at '+state.dailyGames.minPct+'% or better. Tell Dad so he can unlock the PlayStation or your phone for '+S.minutes+' minutes.</span></div>';
+  const done=S.checks.length-left.length;
+  return '<div class="v32Bn"><span class="v32BnT">🎮 Daily game time: '+done+' of '+S.checks.length+' checks</span><span class="tiny">Earn it by finishing school, training, Footwork, history and heritage at '+state.dailyGames.minPct+'% or better with nothing skipped. Still needed: '+left.slice(0,4).map(function(c){return escapeHTML(c.label);}).join(', ')+(left.length>4?' and '+(left.length-4)+' more':'')+'.</span></div>';
+ }catch(e){ return ''; }
+}
+function v35DailyGameInsert(type,L,d){
+ try{
+  dgEnsure(); if(!state.dailyGames.on) return L;
+  const key=localDateKey(d); if(key!==localDateKey()) return L; // only today shows the live block
+  const S=v35GameStatus(key,d); if(!S.earned||S.minutes<=0) return L;
+  const t=task('dailyGames','Video Game Time (Earned Today)','Recovery','6:00',S.minutes,{priority:2,instructions:['Earned: '+S.minutes+' minutes, because everything was done at '+state.dailyGames.minPct+'% or better.','Ask Dad to unlock the PlayStation or your phone for '+S.minutes+' minutes. Game time ends on time.']});
+  let i=L.findIndex(function(x){return x.id==='screenTime';});
+  if(i<0) i=L.findIndex(function(x){return x.id==='nightRoutine';}); if(i<0) return L;
+  L.splice(i+1,0,t); return L;
+ }catch(e){ return L; }
+}
+function dgBoxHTML(){
+ dgEnsure(); const D=state.dailyGames, S=v35GameStatus();
+ return '<p class="small">Jr earns game time on regular days only by finishing everything and getting about '+D.minPct+'% right: school, training, Footwork, Black History and Heritage tests. If anything is skipped, rushed or reopened, he does not earn it that day. It teaches him to demand more of himself.</p>'
+  +'<button class="full '+(D.on?'green':'')+'" onclick="state.dailyGames.on=!state.dailyGames.on;save();render()">'+(D.on?'Daily game time is ON, tap to turn off':'Daily game time is OFF, tap to turn on')+'</button>'
+  +'<div class="grid3" style="margin-top:10px"><div><div class="tiny">Needed % (90-95)</div><input type="number" min="70" max="100" value="'+D.minPct+'" onchange="state.dailyGames.minPct=Math.max(70,Math.min(100,Number(this.value)||92));save();render()"></div><div><div class="tiny">Minutes</div><input type="number" min="0" max="240" value="'+D.minutes+'" onchange="state.dailyGames.minutes=Math.max(0,Math.min(240,Number(this.value)||0));save();render()"></div><div><div class="tiny">Flawless bonus</div><input type="number" min="0" max="120" value="'+D.bonus+'" onchange="state.dailyGames.bonus=Math.max(0,Math.min(120,Number(this.value)||0));save();render()"></div></div>'
+  +'<p class="tiny">Flawless means every test was 100% and every school score was 95% or better.</p>'
+  +'<div class="label" style="margin-top:12px">Today</div>'+(S.applies?S.checks.map(function(c){ return '<div class="exRow"><b>'+(c.ok?'✅ ':'⬜ ')+escapeHTML(c.label)+'</b><div class="tiny">'+escapeHTML(c.detail)+'</div></div>'; }).join('')+'<div class="coachBubble" style="margin-top:8px"><strong>'+(S.earned?'Earned: '+S.minutes+' minutes':'Not earned yet')+'</strong></div>':'<p class="tiny">Today is not a regular school day, so the weekend game rules apply.</p>')
+  +'<button class="chip full" style="margin-top:8px" onclick="state.dailyGames.revoked[localDateKey()]=!state.dailyGames.revoked[localDateKey()];save();render()">'+(D.revoked[localDateKey()]?'Today is blocked by a parent, tap to allow':'Parent block today, tap to deny game time today')+'</button>'
+  +'<p class="tiny" style="margin-top:8px">The app tells him he earned it. You unlock the devices: iPhone Screen Time (Ask for More Time, Approve) and the PlayStation Family app (Change Playtime for Today).</p>';
+}
+
+
+/* =====================================================================
+   v36 HIPS AND MOBILITY — a daily guided stretching routine for Jr's
+   tight hips, groin, hamstrings and ankles. Timer per stretch.
+   ===================================================================== */
+function mobEnsure(){
+ if(!state.mob||typeof state.mob!=='object') state.mob={};
+ const M=state.mob;
+ if(typeof M.on!=='boolean') M.on=true;
+ if(!M.days||typeof M.days!=='object') M.days={};
+}
+const MOB_ROUTINE=[
+ {id:'breath',name:'Belly Breathing Reset',secs:45,sides:false,cue:'Lie on your back, knees bent, feet flat. Breathe in through your nose for 4 counts so your belly rises, out through your mouth for 6.',why:'Calms the body so tight muscles let go. You cannot stretch a muscle that is clenched.'},
+ {id:'ninety',name:'90/90 Hip Switches',secs:60,sides:false,cue:'Sit with both knees bent at 90 degrees, shins on the floor, knees to the left. Slowly rotate both knees to the right. Keep your chest tall. Smooth, no bouncing.',why:'Opens the hip rotators, the deep muscles that let a running back plant and cut.'},
+ {id:'flexor',name:'Half-Kneeling Hip Flexor Stretch',secs:45,sides:true,cue:'One knee down on a pad, other foot forward. Squeeze the glute of the back leg and tuck the tailbone under. Lean forward only a little. You should feel the front of the back hip stretch.',why:'Tight hip flexors from sitting shorten your stride and hold back your first step.'},
+ {id:'fig4',name:'Figure-4 Glute Stretch',secs:45,sides:true,cue:'On your back, cross one ankle over the other knee. Pull the bottom leg toward your chest until you feel the glute stretch. Keep your head down and relax.',why:'Loosens the glutes and the outside of the hip, which decide how far you can open up.'},
+ {id:'squat',name:'Deep Squat Hold',secs:60,sides:false,cue:'Feet a bit wider than shoulders, toes out. Sink down with heels flat. Press your elbows against your knees to push them out. Hold onto a post or door frame if you need to.',why:'The best test and fix for stiff hips and ankles. Aim to get lower each week.'},
+ {id:'frog',name:'Frog Stretch',secs:45,sides:false,cue:'On hands and knees, slide your knees wide with feet turned out, hips back toward your heels. Gentle rocking only. Stop if you feel any pinch in the hip.',why:'Stretches the inner thigh (groin), which limits side-to-side movement.'},
+ {id:'butter',name:'Butterfly Stretch',secs:40,sides:false,cue:'Sit tall, soles of the feet together. Let your knees fall toward the floor and press them gently with your elbows. Sit on a folded towel if your back rounds.',why:'Opens the inner hips and groin.'},
+ {id:'ham',name:'Hamstring Stretch With A Towel',secs:40,sides:true,cue:'On your back, loop a towel around one foot, straighten the leg up and pull it gently toward you. Keep the other leg flat and your head down.',why:'Tight hamstrings shorten your stride and can pull on the lower back.'},
+ {id:'cossack',name:'Cossack Squat Sways',secs:40,sides:false,cue:'Stand wide. Shift your weight to one side and sit down into that hip while the other leg stays straight with toes up. Slowly switch sides, smooth and controlled.',why:'Trains the exact side-to-side hip motion you use to cut.'},
+ {id:'ankle',name:'Ankle Rocks (Knee To Wall)',secs:30,sides:true,cue:'Face a wall, one foot about a hand-width from it. Drive the knee forward over the toes without lifting the heel. Move the foot back a little as it gets easy.',why:'Stiff ankles limit the squat and your ability to plant and push.'},
+ {id:'book',name:'Open-Book Rotations',secs:30,sides:true,cue:'Lie on your side, knees bent in front, arms straight out. Open the top arm up and back like a book, following your hand with your eyes. Keep your knees together.',why:'Frees the upper back so your hips and shoulders can turn together.'}
+];
+function mobSteps(){
+ const out=[];
+ MOB_ROUTINE.forEach(function(s){
+  if(s.sides){ ['Left side','Right side'].forEach(function(sd){ out.push({id:s.id+'_'+sd.charAt(0),name:s.name,side:sd,secs:s.secs,cue:s.cue,why:s.why}); }); }
+  else out.push({id:s.id,name:s.name,side:'',secs:s.secs,cue:s.cue,why:s.why});
+ });
+ return out;
+}
+function mobRec(key){
+ mobEnsure(); key=key||localDateKey(); let R=state.mob.days[key];
+ if(!R||typeof R!=='object') R=state.mob.days[key]={step:0,endAt:null,stepDone:false,rating:null,finished:false};
+ return R;
+}
+function mobTotalMin(){ return Math.round(mobSteps().reduce(function(a,s){return a+s.secs;},0)/60); }
+function mobStart(){ const R=mobRec(); const st=mobSteps()[R.step]; if(!st||R.endAt||R.stepDone) return; R.endAt=Date.now()+st.secs*1000; save(); render(); }
+function mobNext(){ const R=mobRec(); if(!R.stepDone) return; R.step++; R.stepDone=false; R.endAt=null; if(R.step>=mobSteps().length){ R.step=mobSteps().length; R.finished=true; } save(); render(); }
+function mobRate(n){ const R=mobRec(); if(!R.finished) return; R.rating=n; save(); render(); }
+function mobTick(){
+ try{
+  const R=(state.mob&&state.mob.days)?state.mob.days[localDateKey()]:null; if(!R||!R.endAt) return;
+  const left=Math.max(0,Math.ceil((R.endAt-Date.now())/1000));
+  const el=document.getElementById('mobClock'); if(el) el.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+  if(left<=0){ R.endAt=null; R.stepDone=true; save(); try{ if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){} render(); }
+ }catch(e){}
+}
+setInterval(mobTick,500);
+function v36MobTaskHTML(t){
+ mobEnsure(); const key=localDateKey(), R=mobRec(key), steps=mobSteps();
+ const intro='<div class="inner"><h3>🧘 Hips And Mobility</h3><p class="small">About '+mobTotalMin()+' minutes of guided stretches for tight hips, groin, hamstrings and ankles. Each stretch has its own timer. Go slow, breathe, stretch to a pull and never to pain.</p></div>';
+ if(t.status==='completed'){ return intro+'<div class="coachBubble"><strong>Done ✅</strong><p class="small">'+(R.rating?'Hips felt '+R.rating+' out of 5 today.':'Nice work.')+'</p></div>'+genericCompletionControlsHTML(t); }
+ if(t.status!=='inProgress') return intro+bulletsHTML(['Tap Start when you are on the floor with a pad or towel.','Each stretch has a timer. Wait for it to finish, then tap Next.','Tight spots take time. Doing this every day is what opens them up.'])+genericCompletionControlsHTML(t);
+ if(R.finished){
+  return intro+'<div class="inner"><h3>All '+steps.length+' stretches done</h3><p class="small">How open do your hips feel right now? 1 is very tight, 5 is wide open.</p><div class="row" style="gap:6px">'+[1,2,3,4,5].map(function(n){ return '<button class="'+(R.rating===n?'green':'gold')+'" style="flex:1" onclick="mobRate('+n+')">'+n+'</button>'; }).join('')+'</div></div>'+(R.rating?genericCompletionControlsHTML(t):'<p class="tiny">Pick a number to finish.</p>');
+ }
+ const st=steps[R.step], pct=Math.round(R.step/steps.length*100);
+ const left=R.endAt?Math.max(0,Math.ceil((R.endAt-Date.now())/1000)):st.secs;
+ return intro+'<div class="inner"><div class="lsProg"><span>Stretch '+(R.step+1)+' of '+steps.length+'</span><i><u style="width:'+pct+'%"></u></i></div>'
+  +'<h3 style="margin:8px 0 2px">'+escapeHTML(st.name)+'</h3>'+(st.side?'<div class="badge goldTxt">'+st.side+'</div>':'')
+  +'<div style="font-size:54px;font-weight:900;text-align:center;margin:10px 0" id="mobClock">'+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'</div>'
+  +'<p class="small"><b>How:</b> '+escapeHTML(st.cue)+'</p><p class="tiny"><b>Why:</b> '+escapeHTML(st.why)+'</p>'
+  +(R.stepDone?'<button class="green full" style="margin-top:8px" onclick="mobNext()">'+(R.step>=steps.length-1?'Finish':'Next stretch')+'</button>':(R.endAt?'<p class="tiny" style="text-align:center">Hold it. Breathe slowly.</p>':'<button class="gold full" style="margin-top:8px" onclick="mobStart()">Start timer ('+st.secs+' seconds)</button>'))
+  +'<p class="tiny" style="margin-top:8px">Stretch to a pull, never to pain. Sharp or pinching pain means stop and tell Dad.</p></div>';
+}
+function v36MobInsert(type,L){
+ mobEnsure(); if(!state.mob.on) return L;
+ const home=(type==='normalHome'||type==='homeDevelopment'), trainer=(type==='trainerDay'), wkend=(type==='saturday'||type==='sunday');
+ const mk=function(){ return task('mobility','Hips And Mobility','Training','6:00',14,{priority:2,completionType:'mobility',instructions:['Guided stretching for tight hips, groin, hamstrings and ankles. Every day.']}); };
+ if(trainer){ const i=L.findIndex(function(x){return x.id==='movement';}); if(i>=0){ L[i]=Object.assign(mk(),{start:L[i].start}); } return L; }
+ if(home){ const i=L.findIndex(function(x){return x.id==='movement';}); if(i>=0){ L.splice(i+1,0,mk()); } return L; }
+ if(wkend){ let i=L.findIndex(function(x){return x.id==='washDishesBreakfast';}); if(i<0) i=L.findIndex(function(x){return x.id==='breakfast'||x.id==='hygieneBreakfast';}); if(i>=0){ const t=mk(); t.start=L[i].start; L.splice(i+1,0,t); } return L; }
+ return L;
+}
+function mobBoxHTML(){
+ mobEnsure(); const M=state.mob; const keys=Object.keys(M.days).sort().reverse().slice(0,14);
+ const rated=keys.map(function(k){return M.days[k];}).filter(function(r){return r.rating;});
+ const avg=rated.length?Math.round(rated.reduce(function(a,r){return a+r.rating;},0)/rated.length*10)/10:null;
+ return '<p class="small">A daily guided routine (about '+mobTotalMin()+' minutes) for Jr\'s tight hips: 90/90 switches, hip flexors, figure-4, deep squat, frog, butterfly, hamstrings, Cossack sways, ankles and upper back. He rates how open his hips feel after each one.</p>'
+  +'<button class="full '+(M.on?'green':'')+'" onclick="state.mob.on=!state.mob.on;save();render()">'+(M.on?'Hips and mobility is ON, tap to turn off':'Hips and mobility is OFF, tap to turn on')+'</button>'
+  +'<div class="exRow" style="margin-top:8px"><b>His hip rating (1 tight to 5 open)</b><div class="tiny">'+(avg==null?'No ratings yet.':'Average '+avg+' over the last '+rated.length+' day'+(rated.length===1?'':'s')+'. '+keys.slice(0,10).map(function(k){ return k.slice(5)+': '+(M.days[k].rating||(M.days[k].finished?'-':'not done')); }).join(' · '))+'</div></div>'
+  +'<div class="label" style="margin-top:12px">The routine</div>'+MOB_ROUTINE.map(function(s,i){ return '<div class="exRow"><b>'+(i+1)+'. '+escapeHTML(s.name)+'</b><div class="tiny">'+s.secs+' seconds'+(s.sides?' each side':'')+'. '+escapeHTML(s.cue)+'</div></div>'; }).join('')
+  +'<p class="tiny" style="margin-top:10px">Real change in tight hips usually takes weeks of daily work. If he is not noticeably looser in 6 to 8 weeks, or he has pain (not just a stretch feeling), have a doctor or physical therapist look at his hips.</p>';
+}
+
+
+/* =====================================================================
+   v36 SPEED SCOREBOARD — the objective: faster feet, a faster first step,
+   stops on a dime. Test every 4 weeks (Footwork day 6 and gym test weeks).
+   ===================================================================== */
+const SPEED_METRICS=[
+ {id:'sp10',name:'10-yard sprint',unit:'s',better:'down',step:0.01},
+ {id:'sh',name:'5-10-5 shuttle',unit:'s',better:'down',step:0.01},
+ {id:'bj',name:'Broad jump',unit:'in',better:'up',step:1},
+ {id:'vj',name:'Vertical jump',unit:'in',better:'up',step:0.5},
+ {id:'stick',name:'Clean stick-the-stops (of 5)',unit:'',better:'up',step:1},
+ {id:'gate',name:'Clean cone-gate reps (of 5)',unit:'',better:'up',step:1}
+];
+function speedEnsure(){ if(!state.speed||typeof state.speed!=='object') state.speed={}; if(!state.speed.tests||typeof state.speed.tests!=='object') state.speed.tests={}; }
+function speedSave(){
+ speedEnsure(); const k=localDateKey(); const rec=state.speed.tests[k]||{}; let any=false;
+ SPEED_METRICS.forEach(function(m){ const el=document.getElementById('sb_'+m.id); const v=el&&el.value!==''?Number(el.value):null; if(v!=null&&isFinite(v)&&v>0){ rec[m.id]=v; any=true; } });
+ if(!any){ alert('Type at least one number from today.'); return; }
+ state.speed.tests[k]=rec; save(); render();
+}
+function speedSeries(id){ speedEnsure(); return Object.keys(state.speed.tests).sort().map(function(k){ return {k:k,v:state.speed.tests[k][id]}; }).filter(function(x){return x.v!=null;}); }
+function speedChange(m){
+ const s=speedSeries(m.id); if(s.length<2) return null;
+ const base=s[0].v, last=s[s.length-1].v;
+ const pct=m.better==='down'?(base-last)/base*100:(last-base)/base*100;
+ return {base:base,last:last,pct:Math.round(pct*10)/10,n:s.length};
+}
+function v36SpeedBoardHTML(){
+ speedEnsure(); const cur=state.speed.tests[localDateKey()]||{};
+ const rows=SPEED_METRICS.map(function(m){
+  const ch=speedChange(m), s=speedSeries(m.id);
+  const line=s.length?(s.length===1?'Baseline '+s[0].v+' '+m.unit:'Baseline '+ch.base+' → latest '+ch.last+' '+m.unit+' ('+(ch.pct>=0?'+':'')+ch.pct+'% '+(ch.pct>=0?'better':'worse')+')'):'No number yet';
+  return '<div class="row" style="gap:6px;align-items:center;margin-top:6px"><div style="flex:1"><div class="small"><b>'+m.name+'</b></div><div class="tiny">'+line+'</div></div><input id="sb_'+m.id+'" type="number" step="'+m.step+'" style="width:84px" placeholder="today" value="'+(cur[m.id]||'')+'"></div>';
+ }).join('');
+ return '<details class="clean"><summary>⏱ Speed scoreboard (our objective)</summary><div class="detailBody">'
+  +'<p class="small"><b>Objective:</b> a faster first step, quicker side-to-side feet, and stopping on a dime so you can go north and south again. We measure it every 4 weeks and your only competition is your last number. Beat your baseline every test.</p>'
+  +'<p class="tiny">What moves these numbers: sharper stops and cuts (Footwork), stronger glutes and hamstrings and power (gym), open hips (daily mobility), lean muscle (food), and sleep.</p>'
+  +rows+'<button class="green full" style="margin-top:10px" onclick="speedSave()">Save today\'s numbers</button>'
+  +'<p class="tiny" style="margin-top:6px">Test on Footwork day 6 or on gym test weeks (1, 4, 8, 12). Same surface, same shoes, fully warmed up, best of 3 tries.</p></div></details>';
+}
+function speedBoxHTML(){ return '<p class="small">The scoreboard tracks the objective: faster foot speed. Jr logs his numbers every 4 weeks inside the Footwork screen. Here is where he stands.</p>'+SPEED_METRICS.map(function(m){ const ch=speedChange(m), s=speedSeries(m.id); return '<div class="exRow"><b>'+m.name+'</b><div class="tiny">'+(s.length?(s.length===1?'Baseline '+s[0].v+' '+m.unit:'Baseline '+ch.base+' → latest '+ch.last+' '+m.unit+' ('+(ch.pct>=0?'+':'')+ch.pct+'%)'):'No number yet')+'</div></div>'; }).join('')+'<p class="tiny" style="margin-top:8px">Fast feet are earned, so a number can go backward on a bad day or a growth spurt. Look at the trend over 8 to 12 weeks.</p>'; }
+
+
+try{ v35Ensure(); }catch(e){ console.error(e); }
+/* ==V35-END== */
 
 boot();
 </script>
