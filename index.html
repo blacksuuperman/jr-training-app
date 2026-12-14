@@ -497,7 +497,7 @@ const DAYS_TOTAL=30;
 // must survive every future update instead of getting wiped. Any new state
 // field a future round adds gets backfilled by an explicit migration line
 // below (state.x = state.x || ...) instead of relying on a full reset.
-const BUILD_VERSION='v36-hips-protein-speed';
+const BUILD_VERSION='v37-rest-clock-3d-film';
 const FORCE_RESET_ON_UPDATE=false;
 const baseWeight=0;
 
@@ -5994,6 +5994,7 @@ function render(){
  try{ evoAfterRender(); }catch(err){ console.error('evoAfterRender',err); }
  try{ v32Fit(); }catch(err){}
  try{ v33Nav(); }catch(err){}
+ try{ v37AfterRender(); }catch(err){ console.error('v37',err); }
 }
 function toggleMusic(){
  state.musicOpen=!state.musicOpen;save();
@@ -6206,7 +6207,7 @@ function registerExercise(uid,name,video,restSec,workSec){ exerciseIndex[uid]={n
 function flushMediaBoxes(){ const uids=pendingMediaUids; pendingMediaUids=[]; uids.forEach(uid=>renderMediaBox(uid)); }
 function timerButtonHTML(uid){
  const info=exerciseIndex[uid]||{};
- if(info.restSec)return `<button onclick="startRestTimer('${uid}')">⏱ Rest (${info.restSec}s)</button>`;
+ if(info.restSec)return v37RestBtn(uid);
  if(info.workSec)return `<button onclick="startWorkTimer('${uid}')">⏱ Go (${info.workSec}s)</button>`;
  return `<button onclick="startStopwatch('${uid}')">⏱ Time It</button>`;
 }
@@ -6385,15 +6386,14 @@ function guidedNext(type){
 function guidedNextWithRest(type){
  const list=guidedList(type), g=guided[type], e=list[g.idx];
  if(g.idx>=list.length-1)return;
- const restSec=parseSeconds(e.rest);
- if(restSec){ startTimer(restSec,e.name,'Rest — next drill loads at zero',()=>guidedNext(type)); }
- else { guidedNext(type); }
+ guidedNext(type);
 }
 function renderGuidedCard(type,list){
  list=list||guidedList(type);
  const g=guided[type], e=list[g.idx];
  const cardHtml=type==='touches'?renderTouch(e,g.idx):renderExercise(e,g.idx,type);
  const isLast=g.idx>=list.length-1;
+ try{ v37RestCtxSet(type,e,g.idx); }catch(err){}
  const dots=list.map((_,i)=>`<span class="guidedDot ${i<g.idx?'done':''} ${i===g.idx?'now':''}" onclick="jumpGuided('${type}',${i})" title="Drill ${i+1}"></span>`).join('');
  return `<div class="guidedWrap">
   <div class="guidedTop"><span class="small">Drill ${g.idx+1} of ${list.length}</span></div>
@@ -7273,7 +7273,7 @@ function renderFootballField(fieldState, opts){
 
 /* ---- "Watch it play out": animated replay of the right answer ---- */
 let frAnimToken=0;
-function frRunPlayOut(){
+function frRunPlayOut2D(){
  const root=document.getElementById('frPlayBox');
  if(!root) return;
  const nodes=[].slice.call(root.querySelectorAll('[data-pts]'));
@@ -7317,7 +7317,7 @@ function frTogglePlay(){
 function frPlayBoxHTML(sc){
  const fsx=Object.assign({}, sc.fieldState, { showGaps:false, highlight:null, note:null, showTech:false });
  return `<div class="frPlay" id="frPlayBox">
-  ${renderFootballField(fsx,{ playOut:sc.playOut })}
+  ${v37Field(fsx,{ playOut:sc.playOut })}
   <div class="frNote" style="margin-top:2px">🎬 ${sc.playOut.caption}</div>
   <div class="tiny" style="margin-top:6px"><span style="color:#facc15">●</span> ball carrier / QB &nbsp; <span style="color:#94a3b8">●</span> blocker &nbsp; <span style="color:#f87171">●</span> rusher &nbsp; <span style="color:#60a5fa">●</span> route &nbsp; <span style="color:#fb923c">●</span> coverage / pursuit</div>
   <button class="chip full" style="margin-top:8px" onclick="frRunPlayOut()">↻ Replay</button>
@@ -7346,10 +7346,10 @@ function frDemoHTML(concept){
  return `<div class="frDemo" id="frDemo" data-demo="${d.id}" data-scene="${sc.id}" data-key="${key}">
   <div class="frDemoHead">🎬 Watch it live: ${d.title}</div>
   ${tabs}
-  ${renderFootballField(fsx,{ playOut:po, keyIds:sc.keys, viewBox:'0 7 100 68' })}
+  ${v37Field(fsx,{ playOut:po, keyIds:sc.keys, viewBox:'0 7 100 68' })}
   <div class="frDemoCap" id="frDemoCap" aria-live="polite"></div>
   <input type="range" id="frDemoSlider" class="frDemoSlider" min="0" max="1000" value="0" aria-label="Scrub through the play" oninput="frDemoScrub(this.value)">
-  <div class="frDemoBtns"><button class="chip" onclick="frDemoRestart()">⏮ Restart</button><button class="chip active" id="frDemoPlayBtn" onclick="frDemoToggle()">▶ Play</button></div>
+  <div class="frDemoBtns"><button class="chip" onclick="v37ToggleView()">${v37View3D()?'📋 Flat board':'🎥 3D view'}</button><button class="chip" onclick="frDemoRestart()">⏮ Restart</button><button class="chip active" id="frDemoPlayBtn" onclick="frDemoToggle()">▶ Play</button></div>
   <div class="tiny" style="margin-top:6px"><span style="color:#facc15">◌</span> gold ring = the player you KEY on &nbsp; <span style="color:#94a3b8">●</span> block &nbsp; <span style="color:#f87171">●</span> rush &nbsp; <span style="color:#fb923c">●</span> drop / pursuit &nbsp; <span style="color:#60a5fa">●</span> route &nbsp; <span style="color:#facc15">●</span> ball carrier</div>
   <div class="tiny" style="margin-top:4px">Drag the slider to freeze the play at any moment. Simplified teaching animation: teams and coaches vary on exact footwork.</div>
  </div>`;
@@ -7357,7 +7357,7 @@ function frDemoHTML(concept){
 function frDemoPick(concept, sceneId){
  frDemoSel[concept]=sceneId; frDemoPlayedKey=null; frDemoToken++; frDemoPlaying=false; render();
 }
-function frDemoApply(f){
+function frDemoApply2D(f){
  const cur=frDemoCurrent(); if(!cur) return;
  f=Math.max(0,Math.min(1,f));
  frDemoProg[cur.key]=f;
@@ -8915,6 +8915,7 @@ function renderParent(){
    ['pcterms','📋','Play-call terms',Object.keys(state.pcTerms).length?Object.keys(state.pcTerms).length+' edited':'cheat-sheet wording'],
    ['hype','🔥','Game Day Mode',seasonOn()?((state.hype.on?'on':'off')+' · hype, drive, highlights'):'off-season (greyed out)'],
    ['season','🏈','Season & training time',(seasonOn()?'football season ON':'off-season')+' · training question '+(state.trainAsk.on?'on':'off')],
+   ['v37','🔔','Reminders & film room',(function(){ try{ return v37State().popsOn?'on':'off'; }catch(e){ return ''; } })()],
    ['mobility','🧘','Hips & mobility',(function(){ try{ mobEnsure(); const R=state.mob.days[localDateKey()]; return state.mob.on?(R&&R.finished?'done today':'daily routine'):'off'; }catch(e){ return 'daily'; } })()],
    ['speed','⏱','Speed scoreboard',(function(){ try{ const ch=speedChange(SPEED_METRICS[1]); return ch?('5-10-5 '+(ch.pct>=0?'+':'')+ch.pct+'%'):'log baseline'; }catch(e){ return 'objective'; } })()],
    ['gym','🏋️','Gym program',(function(){ gymEnsure(); return state.gym.on?('week '+gymCycleWeek()+' of 12 · '+gymPhaseFor(gymCycleWeek()).name):'off'; })()],
@@ -8929,9 +8930,10 @@ function renderParent(){
   el.innerHTML=top+'<p class="small">Pick a box. Everything is its own small section so nothing is overwhelming.</p><div class="parentTiles">'+tiles.map(t=>'<button class="pTile" onclick="openParentBox(\''+t[0]+'\')"><span class="pIcon">'+t[1]+'</span><b>'+t[2]+'</b><small>'+t[3]+'</small></button>').join('')+'</div>';
   return;
  }
- const titles={mobility:'🧘 Hips & mobility',speed:'⏱ Speed scoreboard',dgames:'🎮 Daily game time',gym:'🏋️ Gym program',nutri2:'🥣 Nutrition plan',heritage:'🌍 Heritage & Friday review',season:'🏈 Season & training time',extra:'🚀 Extra Mile & jobs',integ:'🛡 Integrity',hype:'🔥 Game Day Mode',supp:'💊 Vitamins & supplements',lessons:'📚 Daily lessons',points:'⭐ Bonus points',rewards:'🎁 Rewards shop',answers:'📝 Answers & training log',locked:'📹 Locked In videos',pcterms:'📋 Play-call terms',games:'🏈 Games to watch',grades:'📊 Grades by day',cards:'🗂 Card review',part:'🎯 Participation',comments:'💬 Comments',checkins:'🔍 Check-ins waiting',sync:'📲 Sync to phones',logs:'📜 Strikes & saved logs',settings:'⚙️ App settings'};
+ const titles={v37:'🔔 Reminders & film room',mobility:'🧘 Hips & mobility',speed:'⏱ Speed scoreboard',dgames:'🎮 Daily game time',gym:'🏋️ Gym program',nutri2:'🥣 Nutrition plan',heritage:'🌍 Heritage & Friday review',season:'🏈 Season & training time',extra:'🚀 Extra Mile & jobs',integ:'🛡 Integrity',hype:'🔥 Game Day Mode',supp:'💊 Vitamins & supplements',lessons:'📚 Daily lessons',points:'⭐ Bonus points',rewards:'🎁 Rewards shop',answers:'📝 Answers & training log',locked:'📹 Locked In videos',pcterms:'📋 Play-call terms',games:'🏈 Games to watch',grades:'📊 Grades by day',cards:'🗂 Card review',part:'🎯 Participation',comments:'💬 Comments',checkins:'🔍 Check-ins waiting',sync:'📲 Sync to phones',logs:'📜 Strikes & saved logs',settings:'⚙️ App settings'};
  let body='';
- if(parentBox==='mobility') body=mobBoxHTML();
+ if(parentBox==='v37') body=v37BoxHTML();
+ else if(parentBox==='mobility') body=mobBoxHTML();
  else if(parentBox==='speed') body=speedBoxHTML();
  else if(parentBox==='gym') body=gymBoxHTML();
  else if(parentBox==='dgames') body=dgBoxHTML();
@@ -9059,6 +9061,10 @@ function tutSteps(){
    '<p>Your grade is made of five parts: Mom and Dad\'s nightly grade <b>40%</b>, on-time cards <b>15%</b>, Film Study <b>10%</b>, food logging <b>10%</b>, and <b>Footwork 25%</b>. Skipping the morning costs you.</p>'
    +'<p>Letter grades: <b>A is 90% or more</b>, B is 70%, C is 50%, D is 30%.</p>'
    +'<p><b>Game time:</b> to earn it on a school day you need about <b>92%</b> on everything with nothing skipped or rushed. <b>Friday tests:</b> 85% or better earns bonus points. Demand the best from yourself.</p>'}
+  ,{icon:'⏱',title:'Rest clock, 3D film and reminders',html:
+   '<p>At the start of Footwork and each workout you choose whether to use the <b>rest clock</b>. It floats on your screen. You start it, stop it and reset it, and it shows the rest the drill calls for next to how long you really took. It never starts by itself.</p>'
+   +'<p>The Film Room demos now play in a <b>3D game-style view</b> with a camera that follows the ball. You can switch back to the flat coach board.</p>'
+   +'<p>A few times a day a short reminder pops up. Tap it and it goes away. They are here to keep you hungry, sharp and proud of who you are.</p>'}
  ];
 }
 function tutorialOpen(i){ tutIdx=Math.max(0,Math.min(tutSteps().length-1,i||0)); tutorialRender(); }
@@ -9073,7 +9079,7 @@ function tutorialRender(){
   +'<div class="tutBtns">'+(tutIdx>0?'<button class="tutBack" onclick="tutorialOpen('+(tutIdx-1)+')">Back</button>':'<span></span>')
   +(tutIdx<n-1?'<button class="gold" onclick="tutorialOpen('+(tutIdx+1)+')">Next</button>':'<button class="green" onclick="tutorialClose()">Got it</button>')+'</div></div></div>';
 }
-const TUT_VER=36, TUT_NEW_FROM=18; // v26 added steps 7+, v28 added the vitamin/flexible-day step
+const TUT_VER=37, TUT_NEW_FROM=22; // v26 added steps 7+, v28 added the vitamin/flexible-day step
 function tutorialClose(){ tutIdx=-1; tutorialRender(); if(!state.tutorialSeen||state.tutorialVer<TUT_VER){ state.tutorialSeen=true; state.tutorialVer=TUT_VER; save(); } }
 function tutorialMaybeAuto(){
  if(tutIdx>=0||!appEntered||!state.onboarded) return;
@@ -11468,12 +11474,12 @@ function v35GymTaskHTML(t){
  const rows=day.items.map(function(i){
   const id=L+'_'+i.id, r=log[id]||{}, last=gymLast(i.id,L,key), sets=gymSets(i,wk);
   return '<div class="exRow" style="margin-top:8px"><div class="row" style="justify-content:space-between;gap:8px"><b>'+i.id+'. '+i.name+'</b><span class="badge '+(r.done?'good':'')+'">'+sets+' x '+i.reps+'</span></div>'
-   +'<div class="tiny">Rest '+i.rest+'</div><div class="tiny">'+i.cue+'</div>'
+   +'<div class="tiny">Rest '+i.rest+'</div>'+v37GymBtn(i)+'<div class="tiny">'+i.cue+'</div>'
    +(i.clean?'<div class="tiny" style="color:#fbbf24">This phase: '+ph.clean+'</div>':'')
    +(last?'<div class="tiny">Last time: '+(last.w||'?')+' lb x '+(last.r||'?')+'</div>':'')
    +'<div class="row" style="gap:6px;margin-top:6px;align-items:center"><input style="width:78px" type="number" inputmode="decimal" placeholder="lb" value="'+(r.w||'')+'" onchange="gymSetField(\''+key+'\',\''+id+'\',\'w\',this.value)"><input style="width:78px" placeholder="reps" value="'+(r.r||'')+'" onchange="gymSetField(\''+key+'\',\''+id+'\',\'r\',this.value)"><button class="'+(r.done?'green':'gold')+'" style="flex:1" onclick="gymToggle(\''+key+'\',\''+id+'\')">'+(r.done?'Done ✓':'Mark done')+'</button></div></div>';
  }).join('');
- return '<div class="inner"><h3>🏋️ '+day.title+'</h3>'
+ return '<div class="inner"><span id="v37GymMark"></span>'+v37GymPromptHTML()+'<h3>🏋️ '+day.title+'</h3>'
   +'<p class="small">Week '+wk+' of 12 · '+ph.name+' phase · effort about RPE '+ph.rpe+(light?' · <b>lighter week, sets are cut by about a third</b>':'')+'</p>'
   +'<p class="tiny">'+ph.note+'</p>'
   +(G_coachNote()?'<div class="coachBubble"><strong>Coach says</strong><p class="small">'+G_coachNote()+'</p></div>':'')
@@ -12104,6 +12110,489 @@ function v36SpeedBoardHTML(){
   +'<p class="tiny" style="margin-top:6px">Test on Footwork day 6 or on gym test weeks (1, 4, 8, 12). Same surface, same shoes, fully warmed up, best of 3 tries.</p></div></details>';
 }
 function speedBoxHTML(){ return '<p class="small">The scoreboard tracks the objective: faster foot speed. Jr logs his numbers every 4 weeks inside the Footwork screen. Here is where he stands.</p>'+SPEED_METRICS.map(function(m){ const ch=speedChange(m), s=speedSeries(m.id); return '<div class="exRow"><b>'+m.name+'</b><div class="tiny">'+(s.length?(s.length===1?'Baseline '+s[0].v+' '+m.unit:'Baseline '+ch.base+' → latest '+ch.last+' '+m.unit+' ('+(ch.pct>=0?'+':'')+ch.pct+'%)'):'No number yet')+'</div></div>'; }).join('')+'<p class="tiny" style="margin-top:8px">Fast feet are earned, so a number can go backward on a bad day or a growth spurt. Look at the trend over 8 to 12 weeks.</p>'; }
+
+
+/* =====================================================================
+   V37: floating rest clock, 3D Film Room demos, tap-away motivation pop-ups
+   ===================================================================== */
+function v37State(){
+ if(!state.v37||typeof state.v37!=='object') state.v37={};
+ const V=state.v37;
+ if(!V.rest||typeof V.rest!=='object') V.rest={};
+ if(!V.pop||typeof V.pop!=='object') V.pop={};
+ if(!Array.isArray(V.pop.used)) V.pop.used=[];
+ if(!V.pop.shown||typeof V.pop.shown!=='object') V.pop.shown={};
+ if(typeof V.popsOn==='undefined') V.popsOn=true;
+ if(typeof V.view3d==='undefined') V.view3d=true;
+ return V;
+}
+
+/* ---------------- 1. REST CLOCK ---------------- */
+const V37C={ ctx:null, ctxKey:'', pending:null, target:60, name:'Rest', running:false, t0:0, acc:0, tick:null, mini:false, beeped:false, gymTarget:90 };
+function v37Pref(k){
+ const V=v37State(), d=localDateKey();
+ if(V.rest.date!==d) V.rest={date:d};
+ return V.rest[k]||'';
+}
+function v37SetPref(k,v){
+ const V=v37State(), d=localDateKey();
+ if(V.rest.date!==d) V.rest={date:d};
+ V.rest[k]=v;
+ if(v!=='on'){ v37RestPause(); V37C.ctx=null; V37C.ctxKey=''; }
+ save(); render();
+}
+function v37RestPromptHTML(type,title){
+ return '<div class="questionCard" style="margin:0 0 10px"><div class="qCount">Before you start</div><div class="qText">⏱ Use the rest clock for '+title+' today?</div></div>'
+  +'<div class="grid"><button class="gold" onclick="v37SetPref(\''+type+'\',\'on\')">⏱ Yes, float the clock</button><button class="blue" onclick="v37SetPref(\''+type+'\',\'off\')">No, I will keep time</button></div>'
+  +'<p class="tiny" style="text-align:center;margin-top:8px">The clock floats on your screen. You start it, stop it and reset it. It shows how much rest the drill calls for and how long you are really taking. Nothing starts by itself.</p>';
+}
+function v37GymPromptHTML(){
+ const p=v37Pref('gym');
+ if(p==='on') return '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><span class="badge good">⏱ Rest clock on</span><button style="min-height:30px;padding:5px 10px;font-size:11px" onclick="v37SetPref(\'gym\',\'\')">Change</button></div>';
+ if(p==='off') return '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><span class="badge">⏱ Rest clock off</span><button style="min-height:30px;padding:5px 10px;font-size:11px" onclick="v37SetPref(\'gym\',\'\')">Change</button></div>';
+ return '<div class="questionCard" style="margin:0 0 8px"><div class="qCount">Before you lift</div><div class="qText">⏱ Use the rest clock today?</div></div><div class="grid" style="margin-bottom:8px"><button class="gold" onclick="v37SetPref(\'gym\',\'on\')">⏱ Yes</button><button class="blue" onclick="v37SetPref(\'gym\',\'off\')">No</button></div>';
+}
+function v37GymBtn(i){
+ if(v37Pref('gym')!=='on') return '';
+ const s=parseSeconds(i.rest)||90;
+ return '<div style="margin-top:4px"><button class="chip" onclick="v37GymRest('+s+',\''+String(i.id).replace(/[^A-Za-z0-9]/g,'')+'\')">⏱ Set clock to '+fmtClock(s)+'</button></div>';
+}
+function v37GymRest(sec,id){
+ V37C.gymTarget=sec; V37C.target=sec; V37C.name=(id||'Gym')+' rest'; V37C.ctxKey='gym:'+(id||'');
+ v37RestReset(); v37RestExpand();
+}
+function v37RestBtn(uid){
+ const type=String(uid).split('_')[0];
+ if(v37Pref(type)!=='on') return '';
+ return '<button onclick="v37RestGo()">⏱ Start rest clock</button>';
+}
+function v37RestGo(){ v37RestExpand(); v37RestReset(); v37RestToggle(); }
+function v37RestCtxSet(type,e,idx){
+ V37C.pending={ key:type+'|'+idx+'|'+(e&&e.id), name:(e&&e.name)||'Rest', sec:e?parseSeconds(e.rest):null };
+}
+function v37ClockMs(){ return V37C.acc+(V37C.running?(Date.now()-V37C.t0):0); }
+function v37Cl(s){ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+function v37RestEl(){
+ let el=document.getElementById('v37Rest');
+ if(el) return el;
+ el=document.createElement('div'); el.id='v37Rest'; el.className='v37Rest hidden';
+ el.innerHTML='<div class="v37RHead"><span id="v37RName">Rest</span><button id="v37RMini" aria-label="Shrink" onclick="v37RestMini()">–</button></div>'
+  +'<div class="v37RTime" id="v37RTime" onclick="v37RestMini()">0:00</div>'
+  +'<div class="v37RSub" id="v37RSub">Target 1:00</div>'
+  +'<div class="v37RBar"><i id="v37RBar"></i></div>'
+  +'<div class="v37RBtns"><button id="v37RGo" onclick="v37RestToggle()">▶ Start</button><button onclick="v37RestReset()">↺ Reset</button></div>'
+  +'<div class="v37RPre">'+[30,45,60,90,120,180].map(function(s){ return '<button onclick="v37RestTarget('+s+')" data-s="'+s+'">'+(s<60?s+'s':(s/60)+'m')+'</button>'; }).join('')+'</div>';
+ document.body.appendChild(el);
+ return el;
+}
+function v37RestPaint(){
+ const el=document.getElementById('v37Rest'); if(!el) return;
+ const sec=Math.floor(v37ClockMs()/1000), tg=V37C.target, over=sec-tg;
+ el.classList.toggle('mini',!!V37C.mini);
+ el.classList.toggle('ready',sec>=tg && sec>0);
+ el.classList.toggle('late',over>=30);
+ document.getElementById('v37RName').textContent=V37C.name||'Rest';
+ document.getElementById('v37RTime').textContent=v37Cl(sec);
+ let sub='Target '+v37Cl(tg);
+ if(sec>0 && over<0) sub+=' · '+v37Cl(-over)+' left';
+ else if(sec>0 && over>=0) sub=over<30?'✅ Ready · +'+v37Cl(over)+' over target':'⚠️ Go! +'+v37Cl(over)+' over target';
+ document.getElementById('v37RSub').textContent=sub;
+ document.getElementById('v37RBar').style.width=Math.max(0,Math.min(100,Math.round(sec/Math.max(1,tg)*100)))+'%';
+ document.getElementById('v37RGo').textContent=V37C.running?'⏸ Stop':(sec>0?'▶ Resume':'▶ Start');
+ [].slice.call(el.querySelectorAll('.v37RPre button')).forEach(function(b){ b.classList.toggle('on',Number(b.getAttribute('data-s'))===tg); });
+}
+function v37RestTickFn(){
+ const sec=Math.floor(v37ClockMs()/1000);
+ if(!V37C.beeped && sec>=V37C.target){ V37C.beeped=true; try{ beep(2); buzz([180,80,180]); }catch(e){} }
+ v37RestPaint();
+}
+function v37RestToggle(){
+ if(V37C.running){ v37RestPause(); return; }
+ V37C.running=true; V37C.t0=Date.now();
+ if(!V37C.tick) V37C.tick=setInterval(v37RestTickFn,250);
+ try{ ensureAudio(); }catch(e){}
+ v37RestPaint();
+}
+function v37RestPause(){
+ if(V37C.running){ V37C.acc+=Date.now()-V37C.t0; V37C.running=false; }
+ if(V37C.tick){ clearInterval(V37C.tick); V37C.tick=null; }
+ v37RestPaint();
+}
+function v37RestReset(){
+ V37C.running=false; V37C.acc=0; V37C.t0=0; V37C.beeped=false;
+ if(V37C.tick){ clearInterval(V37C.tick); V37C.tick=null; }
+ v37RestPaint();
+}
+function v37RestTarget(s){ V37C.target=s; if(V37C.ctx==='gym') V37C.gymTarget=s; V37C.beeped=v37ClockMs()/1000>=s; v37RestPaint(); }
+function v37RestMini(){ V37C.mini=!V37C.mini; v37RestPaint(); }
+function v37RestExpand(){ V37C.mini=false; v37RestPaint(); }
+function v37SyncFloat(){
+ const scr=state.screen; let ctx=null;
+ if(scr==='morning'||scr==='strength'||scr==='touches'){
+  if(v37Pref(scr)==='on' && document.querySelector('#screen_'+scr+' .guidedWrap')) ctx=scr;
+ } else if(document.querySelector('.screen.active #v37GymMark') && v37Pref('gym')==='on') ctx='gym';
+ const el=v37RestEl();
+ if(!ctx){ if(V37C.ctx){ v37RestPause(); } V37C.ctx=null; el.classList.add('hidden'); return; }
+ if(ctx!==V37C.ctx){ V37C.ctx=ctx; V37C.ctxKey=''; }
+ if(ctx==='gym'){
+  if(V37C.ctxKey.indexOf('gym')!==0){ V37C.ctxKey='gym'; V37C.target=V37C.gymTarget||90; V37C.name='Gym rest'; v37RestReset(); }
+ } else if(V37C.pending && V37C.pending.key!==V37C.ctxKey){
+  V37C.ctxKey=V37C.pending.key; V37C.name=V37C.pending.name; V37C.target=V37C.pending.sec||45; v37RestReset();
+ }
+ el.classList.remove('hidden'); v37RestPaint();
+}
+function v37PromptGuarded(){
+ // Footwork / workouts ask first. Nothing else changes until he answers.
+ const names={morning:'Footwork',strength:'your workout',touches:'Football Touches'};
+ const scr=state.screen;
+ if(!names[scr]) return;
+ if(typeof soloPartnerFor==='function' && !soloPartnerFor(scr)) return;
+ if(v37Pref(scr)) return;
+ const el=document.getElementById('screen_'+scr); if(!el) return;
+ el.innerHTML=v37RestPromptHTML(scr,names[scr]);
+}
+
+/* ---------------- 2. 3D FILM ROOM ---------------- */
+const V37P={ y0:8, y1:76, hor:17, bot:75, k:0.62, K:1.08 };
+function v37View3D(){ return v37State().view3d!==false; }
+function v37ToggleView(){
+ const V=v37State(); V.view3d=!v37View3D(); save();
+ frDemoPlayedKey=null; frDemoToken++; frDemoPlaying=false; render();
+}
+function v37Proj(x,y){
+ let t=(y-V37P.y0)/(V37P.y1-V37P.y0); t=Math.max(-0.3,Math.min(1.2,t));
+ const s0=1/(1+V37P.k), s=1/(1+V37P.k*(1-t)), u=(s-s0)/(1-s0);
+ return { x:50+(x-50)*s, y:V37P.hor+(V37P.bot-V37P.hor)*u, s:s };
+}
+function v37Field(fsx,opts){ return v37View3D()?v37Field3D(fsx,opts):renderFootballField(fsx,opts); }
+function v37Rng(seed){ let a=seed>>>0; return function(){ a=(a*1664525+1013904223)>>>0; return a/4294967296; }; }
+function v37Poly(pts){ return pts.map(function(p){ return p[0].toFixed(2)+','+p[1].toFixed(2); }).join(' '); }
+function v37SpriteHTML(p,o){
+ const off=(p.group==='OL'||p.group==='skill');
+ const fill=p.group==='OL'?'#64748b':p.group==='skill'?'#3b82f6':(p.group==='DL'||p.group==='LB')?'#ef4444':'#f97316';
+ const pants=off?'#e5e7eb':'#1f2937';
+ const lab=String(p.label||''), fs=lab.length>3?1.7:2.3;
+ const P=v37Proj(p.x,p.y), sc=(P.s*V37P.K).toFixed(3);
+ const key=o.keyIds.indexOf(p.id)!==-1;
+ const ring=key?'<ellipse cx="0" cy="0.4" rx="5.4" ry="1.9" fill="rgba(250,204,21,0.16)" stroke="#facc15" stroke-width="0.55" stroke-dasharray="1.6,1.1"><animate attributeName="rx" values="5;6.4;5" dur="1.3s" repeatCount="indefinite"/><animate attributeName="ry" values="1.7;2.2;1.7" dur="1.3s" repeatCount="indefinite"/></ellipse>':'';
+ const mask=off?'':'<path d="M-1.5,-8.4 L1.5,-8.4 M-1.6,-7.7 L1.6,-7.7 M-1.2,-7 L1.2,-7" stroke="#e5e7eb" stroke-width="0.35" fill="none" stroke-linecap="round"/>';
+ const nub=key?'<path class="v37chev" d="M-1.6,-14.4 L0,-12.6 L1.6,-14.4 Z" fill="#facc15" stroke="#7c5a00" stroke-width="0.2"><animateTransform attributeName="transform" type="translate" values="0,0;0,-0.9;0,0" dur="1.1s" repeatCount="indefinite"/></path>':'';
+ const anim=o.mv?' id="frp_'+p.id+'" data-delay="'+(o.mv.delay||0)+'" data-pts="'+[[p.x,p.y]].concat(o.mv.to||[]).map(function(q){ return q[0]+','+q[1]; }).join(';')+'"':'';
+ return '<g class="v37pl"'+anim+' data-sy="'+P.y.toFixed(2)+'" data-ks="'+V37P.K+'" transform="translate('+P.x.toFixed(2)+','+P.y.toFixed(2)+') scale('+sc+')">'
+  +ring+'<ellipse cx="0" cy="0.3" rx="3.5" ry="1.15" fill="rgba(0,0,0,0.42)"/>'
+  +'<g class="bob">'
+  +'<rect x="-2" y="-3.6" width="1.6" height="3.5" rx="0.7" fill="'+pants+'"/><rect x="0.4" y="-3.6" width="1.6" height="3.5" rx="0.7" fill="'+pants+'"/>'
+  +'<rect x="-2.1" y="-0.7" width="1.8" height="0.8" rx="0.4" fill="#0b0b0b"/><rect x="0.3" y="-0.7" width="1.8" height="0.8" rx="0.4" fill="#0b0b0b"/>'
+  +'<path d="M-3.1,-5.4 Q-3.2,-7.6 -1.2,-7.8 L1.2,-7.8 Q3.2,-7.6 3.1,-5.4 L2.5,-3.2 L-2.5,-3.2 Z" fill="'+fill+'" stroke="rgba(0,0,0,0.45)" stroke-width="0.25"/>'
+  +'<path d="M-3.1,-5.4 Q-3.2,-7.6 -1.2,-7.8 L-0.2,-7.8 Q-1.8,-6.5 -1.8,-3.2 L-2.5,-3.2 Z" fill="rgba(255,255,255,0.14)"/>'
+  +'<text x="0" y="-4.6" font-size="'+fs+'" fill="#fff" text-anchor="middle" font-weight="800" stroke="rgba(0,0,0,0.5)" stroke-width="0.12">'+escapeHTML(lab)+'</text>'
+  +'<circle cx="0" cy="-9.4" r="2.1" fill="'+fill+'" stroke="rgba(0,0,0,0.55)" stroke-width="0.25"/>'
+  +'<ellipse cx="-0.7" cy="-10.2" rx="0.9" ry="0.55" fill="rgba(255,255,255,0.45)"/>'
+  +mask+nub
+  +'</g></g>';
+}
+function v37Field3D(fieldState,opts){
+ opts=opts||{};
+ const fsx=fieldState||{};
+ if(fsx.noField) return '';
+ const offense=fsx.offense?FORMATIONS[fsx.offense]:null;
+ const defPlayers=(fsx.defense&&offense)?defenseFor(fsx.defense,fsx.offense):[];
+ const overrides=fsx.overrides||{};
+ const players=[].concat(offense?offense.players:[],defPlayers).map(function(p){ return overrides[p.id]?Object.assign({},p,overrides[p.id]):p; });
+ const play=opts.playOut||null;
+ const byId={}; players.forEach(function(p){ byId[p.id]=p; });
+ const moves=play?(play.moves||[]).filter(function(m){ return byId[m.id]; }):[];
+ const keyIds=(opts.keyIds||[]).concat(!play?(fsx.highlightIds||[]):[]);
+ const Y0=V37P.y0, Y1=V37P.y1;
+ const hor=V37P.hor, bot=V37P.bot;
+ let s='<svg viewBox="0 0 100 76" preserveAspectRatio="xMidYMid meet" class="fieldSvg f3d" style="aspect-ratio:100/76" role="img" aria-label="3D football play animation">';
+ s+='<defs>'
+  +'<linearGradient id="v37sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050a18"/><stop offset="1" stop-color="#1a2b4d"/></linearGradient>'
+  +'<radialGradient id="v37glow"><stop offset="0" stop-color="#fff7d6" stop-opacity="0.95"/><stop offset="0.35" stop-color="#fde68a" stop-opacity="0.35"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/></radialGradient>'
+  +'<linearGradient id="v37fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1428" stop-opacity="0.62"/><stop offset="0.45" stop-color="#0a1428" stop-opacity="0.08"/><stop offset="1" stop-color="#0a1428" stop-opacity="0"/></linearGradient>'
+  +'<marker id="v37arr" viewBox="0 0 6 6" refX="4.5" refY="3" markerWidth="3" markerHeight="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#fff"/></marker>'
+  +'</defs>';
+ // layer 1: sky, stands, lights (parallax)
+ s+='<g id="v37Par0"><rect x="-10" y="0" width="120" height="'+(hor+2)+'" fill="url(#v37sky)"/>';
+ s+='<ellipse cx="14" cy="4" rx="16" ry="9" fill="url(#v37glow)"/><ellipse cx="86" cy="4" rx="16" ry="9" fill="url(#v37glow)"/></g>';
+ const rnd=v37Rng(7), cols=['#ef4444','#f8fafc','#3b82f6','#facc15','#94a3b8','#fb923c'];
+ let crowd='<g id="v37Par1"><rect x="-10" y="5" width="120" height="'+(hor-4)+'" fill="#0d1526"/>';
+ for(let r=0;r<4;r++){ for(let i=0;i<46;i++){ crowd+='<circle cx="'+(-8+i*2.6+rnd()*1.4).toFixed(1)+'" cy="'+(6.6+r*2.4+rnd()*0.6).toFixed(1)+'" r="'+(0.55+rnd()*0.25).toFixed(2)+'" fill="'+cols[Math.floor(rnd()*cols.length)]+'" opacity="'+(0.35+0.12*r).toFixed(2)+'"/>'; } }
+ crowd+='<rect x="-10" y="'+(hor-2.2)+'" width="120" height="2.2" fill="#111827"/><rect x="-10" y="'+(hor-2.2)+'" width="120" height="0.35" fill="#38bdf8" opacity="0.7"/></g>';
+ s+=crowd;
+ // layer 2: camera group (turf, lines, paths, players)
+ s+='<g id="v37Cam">';
+ const A=[v37Proj(-90,Y0),v37Proj(190,Y0),v37Proj(190,Y1+14),v37Proj(-90,Y1+14)].map(function(p){ return [p.x,p.y]; });
+ s+='<polygon points="'+v37Poly(A)+'" fill="#0b3a1d"/>';
+ const T=[v37Proj(0,Y0),v37Proj(100,Y0),v37Proj(100,Y1+14),v37Proj(0,Y1+14)].map(function(p){ return [p.x,p.y]; });
+ s+='<polygon points="'+v37Poly(T)+'" fill="#17652f"/>';
+ for(let y=Y0,i=0;y<Y1+14;y+=9,i++){
+  const a=v37Proj(0,y), b=v37Proj(100,y), c=v37Proj(100,Math.min(Y1+14,y+9)), d=v37Proj(0,Math.min(Y1+14,y+9));
+  if(i%2===0) s+='<polygon points="'+v37Poly([[a.x,a.y],[b.x,b.y],[c.x,c.y],[d.x,d.y]])+'" fill="rgba(255,255,255,0.055)"/>';
+ }
+ const sl=function(x,w){ const a=v37Proj(x,Y0), b=v37Proj(x,Y1+14); return '<line x1="'+a.x.toFixed(2)+'" y1="'+a.y.toFixed(2)+'" x2="'+b.x.toFixed(2)+'" y2="'+b.y.toFixed(2)+'" stroke="#f8fafc" stroke-width="'+w+'" opacity="0.9"/>'; };
+ s+=sl(0,0.9)+sl(100,0.9);
+ for(let y=Y0+4;y<Y1+14;y+=10){ const a=v37Proj(0,y), b=v37Proj(100,y); s+='<line x1="'+a.x.toFixed(2)+'" y1="'+a.y.toFixed(2)+'" x2="'+b.x.toFixed(2)+'" y2="'+b.y.toFixed(2)+'" stroke="rgba(255,255,255,0.42)" stroke-width="'+(0.5*b.s).toFixed(2)+'"/>'; }
+ for(let y=Y0+4;y<Y1+12;y+=2){ [38,62].forEach(function(x){ const a=v37Proj(x-0.9,y), b=v37Proj(x+0.9,y); s+='<line x1="'+a.x.toFixed(2)+'" y1="'+a.y.toFixed(2)+'" x2="'+b.x.toFixed(2)+'" y2="'+b.y.toFixed(2)+'" stroke="rgba(255,255,255,0.5)" stroke-width="'+(0.3*a.s).toFixed(2)+'"/>'; }); }
+ const L1=v37Proj(0,50), L2=v37Proj(100,50);
+ s+='<line x1="'+L1.x.toFixed(2)+'" y1="'+L1.y.toFixed(2)+'" x2="'+L2.x.toFixed(2)+'" y2="'+L2.y.toFixed(2)+'" stroke="#38bdf8" stroke-width="'+(1.5*L1.s).toFixed(2)+'" opacity="0.28"/>'
+  +'<line x1="'+L1.x.toFixed(2)+'" y1="'+L1.y.toFixed(2)+'" x2="'+L2.x.toFixed(2)+'" y2="'+L2.y.toFixed(2)+'" stroke="#7dd3fc" stroke-width="'+(0.55*L1.s).toFixed(2)+'" opacity="0.95"/>';
+ s+='<polygon points="'+v37Poly(T)+'" fill="url(#v37fog)" pointer-events="none"/>';
+ // movement ribbons on the turf
+ moves.forEach(function(m){
+  const st=byId[m.id], pts=[[st.x,st.y]].concat(m.to||[]).map(function(q){ const P=v37Proj(q[0],q[1]); return [P.x,P.y]; });
+  const col=FR_MOVE_COLORS[m.style]||'#fff', pp=v37Poly(pts);
+  s+='<polyline points="'+pp+'" fill="none" stroke="'+col+'" stroke-width="1.7" opacity="0.2" stroke-linecap="round" stroke-linejoin="round"/>'
+   +'<polyline points="'+pp+'" fill="none" stroke="'+col+'" stroke-width="0.6" stroke-dasharray="1.5,1.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#v37arr)" opacity="0.95"/>';
+ });
+ // sprites (depth sorted far to near)
+ const list=players.map(function(p){ return { p:p, y:v37Proj(p.x,p.y).y }; }).sort(function(a,b){ return a.y-b.y; });
+ s+='<g id="v37Sprites">';
+ list.forEach(function(o){ s+=v37SpriteHTML(o.p,{ keyIds:keyIds, mv:moves.find(function(m){ return m.id===o.p.id; }) }); });
+ if(play&&play.ball&&play.ball.length){
+  const b=play.ball, P=v37Proj(b[0][0],b[0][1]);
+  s+='<g class="v37pl v37ball" id="frp_ball" data-pts="'+b.map(function(q){ return q[0]+','+q[1]; }).join(';')+'" data-sy="'+(P.y+0.4).toFixed(2)+'" data-ks="0.9" transform="translate('+P.x.toFixed(2)+','+P.y.toFixed(2)+') scale('+(P.s*0.9).toFixed(3)+')">'
+   +'<ellipse cx="0" cy="0.2" rx="1.6" ry="0.55" fill="rgba(0,0,0,0.45)"/><g class="lift" transform="translate(0,-3.6)"><ellipse cx="0" cy="0" rx="1.9" ry="1.15" fill="#92400e" stroke="#fff" stroke-width="0.3"/><path d="M-0.9,0 L0.9,0 M-0.4,-0.45 L-0.4,0.45 M0.1,-0.45 L0.1,0.45 M0.6,-0.45 L0.6,0.45" stroke="#fff" stroke-width="0.2"/></g></g>';
+ }
+ s+='</g></g>';
+ s+='<rect x="0" y="0" width="100" height="76" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="0.4" pointer-events="none"/>';
+ s+='</svg>';
+ return '<div class="fieldWrap f3dWrap">'+s+'<span class="f3dTag">🎥 3D view</span></div>';
+}
+function v37Place(root,f){
+ const nodes=[].slice.call(root.querySelectorAll('[data-pts]'));
+ let ballX=null;
+ nodes.forEach(function(n){
+  const pts=n.getAttribute('data-pts').split(';').map(function(t){ return t.split(',').map(Number); });
+  const isBall=n.id==='frp_ball';
+  let fx=pts[0][0], fy=pts[0][1], lf=0, dd=0, seg=0;
+  if(pts.length>1){
+   const delay=parseFloat(n.getAttribute('data-delay'))||0;
+   lf=delay>=1?0:Math.max(0,Math.min(1,(f-delay)/(1-delay)));
+   if(!isBall) lf=lf<.5?2*lf*lf:1-Math.pow(-2*lf+2,2)/2;
+   const len=[0]; for(let i=1;i<pts.length;i++) len[i]=len[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+   const total=len[len.length-1]||1; dd=lf*total; let i=1;
+   while(i<len.length-1&&len[i]<dd) i++;
+   const a=pts[i-1], b=pts[i]; seg=(len[i]-len[i-1])||1;
+   const k=Math.max(0,Math.min(1,(dd-len[i-1])/seg));
+   fx=a[0]+(b[0]-a[0])*k; fy=a[1]+(b[1]-a[1])*k;
+   if(isBall) n.__seg=seg;
+  }
+  const P=v37Proj(fx,fy), ks=parseFloat(n.getAttribute('data-ks'))||V37P.K;
+  n.setAttribute('transform','translate('+P.x.toFixed(2)+','+P.y.toFixed(2)+') scale('+(P.s*ks).toFixed(3)+')');
+  n.setAttribute('data-sy',(P.y+(isBall?0.4:0)).toFixed(2));
+  const moving=lf>0&&lf<1;
+  if(isBall){
+   const lift=moving&&seg>14?Math.sin(Math.PI*((dd%seg)/seg))*Math.min(10,seg*0.32):0;
+   const g=n.querySelector('.lift'); if(g) g.setAttribute('transform','translate(0,'+(-3.6-lift).toFixed(2)+')');
+   ballX=P.x;
+  } else {
+   const bob=n.querySelector('.bob'); if(bob) bob.setAttribute('transform','translate(0,'+(moving?(-Math.abs(Math.sin(dd*0.7))*0.85).toFixed(2):0)+')');
+  }
+ });
+ const sp=root.querySelector('#v37Sprites');
+ if(sp){
+  const kids=[].slice.call(sp.children), sorted=kids.slice().sort(function(a,b){ return parseFloat(a.getAttribute('data-sy'))-parseFloat(b.getAttribute('data-sy')); });
+  let same=true; for(let i=0;i<kids.length;i++){ if(kids[i]!==sorted[i]){ same=false; break; } }
+  if(!same) sorted.forEach(function(k){ sp.appendChild(k); });
+ }
+ const cam=root.querySelector('#v37Cam'), p0=root.querySelector('#v37Par0'), p1=root.querySelector('#v37Par1');
+ const cx=ballX==null?0:(50-ballX)*0.1;
+ if(cam) cam.setAttribute('transform','translate('+cx.toFixed(2)+',0)');
+ if(p1) p1.setAttribute('transform','translate('+(-cx*0.5+(f-0.5)*-1.6).toFixed(2)+',0)');
+ if(p0) p0.setAttribute('transform','translate('+(-cx*0.25).toFixed(2)+',0)');
+}
+function frDemoApply(f){
+ const cur=frDemoCurrent(); if(!cur) return;
+ if(!cur.root.querySelector('.f3d')) return frDemoApply2D(f);
+ f=Math.max(0,Math.min(1,f));
+ frDemoProg[cur.key]=f;
+ v37Place(cur.root,f);
+ const steps=cur.scene.steps; let txt=steps[0][1];
+ steps.forEach(function(st){ if(f>=st[0]-1e-6) txt=st[1]; });
+ const cap=document.getElementById('frDemoCap');
+ if(cap){
+  const done=f>=0.999&&cur.scene.takeaway;
+  cap.innerHTML=txt+(done?'<div class="frDemoTake">✅ Remember: '+cur.scene.takeaway+'</div>':'');
+ }
+ const sl=document.getElementById('frDemoSlider'); if(sl&&document.activeElement!==sl) sl.value=Math.round(f*1000);
+}
+function frRunPlayOut(){
+ const root=document.getElementById('frPlayBox'); if(!root) return;
+ if(!root.querySelector('.f3d')) return frRunPlayOut2D();
+ const token=++frAnimToken; v37Place(root,0);
+ if(typeof requestAnimationFrame!=='function'){ v37Place(root,1); return; }
+ const dur=5200; let t0=null;
+ function frame(now){
+  if(token!==frAnimToken||!document.getElementById('frPlayBox')) return;
+  if(t0===null) t0=now;
+  const f=Math.min(1,(now-t0)/dur);
+  v37Place(root,f);
+  if(f<1) requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+}
+
+/* ---------------- 3. MOTIVATION POP-UPS ---------------- */
+const V37_POP={
+ am:[['🏈','Athlete','Champions are made before the sun is up. Lace up, do the footwork, win the morning, and the day is already yours.'],
+  ['🎯','Standard','Do not negotiate with the alarm. The version of you that gets it done early is the version that becomes great.'],
+  ['🔥','Hungry','Somewhere a running back is doing his footwork right now. Be the one who got up first.'],
+  ['✊🏾','Pride','You come from people who built, fought and led. Start the day like you know that.'],
+  ['🏈','Athlete','Quick feet start with a quick start. Get your footwork in and set the tone.'],
+  ['🎯','Standard','Aim for 100 percent. Not because someone is watching, but because you want to see what you are capable of.'],
+  ['🧘🏾','Athlete','Open hips mean a faster first step. Ten minutes today is a deposit in your speed.'],
+  ['🔥','Hungry','Nobody hands out the starting spot. You take it one morning at a time.'],
+  ['✊🏾','Pride','Haiti, French Guiana, Black America. Three stories of strength run through you. Carry them well today.'],
+  ['📚','Student','Sharp mind, quick feet. The best athletes study first and play second.'],
+  ['🎯','Standard','A great day is a lot of small things done right, on time, without being asked.'],
+  ['🏈','Athlete','Stop on a dime, then go. Today: clean stops and explosive finishes.']],
+ mid:[['📚','Student','Math and science make you a better athlete too: angles, force, speed. It is all the same game.'],
+  ['🧠','Thinker','Critical thinking wins games. Read the defense, see the hole, make the cut. Train that brain on every problem today.'],
+  ['🎯','Standard','Skip the shortcut. Do it right the first time and you never have to do it twice.'],
+  ['🔥','Hungry','Everyone is talented. Few are consistent. Be consistent today.'],
+  ['✊🏾','Pride','Frederick Douglass taught himself to read when he was told he could not. You have a whole classroom handed to you. Use it.'],
+  ['📚','Student','Do the hard subject first. Hard is where the growth is.'],
+  ['🏈','Athlete','Film study and school are the same skill: notice the details other people miss.'],
+  ['🎯','Standard','Ninety is good. Ninety-five is better. Demand perfection from yourself and see how close you get.'],
+  ['🔥','Hungry','You are not just trying to be good for your age. You are building toward Friday nights, college Saturdays and beyond.'],
+  ['📚','Student','Do not just finish the work. Understand it. Understanding is what stays.'],
+  ['✊🏾','Pride','Felix Eboue, born in Cayenne, French Guiana, stepped up as a leader when it mattered. Your roots produce leaders.'],
+  ['🧠','Thinker','Ask yourself: what is the smartest way to do this? Smart players beat strong players.']],
+ aft:[['🏈','Athlete','Training is a promise to your future self. Show up like it is game day.'],
+  ['🍚','Fuel','Eat like an athlete: big meals, protein, carbs. Muscle is built in the kitchen as much as the gym.'],
+  ['💪🏾','Athlete','Technique before weight. Perfect reps build real power.'],
+  ['🔥','Hungry','Be hungry in the gym, humble in the film room and unstoppable on the field.'],
+  ['🧠','Thinker','Watch film like a quarterback: what did the defense show, and where was the space?'],
+  ['✊🏾','Pride','Fritz Pollard became the NFL first Black head coach in 1921. Doors get opened by people who prepare. Prepare.'],
+  ['🏈','Athlete','Doug Williams became the first Black quarterback to win a Super Bowl. Every first started with someone training when nobody was clapping.'],
+  ['🎯','Standard','Every rep counts. Count them honestly.'],
+  ['💪🏾','Athlete','You want to be the most dominant back in high school, then college, then the league? It starts with today.'],
+  ['🏈','Athlete','Stop-and-go power is earned: glutes, hamstrings, ankles, hips. Respect the small work.'],
+  ['🧘🏾','Athlete','Tight hips slow you down. Do your mobility like it is part of the game, because it is.'],
+  ['🔥','Hungry','Rest when the set says rest. Not before. Not much after.']],
+ eve:[['🍚','Fuel','Fuel up. Getting bigger, faster and stronger means the plate is part of the plan.'],
+  ['🌙','Recovery','Sleep is a training session you do lying down. Protect it.'],
+  ['✊🏾','Pride','Haiti declared independence on January 1, 1804, the first free Black republic. That is the spirit you come from. Stand tall.'],
+  ['🎯','Standard','Look back on today. Did you give a hundred? If not, tomorrow is a new rep. Fix it.'],
+  ['📚','Student','Review what you learned today for five minutes. That is how it sticks.'],
+  ['🔥','Hungry','Ambitious people do not wait to feel ready. They start, then get better.'],
+  ['✊🏾','Pride','Gaston Monnerville, also from Cayenne, went on to lead the French Senate. Imagine what you can build.'],
+  ['🏈','Athlete','Tomorrow you is watching what tonight you does. Prep your gear, get your plate, get your rest.'],
+  ['🎯','Standard','Be proud of the work, not only the result.'],
+  ['🌙','Recovery','Did what you were supposed to do? That earns you the right to relax. Did it well? That earns respect, mostly your own.']],
+ nite:[['🌙','Recovery','One thing you did well today. Hold onto it.'],
+  ['🥜','Fuel','Do not forget the bedtime shake and sandwich. Your muscles grow while you sleep.'],
+  ['🎯','Standard','Prep tomorrow now: gear, bag, clothes. Winners leave nothing to chance.'],
+  ['✊🏾','Pride','You are a young Black man with a rich history and a bright future. Walk like it.'],
+  ['🔥','Hungry','Hungry people sleep well after a hard day. Rest up. We go again.'],
+  ['🧘🏾','Recovery','Five slow breaths. Loosen your hips. Let the day go. You earned it.'],
+  ['📚','Student','Read something for ten minutes. Leaders are readers.'],
+  ['🏈','Athlete','The best backs are patient and violent: patient with the hole, violent when it opens. Be both tomorrow.']],
+ fri:[['🏆','Friday','It is Friday. Review the week of history and heritage, then take the tests. Aim for 85 percent or better and demand more from yourself.'],
+  ['🏆','Friday','Finish the week the way you started it: strong.'],
+  ['🏆','Friday','The weekend is earned. Check the boxes, then enjoy it.']]
+};
+const V37_SLOTS=[{id:'am',h:6.75},{id:'mid',h:10.5},{id:'aft',h:14.5},{id:'eve',h:17.5},{id:'nite',h:19.75}];
+function v37Hash(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+function v37PopBlocked(){
+ if(state.screen==='filmRoom') return true;
+ if(document.querySelector('.lsOpt, .questionCard')) return true;
+ if(document.querySelector('.screen.active .mobPlayer, .screen.active [data-v37block]')) return true;
+ return false;
+}
+function v37PickMsg(slot){
+ const V=v37State(), P=V.pop;
+ let pool=(V37_POP[slot]||[]).map(function(m,i){ return { id:slot+i, m:m }; });
+ if(new Date().getDay()===5 && (slot==='mid'||slot==='aft'||slot==='eve')) pool=pool.concat(V37_POP.fri.map(function(m,i){ return { id:'fri'+i, m:m }; }));
+ if(!pool.length) return null;
+ const start=v37Hash(localDateKey()+slot)%pool.length;
+ for(let k=0;k<pool.length;k++){ const c=pool[(start+k)%pool.length]; if(P.used.indexOf(c.id)===-1) return c; }
+ P.used=P.used.slice(-4); return pool[start];
+}
+function v37ShowPop(slot,test){
+ const c=v37PickMsg(slot||'mid'); if(!c) return;
+ const V=v37State(), P=V.pop;
+ if(!test){ P.used.push(c.id); if(P.used.length>36) P.used=P.used.slice(-36); }
+ const old=document.getElementById('v37Pop'); if(old) old.remove();
+ const el=document.createElement('div'); el.id='v37Pop'; el.className='v37Pop'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite');
+ el.innerHTML='<div class="v37PIcon">'+c.m[0]+'</div><div class="v37PBody"><div class="v37PTag">'+escapeHTML(c.m[1])+'</div><div class="v37PMsg">'+escapeHTML(c.m[2])+'</div><div class="v37PHint">Tap to dismiss</div></div>';
+ el.onclick=v37PopClose;
+ document.body.appendChild(el);
+ try{ buzz(30); }catch(e){}
+}
+function v37PopClose(){
+ const el=document.getElementById('v37Pop'); if(el) el.remove();
+ const P=v37State().pop; P.closed=(P.closed||0)+1; save();
+}
+function v37PopCheck(){
+ const V=v37State(); if(!V.popsOn) return;
+ if(document.getElementById('v37Pop')) return;
+ if(typeof appEntered!=='undefined' && !appEntered) return;
+ const P=V.pop, D=localDateKey(), now=new Date(), h=now.getHours()+now.getMinutes()/60;
+ if(P.date!==D){ P.date=D; P.shown={}; }
+ let due=null;
+ V37_SLOTS.forEach(function(sl){
+  if(P.shown[sl.id]) return;
+  if(h>=sl.h){ if(h-sl.h<=2.5) due=sl; else P.shown[sl.id]='skip'; }
+ });
+ if(!due) return;
+ if(v37PopBlocked()) return;
+ P.shown[due.id]=Date.now();
+ // anything older that was missed is skipped so there is never a pile-up
+ V37_SLOTS.forEach(function(sl){ if(sl.h<due.h && !P.shown[sl.id]) P.shown[sl.id]='skip'; });
+ save();
+ v37ShowPop(due.id,false);
+}
+function v37BoxHTML(){
+ const V=v37State();
+ return '<p class="small">Short positive reminders pop up a few times a day. Jr taps one and it goes away. They are about being hungry, being a student, being a strong athlete and being proud of who he is. They never pop up during a quiz, test or the Film Room.</p>'
+  +'<button class="full '+(V.popsOn?'green':'')+'" onclick="v37State().popsOn=!v37State().popsOn;save();render()">'+(V.popsOn?'Pop-up reminders are ON, tap to turn off':'Pop-up reminders are OFF, tap to turn on')+'</button>'
+  +'<button class="chip full" style="margin-top:8px" onclick="v37ShowPop([\'am\',\'mid\',\'aft\',\'eve\',\'nite\'][Math.floor(Math.random()*5)],true)">Show me a sample pop-up now</button>'
+  +'<div class="label" style="margin-top:12px">Film Room</div>'
+  +'<button class="full '+(V.view3d!==false?'green':'')+'" onclick="v37ToggleView();render()">'+(V.view3d!==false?'3D play view is ON (tap for the flat coach board)':'Flat coach board is ON (tap for the 3D view)')+'</button>'
+  +'<p class="tiny" style="margin-top:8px">The 3D view is a game-style animation: players, shadows, a camera that follows the ball and a crowd behind the field. It is a teaching picture, not real game footage.</p>'
+  +'<div class="label" style="margin-top:12px">Rest clock</div><p class="small">At the start of Footwork and each workout Jr is asked if he wants the rest clock. If yes, a small clock floats on the screen with Start, Stop and Reset. It shows the rest each drill calls for and how long he is really taking. It never starts by itself.</p>';
+}
+function v37AfterRender(){
+ v37PromptGuarded();
+ v37SyncFloat();
+ v37PopCheck();
+}
+(function(){
+ if(document.getElementById('v37Style')) return;
+ const st=document.createElement('style'); st.id='v37Style';
+ st.textContent=''
+ +'.v37Rest{position:fixed;right:10px;bottom:calc(158px + env(safe-area-inset-bottom));z-index:88;width:170px;background:rgba(8,10,18,.96);border:1px solid var(--accent,#3b82f6);border-radius:18px;padding:8px 10px 9px;box-shadow:0 8px 24px rgba(0,0,0,.55);color:#fff;font-family:inherit}'
+ +'.v37Rest.hidden{display:none}'
+ +'.v37RHead{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;opacity:.85;gap:6px}'
+ +'.v37RHead span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:118px}'
+ +'.v37Rest button{min-height:0;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font-size:12px;font-weight:700;padding:6px 8px;cursor:pointer}'
+ +'#v37RMini{padding:0 8px;line-height:20px;font-size:15px}'
+ +'.v37RTime{font-size:34px;font-weight:800;text-align:center;line-height:1.1;font-variant-numeric:tabular-nums;margin:2px 0;cursor:pointer}'
+ +'.v37RSub{font-size:11px;text-align:center;opacity:.85;min-height:14px}'
+ +'.v37RBar{height:5px;border-radius:4px;background:rgba(255,255,255,.12);margin:5px 0 7px;overflow:hidden}'
+ +'.v37RBar i{display:block;height:100%;width:0;background:var(--accent,#3b82f6);transition:width .25s linear}'
+ +'.v37Rest.ready .v37RBar i{background:#22c55e}.v37Rest.ready{border-color:#22c55e}.v37Rest.ready .v37RTime{color:#86efac}'
+ +'.v37Rest.late .v37RBar i{background:#f97316}.v37Rest.late{border-color:#f97316}.v37Rest.late .v37RTime{color:#fdba74}'
+ +'.v37RBtns{display:grid;grid-template-columns:1.3fr 1fr;gap:6px}'
+ +'#v37RGo{background:var(--accent,#3b82f6);border-color:transparent}'
+ +'.v37RPre{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:6px}'
+ +'.v37RPre button{padding:4px 0;font-size:10px;border-radius:7px}.v37RPre button.on{background:rgba(250,204,21,.25);border-color:#facc15}'
+ +'.v37Rest.mini{width:auto;padding:5px 12px;border-radius:999px}'
+ +'.v37Rest.mini .v37RHead,.v37Rest.mini .v37RSub,.v37Rest.mini .v37RBar,.v37Rest.mini .v37RBtns,.v37Rest.mini .v37RPre{display:none}'
+ +'.v37Rest.mini .v37RTime{font-size:22px;margin:0}'
+ +'.v37Pop{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);width:min(92vw,420px);z-index:140;display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,rgba(20,26,46,.98),rgba(10,12,22,.98));border:1px solid var(--accent,#3b82f6);border-radius:18px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.6);color:#fff;cursor:pointer;animation:v37PopIn .35s ease-out}'
+ +'.v37PIcon{font-size:30px;line-height:1}.v37PBody{flex:1;min-width:0}'
+ +'.v37PTag{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;color:var(--accent,#60a5fa);margin-bottom:2px}'
+ +'.v37PMsg{font-size:14px;line-height:1.35;font-weight:600}.v37PHint{font-size:10px;opacity:.55;margin-top:5px}'
+ +'@keyframes v37PopIn{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}'
+ +'.f3dWrap{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 6px 22px rgba(0,0,0,.5)}'
+ +'.f3dWrap::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 55%,rgba(0,0,0,.45) 100%)}'
+ +'.f3dTag{position:absolute;left:8px;bottom:6px;font-size:10px;font-weight:700;color:#fff;background:rgba(0,0,0,.45);border-radius:8px;padding:2px 7px;z-index:2}';
+ document.head.appendChild(st);
+})();
+try{ setInterval(function(){ try{ v37PopCheck(); }catch(e){} },30000); }catch(e){}
 
 
 try{ v35Ensure(); }catch(e){ console.error(e); }
