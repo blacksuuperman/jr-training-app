@@ -497,7 +497,7 @@ const DAYS_TOTAL=30;
 // must survive every future update instead of getting wiped. Any new state
 // field a future round adds gets backfilled by an explicit migration line
 // below (state.x = state.x || ...) instead of relying on a full reset.
-const BUILD_VERSION='v37-1-clock-fix';
+const BUILD_VERSION='v38-begin-day-read-aloud';
 const FORCE_RESET_ON_UPDATE=false;
 const baseWeight=0;
 
@@ -3624,10 +3624,12 @@ function peekScheduleEntry(taskId,d=new Date()){
 // 9:30 bedtime may slide up to 10:00. Meals, hygiene, chores, training and
 // anything fixed keep their full length.
 const FLOAT_GRACE=10; // minutes he has to tap Start after a block becomes ready before it counts as a late start
+let V38LATE=false;
 const SHRINK_NEVER=['videoGames','screenTime','bedtime','nightlyGrade','weeklyPlanning'];
 function shrinkFloor(t){
  const d=t.duration||0;
  if(d<=0||t.fixed||SHRINK_NEVER.indexOf(t.id)!==-1||String(t.id).indexOf('watch_')===0) return d;
+ if(V38LATE && ['Academic','Correction','LifeSkills','Football IQ','Responsibility'].indexOf(t.category)!==-1) return Math.max(8,Math.round(d*0.5));
  if((t.priority||2)>=3) return Math.max(5,Math.round(d*0.5));
  if(t.id==='values') return Math.max(10,Math.round(d*0.65));
  if(t.sub==='fastMath'||t.sub==='math'||t.sub==='science') return Math.max(10,Math.round(d*0.85)); // Jr's priority subjects shrink last and least
@@ -3655,6 +3657,7 @@ function computeTodaySchedule(baseDate=new Date()){
  const floatOn=(key===localDateKey()) && EVO_SKIP_DAYTYPES.indexOf(dt)===-1;
  const floatable=t=>!t.fixed && EVO_EXCLUDE_IDS.indexOf(t.id)===-1 && evoCfg().cats.indexOf(t.category)!==-1 && ((log[t.id]||{}).status!=='skipped');
  let segLimit=null;
+ const beginMin=v38BeginMin(key); let carry=[]; V38LATE=(beginMin!=null);
 
  function lockedTiming(t,entry){
   if(entry.status==='completed'){
@@ -3694,10 +3697,10 @@ function computeTodaySchedule(baseDate=new Date()){
   }
  }
 
- function flushBuffer(hardLimit,slideMax){
+ function flushBuffer(hardLimit,slideMax,finalSeg){
   slideMax=slideMax||0;
-  if(buffer.length===0) return;
-  const items=buffer; buffer=[];
+  if(buffer.length===0&&carry.length===0) return;
+  const items=carry.length?carry.splice(0).concat(buffer):buffer; buffer=[];
   segLimit=hardLimit;
   let active=items.slice();
   let res=attemptFit(active,false);
@@ -3730,6 +3733,18 @@ function computeTodaySchedule(baseDate=new Date()){
     res=attemptFit(active,true);
     guard++;
    }
+   // v38 late begin: when he started the day late, push the lowest-value blocks to later in the day, and cut what never fits
+   if(beginMin!=null && hardLimit!=null && res.endCursor>finalLimit+3){
+    let g2=0;
+    while(res.endCursor>finalLimit+3 && g2<40){
+     const k=v38SacrificeIndex(active); if(k<0) break;
+     const x=active.splice(k,1)[0];
+     if(finalSeg){ x.autoCut=true; dropped.push(x); } else { carry.push(x); }
+     active.forEach(a=>{ delete effDur[a.id]; });
+     shrinkTo(active,hardLimit,true);
+     res=attemptFit(active,true); g2++;
+    }
+   }
    // 3) if it still doesn't fit even with all filler gone, let the
    // remaining (essential) tasks run past the window and flag them —
    // never silently drop a meal, hygiene block, or core routine.
@@ -3750,14 +3765,15 @@ function computeTodaySchedule(baseDate=new Date()){
   const entry=log[t.id]||{status:'notStarted'};
   const isLocked=entry.status==='completed' || (entry.status==='inProgress' && entry.actualStart!=null);
   if(t.fixed){
-   const slideMax=bedtimeSlideMax(t);
-   flushBuffer(parseClock(t.start),slideMax);
+   const slideMax=(beginMin!=null)?0:bedtimeSlideMax(t);
+   flushBuffer(parseClock(t.start),slideMax,t.id==='bedtime');
    if(isLocked){
     const {schedStart,finish}=lockedTiming(t,entry);
     results.push({t,entry,schedStart,dur:(entry.dur||t.duration),pushedPast:null,skipped:false});
     cursor=finish+transitionForCategory(t.category);
    } else {
     let schedStart=parseClock(t.start);
+    if(beginMin!=null && t.id==='wake') schedStart=Math.max(schedStart,beginMin);
     if(slideMax>0 && cursor!=null) schedStart=Math.max(schedStart,Math.min(schedStart+slideMax,cursor));
     results.push({t,entry,schedStart,dur:t.duration,pushedPast:null,skipped:false});
     cursor=schedStart+t.duration+transitionForCategory(t.category);
@@ -3791,6 +3807,8 @@ function computeTodaySchedule(baseDate=new Date()){
   if(status==='notStarted' && now>=schedStart) status='ready';
   return Object.assign({},t,{duration:d,nominalDuration:t.duration,shrunk:d<t.duration,schedStart,schedEnd,readyAt:(ready!=null?ready:schedStart),tightWarning:pushedPast,status,entry});
  });
+ V38LATE=false;
+ try{ v38NoteCuts(key,out,beginMin); }catch(e){ console.error('v38cuts',e); }
  return {dayType:dt,tasks:out};
 }
 
@@ -5805,6 +5823,7 @@ function renderToday(){
   ${attention.length?`<button class="chip" style="background:var(--orange);color:#000" onclick="toggleTodayAttention()">⚠ ${attention.length} Needs Attention</button>`:''}
   </div>
  </div>
+ ${v38BeginHTML(sched)}
  ${dayTypePickerHTML(sched.dayType)}
  ${hypeBannerHTML()}
  ${v32BannersHTML()}
@@ -7213,11 +7232,11 @@ function renderFootballField(fieldState, opts){
  const play = opts.playOut || null;
  const genericLabel={DL:'DL',LB:'LB',DB:'DB'};
  const byId={}; players.forEach(p=>{ byId[p.id]=p; });
- let svg = `<svg viewBox="${opts.viewBox||'0 0 100 100'}" preserveAspectRatio="xMidYMid meet" class="fieldSvg" ${opts.viewBox?'style="aspect-ratio:100/68"':''} role="img" aria-label="Football field diagram">`;
+ let svg = `<svg viewBox="${opts.viewBox||'-4 4 108 76'}" preserveAspectRatio="xMidYMid meet" class="fieldSvg" ${opts.viewBox?'style="aspect-ratio:100/68"':'style="aspect-ratio:108/76"'} role="img" aria-label="Football field diagram">`;
  svg += `<defs><marker id="frArrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#fff"/></marker></defs>`;
- svg += `<rect x="0" y="0" width="100" height="100" fill="#0b3d1f"/>`;
- for(let i=10;i<100;i+=10) svg += `<line x1="0" y1="${i}" x2="100" y2="${i}" stroke="rgba(255,255,255,0.08)" stroke-width="0.3"/>`;
- svg += `<line x1="0" y1="50" x2="100" y2="50" stroke="rgba(255,255,255,0.5)" stroke-width="0.6"/>`;
+ svg += `<rect x="-10" y="-10" width="120" height="120" fill="#0b3d1f"/>`;
+ for(let i=10;i<100;i+=10) svg += `<line x1="-10" y1="${i}" x2="110" y2="${i}" stroke="rgba(255,255,255,0.08)" stroke-width="0.3"/>`;
+ svg += `<line x1="-10" y1="50" x2="110" y2="50" stroke="rgba(255,255,255,0.5)" stroke-width="0.6"/>`;
  // Movement paths (replay only) sit under the players.
  const moves = play ? (play.moves||[]).filter(m=>byId[m.id]) : [];
  moves.forEach(m=>{
@@ -7494,7 +7513,7 @@ function frLessonBodyHTML(lesson){
  const demo = frDemoHTML(lesson.concept);
  const pts=(lesson.points||[]).length ? `<div class="frLookFor">What to look for</div><ul class="frPoints">${lesson.points.map(p=>`<li>${p}</li>`).join('')}</ul>` : '';
  const note=lesson.fieldState && lesson.fieldState.note ? `<div class="frNote">${lesson.fieldState.note}</div>` : '';
- return `<h3 style="margin-top:8px">${lesson.title}</h3>
+ return `<h3 style="margin-top:8px">${lesson.title}</h3>${v38ReadBtn('L:'+String(lesson.concept).replace(/[^A-Za-z0-9_]/g,''))}
   ${demo || renderFootballField(lesson.fieldState, {})}${note}
   <p class="small">${lesson.body}</p>${pts}`;
 }
@@ -7600,7 +7619,7 @@ function frBlockBannerHTML(s,item){
 function frItemHTML(s, item){
  if(item.stage==='learn'){
   const lesson=LESSONS[item.refId];
-  return `${frPosBadgeHTML(lesson.concept)}<div class="frStageBadge learn">Learn</div> <span class="tiny">${frProgressText(s,item)}${item.refresher?' · quick refresher':' · new'}</span>
+  return `<div class="frHeadRow">${frPosBadgeHTML(lesson.concept)}<div class="frStageBadge learn">Learn</div> <span class="tiny">${frProgressText(s,item)}${item.refresher?' · quick refresher':' · new'}</span></div>
    ${frBlockBannerHTML(s,item)}
    ${item.helper && item.helperReason ? `<div class="frNote" style="border-color:#60a5fa;margin-top:8px">🔁 ${item.helperReason}</div>` : ''}
    ${frLessonBodyHTML(lesson)}
@@ -7668,12 +7687,12 @@ function frItemHTML(s, item){
  const filmHtml = reveal ? frFilmHTML(scenario.concept) : '';
  const revIntro = item.reviewFirst ? `<div class="frNote" style="border-color:#a78bfa;margin-bottom:8px">🔁 <b>Review round.</b> These are the ones you missed. Take another shot — a right answer now earns <b>half</b> the points. Then you’ll see every answer.</div>` : '';
  const blockTag = item.review ? '<span class="frStageBadge review">review</span>' : `<div class="frStageBadge ${item.stage}">${item.helper?'helper':item.stage}</div>`;
- return `${frPosBadgeHTML(scenario.concept)}${blockTag} <span class="tiny">${frProgressText(s,item)}</span>
+ return `<div class="frHeadRow">${frPosBadgeHTML(scenario.concept)}${blockTag} <span class="tiny">${frProgressText(s,item)}</span></div>
   ${frBlockBannerHTML(s,item)}${revIntro}${helperHtml}
-  <h3 style="margin-top:8px${q.prompt.length>110?';font-size:16px;line-height:1.3':''}">${q.prompt}</h3>
+  <h3 style="margin-top:8px${q.prompt.length>110?';font-size:16px;line-height:1.3':''}">${q.prompt}</h3>${v38ReadBtn('q')}
   ${renderFootballField(scenario.fieldState, fieldOpts)}${noteHtml}${hintHtml}
   ${optionsHtml}
-  ${feedbackHtml}
+  ${feedbackHtml}${answered&&reveal?v38ReadBtn('e'):''}
   ${playHtml}
   ${filmHtml}
   ${reviewHtml}
@@ -7973,7 +7992,7 @@ function evoPre(taskId,opts){
  if(late) reasons.push('Submitted after the last-'+evoCfg().windowMin+'-minute window closed');
  if(lateStart) reasons.push('Started '+lateStartMin+' minutes after it was ready (limit '+FLOAT_GRACE+')');
  miss.forEach(m=>reasons.push('Missing: '+m));
- return {tracked:true,counted:(!late&&!miss.length&&!lateStart&&!half&&!v34ClockBad()),half:(half&&!v34ClockBad()),early:early,lateStart:lateStart,inWindow:!late,xpOK:!(miss.indexOf('Starting XP picture')!==-1||miss.indexOf('Ending XP picture')!==-1),gradesOK:!(miss.indexOf('Starting grade')!==-1||miss.indexOf('Ending %')!==-1),reasons,atMs:Date.now(),atMin:nowMinutes(),phase:i.phase,rejected:false};
+ return {tracked:true,counted:(!late&&!miss.length&&!lateStart&&!half),half:half,early:early,lateStart:lateStart,inWindow:!late,xpOK:!(miss.indexOf('Starting XP picture')!==-1||miss.indexOf('Ending XP picture')!==-1),gradesOK:!(miss.indexOf('Starting grade')!==-1||miss.indexOf('Ending %')!==-1),reasons,atMs:Date.now(),atMin:nowMinutes(),phase:i.phase,rejected:false};
 }
 function evoPost(taskId,snap){
  if(!snap||!snap.tracked||snap.soft) return;
@@ -8915,6 +8934,7 @@ function renderParent(){
    ['pcterms','📋','Play-call terms',Object.keys(state.pcTerms).length?Object.keys(state.pcTerms).length+' edited':'cheat-sheet wording'],
    ['hype','🔥','Game Day Mode',seasonOn()?((state.hype.on?'on':'off')+' · hype, drive, highlights'):'off-season (greyed out)'],
    ['season','🏈','Season & training time',(seasonOn()?'football season ON':'off-season')+' · training question '+(state.trainAsk.on?'on':'off')],
+   ['v38','☀️','Begin day & reading',(function(){ try{ return v38State().beginOn===false?'off':'on'; }catch(e){ return ''; } })()],
    ['v37','🔔','Reminders & film room',(function(){ try{ return v37State().popsOn?'on':'off'; }catch(e){ return ''; } })()],
    ['mobility','🧘','Hips & mobility',(function(){ try{ mobEnsure(); const R=state.mob.days[localDateKey()]; return state.mob.on?(R&&R.finished?'done today':'daily routine'):'off'; }catch(e){ return 'daily'; } })()],
    ['speed','⏱','Speed scoreboard',(function(){ try{ const ch=speedChange(SPEED_METRICS[1]); return ch?('5-10-5 '+(ch.pct>=0?'+':'')+ch.pct+'%'):'log baseline'; }catch(e){ return 'objective'; } })()],
@@ -8930,9 +8950,10 @@ function renderParent(){
   el.innerHTML=top+'<p class="small">Pick a box. Everything is its own small section so nothing is overwhelming.</p><div class="parentTiles">'+tiles.map(t=>'<button class="pTile" onclick="openParentBox(\''+t[0]+'\')"><span class="pIcon">'+t[1]+'</span><b>'+t[2]+'</b><small>'+t[3]+'</small></button>').join('')+'</div>';
   return;
  }
- const titles={v37:'🔔 Reminders & film room',mobility:'🧘 Hips & mobility',speed:'⏱ Speed scoreboard',dgames:'🎮 Daily game time',gym:'🏋️ Gym program',nutri2:'🥣 Nutrition plan',heritage:'🌍 Heritage & Friday review',season:'🏈 Season & training time',extra:'🚀 Extra Mile & jobs',integ:'🛡 Integrity',hype:'🔥 Game Day Mode',supp:'💊 Vitamins & supplements',lessons:'📚 Daily lessons',points:'⭐ Bonus points',rewards:'🎁 Rewards shop',answers:'📝 Answers & training log',locked:'📹 Locked In videos',pcterms:'📋 Play-call terms',games:'🏈 Games to watch',grades:'📊 Grades by day',cards:'🗂 Card review',part:'🎯 Participation',comments:'💬 Comments',checkins:'🔍 Check-ins waiting',sync:'📲 Sync to phones',logs:'📜 Strikes & saved logs',settings:'⚙️ App settings'};
+ const titles={v38:'☀️ Begin day & reading',v37:'🔔 Reminders & film room',mobility:'🧘 Hips & mobility',speed:'⏱ Speed scoreboard',dgames:'🎮 Daily game time',gym:'🏋️ Gym program',nutri2:'🥣 Nutrition plan',heritage:'🌍 Heritage & Friday review',season:'🏈 Season & training time',extra:'🚀 Extra Mile & jobs',integ:'🛡 Integrity',hype:'🔥 Game Day Mode',supp:'💊 Vitamins & supplements',lessons:'📚 Daily lessons',points:'⭐ Bonus points',rewards:'🎁 Rewards shop',answers:'📝 Answers & training log',locked:'📹 Locked In videos',pcterms:'📋 Play-call terms',games:'🏈 Games to watch',grades:'📊 Grades by day',cards:'🗂 Card review',part:'🎯 Participation',comments:'💬 Comments',checkins:'🔍 Check-ins waiting',sync:'📲 Sync to phones',logs:'📜 Strikes & saved logs',settings:'⚙️ App settings'};
  let body='';
- if(parentBox==='v37') body=v37BoxHTML();
+ if(parentBox==='v38') body=v38BoxHTML();
+ else if(parentBox==='v37') body=v37BoxHTML();
  else if(parentBox==='mobility') body=mobBoxHTML();
  else if(parentBox==='speed') body=speedBoxHTML();
  else if(parentBox==='gym') body=gymBoxHTML();
@@ -9065,6 +9086,10 @@ function tutSteps(){
    '<p>At the start of Footwork and each workout you choose whether to use the <b>rest clock</b>. It floats on your screen. You start it, stop it and reset it, and it shows the rest the drill calls for next to how long you really took. It never starts by itself.</p>'
    +'<p>The Film Room demos now play in a <b>3D game-style view</b> with a camera that follows the ball. You can switch back to the flat coach board.</p>'
    +'<p>A few times a day a short reminder pops up. Tap it and it goes away. They are here to keep you hungry, sharp and proud of who you are.</p>'}
+  ,{icon:'☀️',title:'Begin your day',html:
+   '<p>When you wake up, tap <b>Begin my day</b> on the Today screen. Your whole day starts from that moment. If you are late, your blocks get shorter so the day still fits, and the least important ones move later or get cut.</p>'
+   +'<p>Dad can see what time you began. Beginning on time is the best way to keep every block at full length.</p>'
+   +'<p>In Film Study tap <b>🔊 Read it to me</b> and your phone reads the lesson or the question out loud.</p>'}
  ];
 }
 function tutorialOpen(i){ tutIdx=Math.max(0,Math.min(tutSteps().length-1,i||0)); tutorialRender(); }
@@ -9079,7 +9104,7 @@ function tutorialRender(){
   +'<div class="tutBtns">'+(tutIdx>0?'<button class="tutBack" onclick="tutorialOpen('+(tutIdx-1)+')">Back</button>':'<span></span>')
   +(tutIdx<n-1?'<button class="gold" onclick="tutorialOpen('+(tutIdx+1)+')">Next</button>':'<button class="green" onclick="tutorialClose()">Got it</button>')+'</div></div></div>';
 }
-const TUT_VER=37, TUT_NEW_FROM=22; // v26 added steps 7+, v28 added the vitamin/flexible-day step
+const TUT_VER=38, TUT_NEW_FROM=23; // v26 added steps 7+, v28 added the vitamin/flexible-day step
 function tutorialClose(){ tutIdx=-1; tutorialRender(); if(!state.tutorialSeen||state.tutorialVer<TUT_VER){ state.tutorialSeen=true; state.tutorialVer=TUT_VER; save(); } }
 function tutorialMaybeAuto(){
  if(tutIdx>=0||!appEntered||!state.onboarded) return;
@@ -9165,7 +9190,7 @@ function lsQuizHTML(c){
  const done=c.att.picks.filter(function(x){return x!=null;}).length;
  return '<div class="lsProg"><span>'+escapeHTML(c.label)+' · question '+(c.pos+1)+' of '+c.total+'</span><i><u style="width:'+Math.round(done/c.total*100)+'%"></u></i></div><h3 style="margin:8px 0">'+escapeHTML(q[0])+'</h3>'+opts+fb;
 }
-function lsParasHTML(paras,labels){ return paras.map(function(p,i){ const lb=labels&&labels[i]; return '<div class="lsPara"><span class="lsNum'+(lb?' wide':'')+'">'+(lb||(i+1))+'</span><p>'+escapeHTML(p)+'</p></div>'; }).join(''); }
+function lsParasHTML(paras,labels){ return v38ParasBtn(paras)+paras.map(function(p,i){ const lb=labels&&labels[i]; return '<div class="lsPara"><span class="lsNum'+(lb?' wide':'')+'">'+(lb||(i+1))+'</span><p>'+escapeHTML(p)+'</p></div>'; }).join(''); }
 function lsCountRight(att){ return att.picks.filter(function(x){return x===0;}).length; }
 
 /* ---------- HISTORY lesson ---------- */
@@ -10886,7 +10911,7 @@ function exAwardNow(){
 }
 function exPreset(id){ const m=state.extra.menu.find(function(x){return x.id===id;}); if(!m) return; exLaneDraft=m.lane||''; const n=document.getElementById('exName'), p=document.getElementById('exPts'); if(n) n.value=m.name; if(p) p.value=m.pts; }
 function exClaim(){
- if(v34ClockBad()){ alert(v37ClockMsg()); return; }
+ /* v38: a clock warning never blocks a card */
  const n=document.getElementById('exClaimText'); const text=(n&&n.value||'').trim();
  if(!text){ alert('Tell Dad what you did.'); return; }
  state.extra.awards.unshift({id:exId('a'),at:Date.now(),date:localDateKey(),name:text.slice(0,100),pts:0,src:'claim',lane:exClaimLane,status:'pending'});
@@ -10909,7 +10934,7 @@ function exJobAdd(){
 function exJobDel(id){ if(!confirm('Remove this job?')) return; state.extra.jobs=state.extra.jobs.filter(function(j){return j.id!==id;}); save(); render(); }
 function exJobSet(id,status){
  const j=state.extra.jobs.find(function(x){return x.id===id;}); if(!j) return;
- if(status==='claimed'||status==='submitted'){ if(v34ClockBad()){ alert(v37ClockMsg()); return; } }
+ if(status==='claimed'||status==='submitted'){ /* v38: a clock warning never blocks a card */ }
  j.status=status; j.at=Date.now(); save(); render();
 }
 function exJobDecide(id,ok){
@@ -10923,7 +10948,7 @@ function exJobDecide(id,ok){
 /* daily duties (dog yard etc.) */
 function exDutyToday(id){ const L=state.extra.dailyLog[localDateKey()]; return (L&&L[id])||null; }
 function exDutyDone(id){
- if(v34ClockBad()){ alert(v37ClockMsg()); return; }
+ /* v38: a clock warning never blocks a card */
  const k=localDateKey(); const L=state.extra.dailyLog[k]=state.extra.dailyLog[k]||{};
  if(L[id]) return; L[id]={status:'pending',at:Date.now()}; save(); render();
 }
@@ -11116,6 +11141,7 @@ function intBoxHTML(){
  let h='<p class="small">What really happened on his phone: when each card was started and finished compared with the plan, plus every skip, reopen, day-type change and clock problem. Cards must be started in order and in time; the phone clock is checked against real time whenever he is online.</p>';
  h+='<div class="exRow"><b>Clock</b><div class="tiny">'+(v34ClockBad()?'<span class="intFlag">OFF by '+Math.abs(state.clock.drift)+' min</span> Cards he submits do not count until it matches.':(state.clock.at?'<span class="intFlag intOk">OK</span> Last checked '+new Date(state.clock.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+' (drift '+state.clock.drift+' min).':'Not checked yet (needs a connection).'))+'</div>'
   +(v34ClockBad()?'<button class="chip" style="margin-top:6px" onclick="state.clock.mute=Date.now()+86400000;save();render()">This check is wrong — ignore it for 24 hours</button>':'')+'</div>';
+ h+=v38ClockDiagHTML();
  h+='<div class="exRow"><b>Last 7 days</b><div class="tiny">'+total+' flag'+(total===1?'':'s')+' · finished too fast '+c.fast+' · skipped '+c.skip+' · reopened '+c.reopen+' · day type changed '+c.daytype+' · clock '+c.clock+'</div></div>';
  const today=localDateKey(), rows=intDayRows(today);
  h+='<div class="label" style="margin-top:12px">Today: planned vs actual</div>'+(rows.length?rows.map(function(r){
@@ -11164,7 +11190,7 @@ function v34Evo2(){
 /* ---------- XP target: typed in the first minutes of the block, with the starting picture ---------- */
 function xpSetupLeft(e){ if(e.actualStart==null) return null; return state.evo.setupMin-(nowF()-e.actualStart); }
 function xpSaveNeed(taskId){
- if(v34ClockBad()){ alert(v37ClockMsg()); return; }
+ /* v38: a clock warning never blocks a card */
  const e=scheduleEntry(taskId); const inp=document.getElementById('xpNeed_'+taskId); const n=Math.round(Number(inp&&inp.value));
  if(e.actualStart==null){ alert('Tap Start on this block first.'); return; }
  if(e.xpNeed>0) return;
@@ -12555,6 +12581,7 @@ function v37BoxHTML(){
   +'<div class="label" style="margin-top:12px">Rest clock</div><p class="small">At the start of Footwork and each workout Jr is asked if he wants the rest clock. If yes, a small clock floats on the screen with Start, Stop and Reset. It shows the rest each drill calls for and how long he is really taking. It never starts by itself.</p>';
 }
 function v37AfterRender(){
+ try{ const pp=document.getElementById('v37Pop'); if(pp&&v37PopBlocked()) pp.remove(); }catch(e){}
  v37PromptGuarded();
  v37SyncFloat();
  v37PopCheck();
@@ -12638,6 +12665,240 @@ function v34ClockBannerHTML(){
  if(!v34ClockBad()) return '';
  return '<div class="v32Bn hot"><span class="v32BnT">⚠️ Your phone’s clock looks off</span><span class="tiny">The app reads about '+Math.abs(state.clock.drift)+' min different from real time. Cards submitted now will not count. Set the clock to automatic in Settings, then tap Check Again.</span><button class="chip" style="margin-top:6px" onclick="v37ClockRecheck()">🔄 Check Again</button></div>';
 }
+
+
+/* =====================================================================
+   V38: Begin Day, read-aloud for Film Study, one slim notice strip,
+   clock warning that never blocks, tidier Film Study diagrams
+   ===================================================================== */
+function v38State(){
+ if(!state.v38||typeof state.v38!=='object') state.v38={};
+ const V=state.v38;
+ if(!V.begin||typeof V.begin!=='object') V.begin={};
+ if(typeof V.beginOn==='undefined') V.beginOn=true;
+ if(typeof V.grace!=='number') V.grace=20;
+ if(typeof V.rate!=='number') V.rate=0.95;
+ return V;
+}
+
+/* ---------------- 1. BEGIN DAY ---------------- */
+function v38BeginMin(key){
+ const V=state.v38; if(!V||!V.begin||V.beginOn===false) return null;
+ if(key!==localDateKey()) return null;
+ const b=V.begin[key]; if(!b||typeof b.at!=='number') return null;
+ // a small lateness is handled by the normal schedule; only a real late start reshapes the day
+ if(b.planned!=null && b.at<=b.planned+15) return null;
+ return b.at;
+}
+function v38Rank(t){
+ const R={indepReading:9,reading:8,houseInspection:7,cleanKitchen:7,washDishesBreakfast:6,responsibility:6,values:6,filmStudy:5,heritage:5,blackHistory:5,history:5,writing:3,science:3,math:2,fastMath:2,correction:1};
+ if(R[t.id]!=null) return R[t.id];
+ const c=t.category;
+ if(c==='Responsibility') return 6;
+ if(c==='LifeSkills'||c==='Football IQ') return 5;
+ if(c==='Academic') return 3;
+ if(c==='Correction') return 1;
+ return 0;
+}
+function v38SacrificeIndex(active){
+ let best=-1, br=0;
+ for(let i=0;i<active.length;i++){ const r=v38Rank(active[i]); if(r>0 && r>=br){ br=r; best=i; } }
+ return best;
+}
+function v38Planned(){
+ try{ const t=tasksForDayType(resolvedDayType(),new Date()).find(function(x){ return x.id==='wake'; }); return t?parseClock(t.start):null; }catch(e){ return null; }
+}
+function v38NoteCuts(key,out,beginMin){
+ if(beginMin==null) return;
+ const b=state.v38.begin[key]; if(!b) return;
+ const cuts=out.filter(function(t){ return t.autoCut; });
+ const shr=out.filter(function(t){ return t.shrunk && t.status!=='skipped'; });
+ b.cutNames=cuts.map(function(t){ return t.name; });
+ b.shrunk=shr.length;
+ b.logged=b.logged||{};
+ cuts.forEach(function(t){ if(!b.logged[t.id]){ b.logged[t.id]=1; auditLog('cut',t.id,'Cut for time after a late begin: '+t.name); } });
+}
+function v38Clk(m){ try{ return v34Clk(m); }catch(e){ return String(m); } }
+function v38BeginTap(){
+ const V=v38State(), key=localDateKey();
+ if(V.begin[key]) return;
+ const at=Math.round(nowMinutes()), planned=v38Planned();
+ V.begin[key]={at:at,planned:planned,ts:Date.now()};
+ const late=planned!=null?Math.max(0,at-planned):0;
+ auditLog('begin',null,'Began the day at '+v38Clk(at)+(planned!=null?' (planned '+v38Clk(planned)+(late>V.grace?', '+late+' min late':'')+')':''));
+ save(); render();
+}
+function v38BeginUndo(){
+ const V=v38State(), key=localDateKey(); if(!V.begin[key]) return;
+ if(!v34Guard('undo today’s Begin')) return;
+ delete V.begin[key]; save(); render();
+}
+function v38BeginHTML(sched){
+ const V=v38State(); if(V.beginOn===false) return '';
+ const key=localDateKey(), b=V.begin[key];
+ if(b){
+  const late=b.planned!=null?Math.max(0,b.at-b.planned):0;
+  const bits=[];
+  if(late>V.grace) bits.push(late+' min after the planned '+v38Clk(b.planned));
+  if(b.shrunk) bits.push(b.shrunk+' block'+(b.shrunk===1?'':'s')+' shortened');
+  if(b.cutNames&&b.cutNames.length) bits.push('cut for time: '+b.cutNames.join(', '));
+  if(!bits.length) bits.push('right on schedule');
+  return '<div class="v38Strip'+(late>V.grace?' late':'')+'">☀️ <b>Began '+v38Clk(b.at)+'</b> · '+bits.join(' · ')+'</div>';
+ }
+ const lg=state.scheduleLogs[key]||{};
+ const started=Object.keys(lg).some(function(id){ const e=lg[id]; return e&&e.status&&e.status!=='notStarted'; });
+ if(started||nowMinutes()<4*60) return '';
+ const planned=v38Planned(), now=Math.round(nowMinutes());
+ const late=planned!=null?now-planned:0;
+ return '<div class="v38Begin"><div class="v38BT">☀️ Good morning</div>'
+  +'<div class="v38BS">Tap <b>Begin</b> when you are up and ready. Your whole day starts from that moment'+(late>V.grace?'. You are '+late+' minutes past the planned '+v38Clk(planned)+', so some blocks will be shorter and a few may move or be cut. Dad sees your Begin time':'')+'.</div>'
+  +'<button class="gold full" onclick="v38BeginTap()">▶ Begin my day · '+v38Clk(now)+'</button></div>';
+}
+function v38BoxHTML(){
+ const V=v38State();
+ const keys=Object.keys(V.begin).sort().reverse().slice(0,14);
+ const rows=keys.map(function(k){ const b=V.begin[k], late=b.planned!=null?Math.max(0,b.at-b.planned):0;
+  return '<div class="exRow"><b>'+k+'</b><div class="tiny">Began '+v38Clk(b.at)+(b.planned!=null?' · planned '+v38Clk(b.planned):'')+(late>V.grace?' · <span class="intFlag">'+late+' min late</span>':' · on time')+(b.shrunk?' · '+b.shrunk+' shortened':'')+((b.cutNames&&b.cutNames.length)?' · cut: '+escapeHTML(b.cutNames.join(', ')):'')+'</div></div>'; }).join('');
+ return '<p class="small">Jr taps Begin on the Today screen when he wakes up. The day then starts from that moment: blocks get shorter to fit, the least important ones move later, and anything that never fits is cut. You see the time he began and what was cut here.</p>'
+  +'<button class="full '+(V.beginOn!==false?'green':'')+'" onclick="v38State().beginOn=!(v38State().beginOn!==false);save();render()">'+(V.beginOn!==false?'Begin Day is ON, tap to turn off':'Begin Day is OFF, tap to turn on')+'</button>'
+  +'<div class="exRow" style="margin-top:8px"><b>Late grace (minutes)</b><div class="tiny">A Begin later than this after the planned wake time is marked late for you.</div><input type="number" inputmode="numeric" style="width:90px;margin-top:4px" value="'+V.grace+'" onchange="v38State().grace=Math.max(0,Math.min(180,Number(this.value)||0));save();render()"></div>'
+  +(V.begin[localDateKey()]?'<button class="chip full" style="margin-top:8px" onclick="v38BeginUndo()">Undo today’s Begin</button>':'')
+  +'<div class="label" style="margin-top:12px">Last 14 days</div>'+(rows||'<p class="tiny">No Begin taps yet.</p>')
+  +'<div class="label" style="margin-top:12px">Read aloud</div><p class="small">In Film Study and the history and heritage lessons there is a 🔊 button that reads the text out loud on his phone. It uses the phone’s own voice. The speed button cycles slow, normal and fast.</p>';
+}
+
+/* ---------------- 2. READ ALOUD ---------------- */
+const V38S={on:false,key:'',cur:''};
+let V38R=[];
+function v38Plain(h){ const d=document.createElement('div'); d.innerHTML=String(h||''); return (d.textContent||'').replace(/\s+/g,' ').trim(); }
+function v38Chunks(text){
+ const sent=String(text).split(/(?<=[.!?])\s+/), out=[]; let cur='';
+ sent.forEach(function(s){ if((cur+' '+s).length>200 && cur){ out.push(cur); cur=s; } else cur=cur?cur+' '+s:s; });
+ if(cur) out.push(cur); return out;
+}
+function v38Voice(){
+ try{
+  const vs=speechSynthesis.getVoices()||[]; const en=vs.filter(function(v){ return /^en[-_]/i.test(v.lang); });
+  return en.find(function(v){ return /Samantha|Daniel|Alex|Aaron|Google US English|Guy|Aria/i.test(v.name); })||en.find(function(v){ return /en[-_]US/i.test(v.lang); })||en[0]||null;
+ }catch(e){ return null; }
+}
+function v38Mark(){
+ [].slice.call(document.querySelectorAll('.v38Read')).forEach(function(b){ b.textContent=V38S.on&&b.getAttribute('data-k')===V38S.key?'⏹ Stop reading':'🔊 Read it to me'; });
+ [].slice.call(document.querySelectorAll('.v38Spd')).forEach(function(b){ b.textContent=v38RateLabel(); });
+}
+function v38RateLabel(){ const r=v38State().rate; return '⏩ '+(r<0.9?'Slow':(r>1.05?'Fast':'Normal')); }
+function v38Speed(){ const V=v38State(); V.rate=V.rate<0.9?0.95:(V.rate<1.05?1.15:0.8); save(); v38Mark(); if(V38S.on){ const k=V38S.key,t=V38S.cur; v38Stop(); setTimeout(function(){ v38Say(t,k); },80); } }
+function v38Stop(){ try{ speechSynthesis.cancel(); }catch(e){} V38S.on=false; V38S.cur=''; V38S.key=''; v38Mark(); }
+function v38Say(text,key){
+ if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined'){ alert('This phone cannot read out loud from here. Ask Dad to read it with you.'); return; }
+ if(V38S.on&&V38S.key===key){ v38Stop(); return; }
+ try{ speechSynthesis.cancel(); }catch(e){}
+ const parts=v38Chunks(text); if(!parts.length) return;
+ V38S.on=true; V38S.key=key; V38S.cur=text; v38Mark();
+ const rate=v38State().rate, voice=v38Voice();
+ setTimeout(function(){
+  parts.forEach(function(p,i){
+   const u=new SpeechSynthesisUtterance(p); u.rate=rate; u.pitch=1; u.lang='en-US'; if(voice) u.voice=voice;
+   if(i===parts.length-1){ u.onend=function(){ V38S.on=false; V38S.key=''; v38Mark(); }; u.onerror=u.onend; }
+   speechSynthesis.speak(u);
+  });
+ },60);
+}
+function v38ReadBtn(kind){
+ kind=String(kind).replace(/[^A-Za-z0-9_:]/g,'');
+ return '<div class="v38ReadRow"><button class="chip v38Read" data-k="'+kind+'" onclick="v38ReadKind(\''+kind+'\')">🔊 Read it to me</button><button class="chip v38Spd" onclick="v38Speed()">'+v38RateLabel()+'</button></div>';
+}
+function v38ParasBtn(paras){
+ V38R.push(paras.join(' ')); if(V38R.length>30) V38R.shift();
+ const n=V38R.length-1+(V38S.base||0);
+ const kind='P'+Date.now()%100000+'_'+n;
+ V38S.paras=V38S.paras||{}; V38S.paras[kind]=paras.join(' ');
+ return '<div class="v38ReadRow"><button class="chip v38Read" data-k="'+kind+'" onclick="v38Say(V38S.paras[\''+kind+'\'],\''+kind+'\')">🔊 Read it to me</button><button class="chip v38Spd" onclick="v38Speed()">'+v38RateLabel()+'</button></div>';
+}
+function v38CurItem(){ const s=state.footballIQ&&state.footballIQ.todaySession; if(!s) return null; const it=s.items[s.idx]; return it?{s:s,item:it}:null; }
+function v38ReadKind(kind){
+ let text='';
+ try{
+  if(kind.indexOf('L:')===0){
+   const l=frLessonForConcept(kind.slice(2));
+   if(l) text=l.title+'. '+v38Plain(l.body)+((l.points||[]).length?' What to look for. '+l.points.map(function(p,i){ return (i+1)+'. '+v38Plain(p); }).join(' '):'');
+  } else {
+   const c=v38CurItem(); if(!c) return;
+   const sc=SCENARIOS[c.item.refId]; if(!sc) return; const q=sc.question;
+   if(kind==='q'){
+    text=v38Plain(q.prompt);
+    if(q.type==='mc'||q.type==='tf'){
+     const order=(c.item.optionOrder&&c.item.optionOrder.length===q.options.length)?c.item.optionOrder:q.options.map(function(o){ return o.id; });
+     text+=' The choices are. '+order.map(function(id,i){ const o=q.options.find(function(x){ return x.id===id; }); return 'Choice '+'ABCD'.charAt(i)+'. '+v38Plain(o&&o.label)+'.'; }).join(' ');
+    } else text+=' Tap the right spot on the field.';
+   } else if(kind==='e'){
+    text=v38Plain(q.explanation);
+   }
+  }
+ }catch(e){ console.error('v38read',e); }
+ if(text) v38Say(text,kind);
+}
+
+/* ---------------- 3. ONE SLIM NOTICE STRIP ---------------- */
+let v38NOpen=false;
+function v38NToggle(){ v38NOpen=!v38NOpen; render(); }
+function v38Notices(h){
+ const parts=h.match(/<(div|button) class="v32Bn[\s\S]*?<\/\1>/g)||[];
+ if(parts.length<=1 || parts.join('').length<h.replace(/\s/g,'').length*0.6) return h;
+ const hot=parts.filter(function(p){ return /v32Bn[^"]*\bhot\b/.test(p); }), cool=parts.filter(function(p){ return !/v32Bn[^"]*\bhot\b/.test(p); });
+ const ordered=hot.concat(cool);
+ const first=(ordered[0].match(/<span class="v32BnT">([\s\S]*?)<\/span>/)||[])[1]||'Notice';
+ return '<div class="v38N'+(hot.length?' hot':'')+'"><button class="v38NSum" onclick="v38NToggle()"><span class="v38NCount">🔔 '+parts.length+'</span><span class="v38NTop">'+first+'</span><span>'+(v38NOpen?'▲':'▼')+'</span></button>'+(v38NOpen?'<div class="v38NList">'+ordered.join('')+'</div>':'')+'</div>';
+}
+function v32BannersHTML(){
+ let h=''; try{ h+=v34TodayBannerHTML()+blockBannerHTML()+catchBannerHTML()+nudgeBannerHTML(); }catch(e){ console.error('v32Banners',e); }
+ try{ h=v38Notices(h); }catch(e){ console.error('v38notices',e); }
+ return '<div id="v32Banners">'+h+'</div>';
+}
+
+/* ---------------- 4. CLOCK: warning only, never a block ---------------- */
+function v34ClockApply(serverMs,ageMs){
+ exEnsure(); const C=state.clock, now=Date.now();
+ const dA=now-serverMs, dB=ageMs?now-(serverMs+ageMs):dA;
+ const drift=Math.abs(dA)<=Math.abs(dB)?dA:dB;
+ const over=Math.abs(drift)>15*60000, was=!!C.bad;
+ C.strikes=over?(C.strikes||0)+1:0;
+ const bad=over&&C.strikes>=3;   // three separate readings in a row, and more than 15 minutes
+ C.bad=bad; C.drift=Math.round(drift/60000); C.at=now;
+ C.raw={phone:now,hdr:serverMs,age:ageMs||0,diff:Math.round(drift/1000)};
+ if(bad&&!was) auditLog('clock',null,'Phone clock is '+Math.abs(C.drift)+' min '+(drift>0?'ahead of':'behind')+' real time');
+ save(); if(bad!==was) render();
+ if(over&&!bad) setTimeout(v34ClockCheck,20000);
+}
+function v34ClockBannerHTML(){
+ if(!v34ClockBad()) return '';
+ return '<div class="v32Bn hot"><span class="v32BnT">⚠️ Phone clock looks off</span><span class="tiny">About '+Math.abs(state.clock.drift)+' min different from real time. Your cards still go through, but Dad is told. Turn on Set Automatically in Settings, General, Date and Time.</span><button class="chip" style="margin-top:6px" onclick="v37ClockRecheck()">🔄 Check Again</button></div>';
+}
+function v37ClockMsg(){ return 'Your phone clock looks off. Turn on Set Automatically in Settings, General, Date and Time.'; }
+function v38ClockDiagHTML(){
+ const C=state.clock||{}, R=C.raw;
+ const t=function(ms){ return new Date(ms).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}); };
+ return '<div class="exRow"><b>Clock check details</b><div class="tiny">'+(R?'Last reading: phone '+t(R.phone)+', server '+t(R.hdr)+(R.age?' (+'+R.age/1000+' s age)':'')+', difference '+R.diff+' seconds. Bad readings in a row: '+(C.strikes||0)+' (needs 3 and more than 15 minutes to flag).':'No reading yet. It needs a connection.')+' A flagged clock never blocks his cards now. It only shows here and affects daily game time.</div></div>';
+}
+
+/* ---------------- 5. STYLE ---------------- */
+(function(){
+ if(document.getElementById('v38Style')) return;
+ const st=document.createElement('style'); st.id='v38Style';
+ st.textContent=''
+ +'.v38Begin{margin:8px 0;padding:12px 14px;border-radius:16px;border:1px solid var(--gold,#f5b301);background:linear-gradient(135deg,rgba(245,179,1,.14),rgba(10,12,22,.6))}'
+ +'.v38BT{font-size:17px;font-weight:800}.v38BS{font-size:13px;line-height:1.4;opacity:.9;margin:4px 0 8px}'
+ +'.v38Strip{margin:6px 0;padding:7px 12px;border-radius:12px;background:var(--panel2,#161a2a);border:1px solid var(--line,#2a3050);font-size:12px;line-height:1.35}'
+ +'.v38Strip.late{border-color:var(--orange,#f97316)}'
+ +'.v38N{margin:6px 0}'
+ +'.v38NSum{width:100%;display:flex;gap:10px;align-items:center;justify-content:space-between;min-height:40px;padding:7px 12px;border-radius:12px;border:1px solid var(--line,#2a3050);background:var(--panel2,#161a2a);font-size:13px;text-align:left}'
+ +'.v38N.hot .v38NSum{border-color:var(--orange,#f97316)}'
+ +'.v38NCount{font-weight:800;white-space:nowrap}.v38NTop{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+ +'.v38NList{margin-top:6px;max-height:42vh;overflow:auto}'
+ +'.v38ReadRow{display:flex;gap:8px;align-items:center;margin:6px 0}.v38ReadRow .chip{min-height:34px}'
+ +'.frHeadRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:2px}.frHeadRow .tiny{flex:1 1 100%}';
+ document.head.appendChild(st);
+})();
 
 
 try{ v35Ensure(); }catch(e){ console.error(e); }
