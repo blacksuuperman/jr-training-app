@@ -448,6 +448,7 @@ a.frLink{text-decoration:none;color:#fff;display:inline-flex;align-items:center;
   <div id="screen_filmRoom" class="card screen"></div>
   <div id="screen_grades" class="card screen"></div>
   <div id="screen_lockedIn" class="card screen"></div>
+  <div id="screen_skills" class="card screen"></div>
   <div id="screen_parent" class="card screen"></div>
 </div>
 
@@ -480,6 +481,7 @@ a.frLink{text-decoration:none;color:#fff;display:inline-flex;align-items:center;
 <script src="black-history.js"></script>
 <script src="gym-program.js"></script>
 <script src="heritage-lessons.js"></script>
+<script src="future-skills.js"></script>
 <script src="values-lessons.js"></script>
 <script src="football-demos.js"></script>
 <script src="football-demos-positions.js"></script>
@@ -497,7 +499,7 @@ const DAYS_TOTAL=30;
 // must survive every future update instead of getting wiped. Any new state
 // field a future round adds gets backfilled by an explicit migration line
 // below (state.x = state.x || ...) instead of relying on a full reset.
-const BUILD_VERSION='v38-1-film-fit';
+const BUILD_VERSION='v39-future-skills';
 const FORCE_RESET_ON_UPDATE=false;
 const baseWeight=0;
 
@@ -3565,7 +3567,7 @@ function tasksForDayType(type,d){
 }
 function tasksForDayTypeBase(type,d){
  d=d||new Date();
- return v35Post(type,tasksForDayTypeBase0(type,d),d);
+ return fsInsert(type,v35Post(type,tasksForDayTypeBase0(type,d),d),d);
 }
 function tasksForDayTypeBase0(type,d){
  d=d||new Date();
@@ -3868,6 +3870,7 @@ function quickComplete(taskId){
  if(e.actualStart==null) e.actualStart=e.actualFinish;
  v34AuditFinish(taskId,e);
  evoPost(taskId,evoSnap);
+ try{ if(taskId==='skills') fsOnSubmit(); }catch(err){ console.error(err); }
  save(); render();
 }
 function skipScheduleTask(taskId){ if(!v34Guard('skip this card')) return; auditLog('skip',taskId,'Skipped '+((evoTaskObj(taskId)||{}).name||taskId)); const e=scheduleEntry(taskId); e.status='skipped'; save(); render(); }
@@ -5420,6 +5423,7 @@ function taskDetailHTML(t){
  }
  if(t.completionType==='gym') return v35GymTaskHTML(t);
  if(t.completionType==='mobility') return v36MobTaskHTML(t);
+ if(t.completionType==='skills') return fsTaskHTML(t);
  if(t.completionType==='heritageLesson') return herTaskHTML(t);
  if(t.completionType==='fridayReview') return frTaskHTML(t);
  if(t.completionType==='training') return trainingTaskHTML(t);
@@ -5824,6 +5828,7 @@ function renderToday(){
   </div>
  </div>
  ${v38BeginHTML(sched)}
+ ${fsChipHTML()}
  ${dayTypePickerHTML(sched.dayType)}
  ${hypeBannerHTML()}
  ${v32BannersHTML()}
@@ -5948,7 +5953,7 @@ function setJustAthlete(){
  state.posMode='hybrid'; state.offPos=''; state.defPos='';
  save(); render();
 }
-const screenRenderers={today:renderToday,home:renderHome,morning:renderMorning,strength:renderStrength,touches:renderTouches,nutrition:renderNutrition,dadtalk:renderDadTalk,settings:renderSettings,filmRoom:renderFilmRoom,grades:renderGrades,lockedIn:renderLockedIn,parent:renderParent};
+const screenRenderers={today:renderToday,home:renderHome,morning:renderMorning,strength:renderStrength,touches:renderTouches,nutrition:renderNutrition,dadtalk:renderDadTalk,settings:renderSettings,filmRoom:renderFilmRoom,grades:renderGrades,lockedIn:renderLockedIn,skills:renderSkills,parent:renderParent};
 // Perf note: only the screen the athlete is actually looking at gets rebuilt.
 // The other seven stay untouched until he navigates to them (they always
 // redraw fresh from state at that point, so nothing goes stale).
@@ -8934,6 +8939,7 @@ function renderParent(){
    ['pcterms','📋','Play-call terms',Object.keys(state.pcTerms).length?Object.keys(state.pcTerms).length+' edited':'cheat-sheet wording'],
    ['hype','🔥','Game Day Mode',seasonOn()?((state.hype.on?'on':'off')+' · hype, drive, highlights'):'off-season (greyed out)'],
    ['season','🏈','Season & training time',(seasonOn()?'football season ON':'off-season')+' · training question '+(state.trainAsk.on?'on':'off')],
+   ['v39','🚀','Future Skills Lab',(function(){ try{ return fsEnsure().on===false?'off':'on'; }catch(e){ return ''; } })()],
    ['v38','☀️','Begin day & reading',(function(){ try{ return v38State().beginOn===false?'off':'on'; }catch(e){ return ''; } })()],
    ['v37','🔔','Reminders & film room',(function(){ try{ return v37State().popsOn?'on':'off'; }catch(e){ return ''; } })()],
    ['mobility','🧘','Hips & mobility',(function(){ try{ mobEnsure(); const R=state.mob.days[localDateKey()]; return state.mob.on?(R&&R.finished?'done today':'daily routine'):'off'; }catch(e){ return 'daily'; } })()],
@@ -8952,7 +8958,8 @@ function renderParent(){
  }
  const titles={v38:'☀️ Begin day & reading',v37:'🔔 Reminders & film room',mobility:'🧘 Hips & mobility',speed:'⏱ Speed scoreboard',dgames:'🎮 Daily game time',gym:'🏋️ Gym program',nutri2:'🥣 Nutrition plan',heritage:'🌍 Heritage & Friday review',season:'🏈 Season & training time',extra:'🚀 Extra Mile & jobs',integ:'🛡 Integrity',hype:'🔥 Game Day Mode',supp:'💊 Vitamins & supplements',lessons:'📚 Daily lessons',points:'⭐ Bonus points',rewards:'🎁 Rewards shop',answers:'📝 Answers & training log',locked:'📹 Locked In videos',pcterms:'📋 Play-call terms',games:'🏈 Games to watch',grades:'📊 Grades by day',cards:'🗂 Card review',part:'🎯 Participation',comments:'💬 Comments',checkins:'🔍 Check-ins waiting',sync:'📲 Sync to phones',logs:'📜 Strikes & saved logs',settings:'⚙️ App settings'};
  let body='';
- if(parentBox==='v38') body=v38BoxHTML();
+ if(parentBox==='v39') body=v39BoxHTML();
+ else if(parentBox==='v38') body=v38BoxHTML();
  else if(parentBox==='v37') body=v37BoxHTML();
  else if(parentBox==='mobility') body=mobBoxHTML();
  else if(parentBox==='speed') body=speedBoxHTML();
@@ -9090,6 +9097,9 @@ function tutSteps(){
    '<p>When you wake up, tap <b>Begin my day</b> on the Today screen. Your whole day starts from that moment. If you are late, your blocks get shorter so the day still fits, and the least important ones move later or get cut.</p>'
    +'<p>Dad can see what time you began. Beginning on time is the best way to keep every block at full length.</p>'
    +'<p>In Film Study tap <b>🔊 Read it to me</b> and your phone reads the lesson or the question out loud.</p>'}
+  ,{icon:'🚀',title:'The Future Skills Lab',html:
+   '<p>Every school day has a 20-minute <b>Future Skills</b> card. Monday is stocks, Tuesday is AI, Wednesday is coding, Thursday is paper trading and Friday is bots and AI games.</p>'
+   +'<p>Finish the mission, submit the card, and earn Extra Mile points. Paper trading uses pretend money, and you are scored on <b>discipline</b>, not only profit. Build your own bots, write real code, and train an AI. Hungry minds build the future.</p>'}
  ];
 }
 function tutorialOpen(i){ tutIdx=Math.max(0,Math.min(tutSteps().length-1,i||0)); tutorialRender(); }
@@ -9104,7 +9114,7 @@ function tutorialRender(){
   +'<div class="tutBtns">'+(tutIdx>0?'<button class="tutBack" onclick="tutorialOpen('+(tutIdx-1)+')">Back</button>':'<span></span>')
   +(tutIdx<n-1?'<button class="gold" onclick="tutorialOpen('+(tutIdx+1)+')">Next</button>':'<button class="green" onclick="tutorialClose()">Got it</button>')+'</div></div></div>';
 }
-const TUT_VER=38, TUT_NEW_FROM=23; // v26 added steps 7+, v28 added the vitamin/flexible-day step
+const TUT_VER=39, TUT_NEW_FROM=24; // v26 added steps 7+, v28 added the vitamin/flexible-day step
 function tutorialClose(){ tutIdx=-1; tutorialRender(); if(!state.tutorialSeen||state.tutorialVer<TUT_VER){ state.tutorialSeen=true; state.tutorialVer=TUT_VER; save(); } }
 function tutorialMaybeAuto(){
  if(tutIdx>=0||!appEntered||!state.onboarded) return;
@@ -10830,7 +10840,7 @@ function v34AuditFinish(taskId,e){
  try{
   const t=evoTaskObj(taskId); if(!t) return;
   const planned=t.duration||0, dur=(e.actualFinish!=null&&e.actualStart!=null)?e.actualFinish-e.actualStart:null;
-  if(planned>=15 && dur!=null && dur<planned*(state.integ.fastRatio||0.5) && t.category!=='Recovery' && t.category!=='Sleep' && !t.fixed){
+  if(planned>=15 && dur!=null && taskId!=='skills' && dur<planned*(state.integ.fastRatio||0.5) && t.category!=='Recovery' && t.category!=='Sleep' && !t.fixed){
    e.fast=true; auditLog('fast',taskId,t.name+': done in '+dur+' min of a planned '+Math.round(planned));
   }
   if(v34ClockBad()) e.clockBad=true;
@@ -11969,7 +11979,7 @@ function v35GameStatus(key,d){
  if(ids.indexOf('history')>=0){ const R=state.histDays[key]; if(R&&R.stage==='done'){ const pct=Math.round(((R.s1!=null?R.s1:0)/HIST_Q)*100); out.checks.push({id:'h_q',label:'Black History test first try '+pct+'%',ok:pct>=D.minPct,detail:pct>=D.minPct?'ok':'needs '+D.minPct+'%'}); if(pct<100) flawless=false; } }
  if(ids.indexOf('heritage')>=0){ const R=state.heritage.days[key]; if(R&&(R.stage==='done'||R.stage==='reflect')){ const pct=Math.round(((R.s1!=null?R.s1:0)/HER_Q)*100); out.checks.push({id:'g_q',label:'Heritage check first try '+pct+'%',ok:pct>=D.minPct,detail:pct>=D.minPct?'ok':'needs '+D.minPct+'%'}); if(pct<100) flawless=false; } }
  if(ids.indexOf('fridayReview')>=0){ const R=state.heritage.rev[key]; ['h','g'].forEach(function(tr){ if(R&&R[tr]){ const p=R[tr].pct; out.checks.push({id:'fr_'+tr,label:'Friday '+(tr==='h'?'Black History':'Heritage')+' test '+p+'%',ok:p>=D.minPct,detail:p>=D.minPct?'ok':'needs '+D.minPct+'%'}); if(p<100) flawless=false; } }); }
- const flags=state.audit.filter(function(a){return a.day===key&&['fast','skip','reopen','daytype','clock'].indexOf(a.k)!==-1;}).length;
+ const flags=state.audit.filter(function(a){return a.day===key&&a.t!=='skills'&&['fast','skip','reopen','daytype','clock'].indexOf(a.k)!==-1;}).length;
  out.checks.push({id:'integ',label:'No skipped, reopened or rushed cards',ok:flags===0,detail:flags===0?'clean':flags+' flag'+(flags===1?'':'s')+' today'});
  if(D.revoked[key]) out.checks.push({id:'rev',label:'Parent decision',ok:false,detail:'not approved today'});
  out.earned=out.checks.length>0&&out.checks.every(function(c){return c.ok;});
@@ -12545,6 +12555,7 @@ const V37_SLOTS=[{id:'am',h:6.75},{id:'mid',h:10.5},{id:'aft',h:14.5},{id:'eve',
 function v37Hash(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
 function v37PopBlocked(){
  if(state.screen==='filmRoom') return true;
+ if(state.screen==='skills'&&typeof FSV!=='undefined'&&FSV.view!=='hub') return true;
  if(document.querySelector('.lsOpt, .questionCard')) return true;
  if(document.querySelector('.screen.active .mobPlayer, .screen.active [data-v37block]')) return true;
  return false;
@@ -12922,6 +12933,849 @@ function v38ClockDiagHTML(){
  +'.frHeadRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:2px}.frHeadRow .tiny{flex:1 1 100%}';
  document.head.appendChild(st);
 })();
+
+
+/* =====================================================================
+   V39 FUTURE SKILLS LAB: core (state, levels, charts, lessons, quiz,
+   daily card, points, parent box). Games live in mz3 / mz4 / mz5.
+   ===================================================================== */
+const FSV={view:'hub',track:null,lesson:null,quiz:null,att:0,asks:{},emaOn:{},calc:{m:100,r:7},chat:{},anim:null,hint:{},msg:''};
+const FS_LEVELS=[{n:'Rookie',xp:0,e:'🌱'},{n:'Rising Star',xp:100,e:'⭐'},{n:'Builder',xp:250,e:'🛠️'},{n:'Architect',xp:500,e:'🏗️'},{n:'Founder',xp:900,e:'👑'}];
+const FS_STONE={disclaimer:'Pretend money only. Learning, not financial advice.'};
+function fsD(){ return window.FS_DATA||{stocks:[],ai:[],codeVisual:[],codeTyped:[],codeRead:[],botTemplates:[],botMissions:[],disclaimer:''}; }
+function fsEnsure(){
+ if(!state.skills||typeof state.skills!=='object') state.skills={};
+ const S=state.skills;
+ if(S.on===undefined) S.on=true;
+ if(typeof S.ptsDay!=='number') S.ptsDay=8;
+ if(typeof S.capDay!=='number') S.capDay=20;
+ if(typeof S.mins!=='number') S.mins=20;
+ if(typeof S.xp!=='number') S.xp=0;
+ ['done','code','days','games','once','botDone'].forEach(function(k){ if(!S[k]||typeof S[k]!=='object') S[k]={}; });
+ ['rounds','bots'].forEach(function(k){ if(!Array.isArray(S[k])) S[k]=[]; });
+ if(S.round===undefined) S.round=null;
+ return S;
+}
+/* ---------- tiny helpers ---------- */
+function fsEsc(x){ return escapeHTML(String(x==null?'':x)); }
+function fsHash(s){ let h=2166136261; s=String(s); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+function fsRng(seed){ let a=seed>>>0; return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function fsGauss(r){ let u=0; while(u===0) u=r(); const v=r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function fsShuffle(arr,r){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function fsLevel(){ const xp=fsEnsure().xp; let i=0; FS_LEVELS.forEach(function(l,k){ if(xp>=l.xp) i=k; }); const nx=FS_LEVELS[i+1]; return {i:i,cur:FS_LEVELS[i],nxt:nx,pct:nx?Math.round((xp-FS_LEVELS[i].xp)/(nx.xp-FS_LEVELS[i].xp)*100):100}; }
+function fsXP(n,why){
+ const S=fsEnsure(); const before=fsLevel().i; S.xp+=Math.max(0,Math.round(n)); save();
+ const after=fsLevel().i; FSV.msg=(FSV.msg?FSV.msg+' ':'')+'+'+n+' XP'+(why?' ('+why+')':'')+(after>before?' 🎉 LEVEL UP: '+FS_LEVELS[after].n+'!':'');
+}
+function fsOnce(key){ const S=fsEnsure(); const k=localDateKey()+':'+key; if(S.once[k]) return false; S.once[k]=true; const ks=Object.keys(S.once); if(ks.length>200){ ks.sort().slice(0,ks.length-120).forEach(function(x){ delete S.once[x]; }); } return true; }
+function fsLessonById(id){
+ const D=fsD(); let L=D.stocks.concat(D.ai).find(function(l){return l.id===id;});
+ if(!L&&id==='cr') L={id:'cr',icon:'🔎',title:'Read the code',quiz:D.codeRead,paras:[],remember:''};
+ return L||null;
+}
+function fsTrackOf(id){ if(id==='cr') return 'code'; return /^st/.test(id)?'stocks':'ai'; }
+function fsIsDone(id){ return !!fsEnsure().done[id]; }
+function fsCount(list){ return list.filter(function(l){return fsIsDone(l.id);}).length; }
+
+/* ---------- CSS ---------- */
+(function(){
+ if(typeof document==='undefined'||document.getElementById('fsCss')) return;
+ const st=document.createElement('style'); st.id='fsCss';
+ st.textContent=''
+ +'.fsBack{background:transparent;border:1px solid #475569;color:#e2e8f0;border-radius:10px;padding:6px 12px;margin-bottom:8px;font-size:14px}'
+ +'.fsHero{background:linear-gradient(135deg,#1e1b4b,#0f766e);border-radius:16px;padding:14px;margin-bottom:10px}'
+ +'.fsHero h2{margin:0 0 2px 0}.fsBar{height:10px;background:#0f172a;border-radius:8px;overflow:hidden;margin:6px 0}.fsBar i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#facc15)}'
+ +'.fsGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.fsTile{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:12px;text-align:left;color:#e2e8f0;font-size:14px}.fsTile b{display:block;font-size:16px}.fsTile .tiny{display:block;margin-top:2px}'
+ +'.fsMission{background:#14532d;border:1px solid #22c55e;border-radius:14px;padding:12px;margin:8px 0}.fsMission.done{background:#1e293b;border-color:#facc15}'
+ +'.fsChips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.fsChip{border:1px solid #475569;border-radius:20px;padding:5px 10px;font-size:13px;background:#0f172a;color:#e2e8f0}.fsChip.on{background:#facc15;color:#111;border-color:#facc15}.fsChip.lit{background:#166534;border-color:#22c55e}'
+ +'.fsChart{width:100%;height:auto;background:#0b1220;border-radius:12px;border:1px solid #1e293b;display:block;touch-action:manipulation}'
+ +'.fsOpt{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#f1f5f9;font-size:15px}.fsOpt.good{background:#14532d;border-color:#22c55e}.fsOpt.bad{background:#7f1d1d;border-color:#ef4444}'
+ +'.fsCode{width:100%;min-height:150px;background:#020617;color:#a7f3d0;border:1px solid #334155;border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;box-sizing:border-box}'
+ +'.fsPre{background:#020617;color:#a7f3d0;border-radius:10px;padding:8px 10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:pre-wrap;margin:6px 0}'
+ +'.fsBlk{display:inline-block;margin:2px;padding:6px 10px;border-radius:8px;background:#334155;color:#fff;font-size:14px}.fsBlk.rep{background:#7c3aed}'
+ +'.fsLog{max-height:220px;overflow:auto;background:#0b1220;border-radius:10px;padding:8px;margin:6px 0}.fsMsg{margin:4px 0;padding:6px 10px;border-radius:12px;max-width:85%;font-size:14px}.fsMsg.me{background:#2563eb;margin-left:auto}.fsMsg.bot{background:#334155}'
+ +'.fsToast{background:#facc15;color:#111;border-radius:10px;padding:8px 10px;margin:8px 0;font-weight:600}.fsWarn{background:#422006;border:1px solid #f59e0b;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}'
+ +'.fsRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fsRow>*{flex:1 1 auto}.fsIn{width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:15px}'
+ +'.fsChipBtn{display:block;width:100%;margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid #7c3aed;background:linear-gradient(90deg,#312e81,#0f766e);color:#fff;font-size:15px;text-align:left}';
+ document.head.appendChild(st);
+})();
+
+/* ---------- series, EMA, candlestick chart ---------- */
+function fsGen(seed,regime,n){
+ const r=fsRng(seed); let segs;
+ if(Array.isArray(regime)) segs=regime;
+ else if(regime==='crossUp'){ const a=Math.round(n*.5); segs=[['down',a],['up',n-a]]; }
+ else if(regime==='crossDown'){ const a=Math.round(n*.5); segs=[['up',a],['down',n-a]]; }
+ else segs=[[regime,n]];
+ const P={up:{d:.0045,v:.011,mr:0},down:{d:-.0045,v:.011,mr:0},range:{d:0,v:.011,mr:.12},wild:{d:0,v:.034,mr:.04}};
+ const out=[]; let price=100, base=100;
+ segs.forEach(function(sg){ const p=P[sg[0]]||P.range; base=price;
+  for(let i=0;i<sg[1];i++){
+   const o=price*(1+fsGauss(r)*.002); let ret=p.d+fsGauss(r)*p.v; if(p.mr) ret-=p.mr*(price-base)/base;
+   const c=o*(1+ret), w=p.v*0.35;
+   const h=Math.max(o,c)*(1+Math.abs(fsGauss(r))*w), l=Math.min(o,c)*(1-Math.abs(fsGauss(r))*w);
+   out.push({o:o,h:h,l:l,c:c,v:Math.round(1e6*(0.7+r()*0.6+Math.abs(ret)/p.v*0.35))}); price=c;
+  } });
+ return out;
+}
+function fsEMA(arr,n){ const k=2/(n+1), o=[]; let e=arr[0]; for(let i=0;i<arr.length;i++){ e=i===0?arr[0]:arr[i]*k+e*(1-k); o.push(e); } return o; }
+const FS_EMA_COL={9:'#f59e0b',21:'#38bdf8',50:'#c084fc'};
+function fsChart(c,o){
+ o=o||{}; const W=340, H=o.h||200, Lm=6, Rm=42, T=8, B=o.vol===false?10:36, pw=W-Lm-Rm, ph=H-T-B, n=c.length;
+ let lo=Infinity, hi=-Infinity;
+ c.forEach(function(k){ if(k.l<lo) lo=k.l; if(k.h>hi) hi=k.h; });
+ (o.emas||[]).forEach(function(e){ e.v.forEach(function(x){ if(x<lo) lo=x; if(x>hi) hi=x; }); });
+ (o.lines||[]).forEach(function(l){ if(l.p<lo) lo=l.p; if(l.p>hi) hi=l.p; });
+ const pad=(hi-lo)*0.05||1; lo-=pad; hi+=pad;
+ const y=function(p){ return T+ph*(1-(p-lo)/(hi-lo)); }, x=function(i){ return Lm+pw*(i+0.5)/n; };
+ const cw=Math.min(9,pw/n*0.62); let s='<svg class="fsChart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+fsEsc(o.label||'Price chart')+'">';
+ for(let g=0;g<=3;g++){ const p=lo+(hi-lo)*g/3, yy=y(p); s+='<line x1="'+Lm+'" x2="'+(W-Rm)+'" y1="'+yy.toFixed(1)+'" y2="'+yy.toFixed(1)+'" stroke="#1e293b" stroke-width="1"/><text x="'+(W-Rm+3)+'" y="'+(yy+3).toFixed(1)+'" font-size="9" fill="#64748b">$'+p.toFixed(p>=100?0:1)+'</text>'; }
+ if(o.vol!==false){ let mv=0; c.forEach(function(k){ if(k.v>mv) mv=k.v; }); c.forEach(function(k,i){ const hh=(k.v/mv)*(B-12); s+='<rect x="'+(x(i)-cw/2).toFixed(1)+'" y="'+(H-2-hh).toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+hh.toFixed(1)+'" fill="'+(k.c>=k.o?'#166534':'#7f1d1d')+'" opacity=".7"/>'; }); }
+ (o.lines||[]).forEach(function(l){ const yy=y(l.p).toFixed(1); s+='<line x1="'+Lm+'" x2="'+(W-Rm)+'" y1="'+yy+'" y2="'+yy+'" stroke="'+(l.col||'#94a3b8')+'" stroke-width="1.3" stroke-dasharray="5 4"/><text x="'+(Lm+3)+'" y="'+(Number(yy)-3)+'" font-size="9" fill="'+(l.col||'#94a3b8')+'">'+fsEsc(l.label||'')+'</text>'; });
+ c.forEach(function(k,i){ const col=k.c>=k.o?'#22c55e':'#ef4444', xx=x(i);
+  s+='<line x1="'+xx.toFixed(1)+'" x2="'+xx.toFixed(1)+'" y1="'+y(k.h).toFixed(1)+'" y2="'+y(k.l).toFixed(1)+'" stroke="'+col+'" stroke-width="1"/>';
+  const top=y(Math.max(k.o,k.c)), bh=Math.max(1.2,Math.abs(y(k.o)-y(k.c)));
+  s+='<rect x="'+(xx-cw/2).toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+bh.toFixed(1)+'" fill="'+col+'"/>'; });
+ (o.emas||[]).forEach(function(e){ const pts=e.v.map(function(v,i){ return x(i).toFixed(1)+','+y(v).toFixed(1); }).join(' '); s+='<polyline points="'+pts+'" fill="none" stroke="'+(FS_EMA_COL[e.p]||'#fff')+'" stroke-width="1.6"/>'; });
+ (o.marks||[]).forEach(function(m){ if(m.i<0||m.i>=n) return; s+='<text x="'+x(m.i).toFixed(1)+'" y="'+(y(m.p)+(m.dy||0)).toFixed(1)+'" font-size="13" text-anchor="middle">'+m.t+'</text>'; });
+ return s+'</svg>';
+}
+function fsEmaChips(ck,periods){
+ return '<div class="fsChips">'+periods.map(function(p){ const on=(FSV.emaOn[ck]||[]).indexOf(p)!==-1; return '<button class="fsChip'+(on?' on':'')+'" onclick="fsToggleEma(\''+ck+'\','+p+')"><span style="color:'+(on?'#111':FS_EMA_COL[p])+'">●</span> '+p+' EMA</button>'; }).join('')+'</div>';
+}
+function fsToggleEma(ck,p){ const a=FSV.emaOn[ck]||(FSV.emaOn[ck]=[]); const i=a.indexOf(p); if(i>=0) a.splice(i,1); else a.push(p); renderSkills(); }
+/* computed questions: the answer always comes from the data on screen */
+function fsAsk(kind,c){
+ const cl=c.map(function(k){return k.c;}), n=c.length, e9=fsEMA(cl,9), e21=fsEMA(cl,21), last=c[n-1];
+ if(kind==='lastColor'){ const g=last.c>=last.o; return {q:'What color is the very last candle?',opts:['Green','Red','There is no candle'],right:g?0:1,why:g?'It closed above its open, so buyers won. Green.':'It closed below its open, so sellers won. Red.'}; }
+ if(kind==='trend'){ const a=cl.slice(0,Math.floor(n/4)).reduce(function(s,v){return s+v;},0)/Math.floor(n/4), b=cl.slice(-Math.floor(n/4)).reduce(function(s,v){return s+v;},0)/Math.floor(n/4); const ch=(b-a)/a; const r=ch>0.05?0:(ch<-0.05?1:2);
+  return {q:'What is the trend on this chart?',opts:['Uptrend','Downtrend','Range (sideways)'],right:r,why:(r===0?'Prices climbed from the left side to the right side.':(r===1?'Prices fell from the left side to the right side.':'Prices stayed in about the same place.'))+' The average moved '+(ch*100).toFixed(0)+'%.'}; }
+ if(kind==='emaPos'){ const up=e9[n-1]>e21[n-1]; return {q:'At the right edge, is the 9 EMA above or below the 21 EMA?',opts:['Above','Below','Exactly equal'],right:up?0:1,why:up?'The fast line is above the slow line, which shows short-term momentum is up.':'The fast line is under the slow line, which shows short-term momentum is down.'}; }
+ if(kind==='crossRecent'){ let idx=-1; for(let i=n-1;i>=22;i--){ if((e9[i]>e21[i])!==(e9[i-1]>e21[i-1])){ idx=i; break; } }
+  if(idx<0) return {q:'Did the 9 EMA cross the 21 EMA in the last 55 candles?',opts:['No','Yes, up','Yes, down'],right:0,why:'The lines never swapped places.'};
+  const ago=n-1-idx, right=Math.max(5,Math.round(ago/5)*5), dir=e9[idx]>e21[idx]?'above':'below';
+  const opts=[right,right+15,right+30].map(function(v){return v;}); const set=fsShuffle([0,1,2],fsRng(fsHash('x'+n+ago)));
+  return {q:'The last time the 9 and the 21 crossed, it went '+dir+'. About how many candles ago was that?',opts:set.map(function(k){return 'About '+opts[k]+' candles ago';}),right:set.indexOf(0),why:'The most recent cross was about '+ago+' candles ago.'}; }
+ if(kind==='crossCount'){ let cnt=0; for(let i=22;i<n;i++){ if((e9[i]>e21[i])!==(e9[i-1]>e21[i-1])) cnt++; }
+  const vals=[cnt,cnt+2,cnt+4]; const set=fsShuffle([0,1,2],fsRng(fsHash('y'+n+cnt)));
+  return {q:'Count how many times the 9 EMA and 21 EMA swapped places (crossed) after the first 22 candles.',opts:set.map(function(k){return vals[k]+' times';}),right:set.indexOf(0),why:'They crossed '+cnt+' times. In a sideways market the lines whip back and forth, so crossovers fool you.'}; }
+ if(kind==='nearLevel'){ let lo=Infinity,hi=-Infinity; c.forEach(function(k){ if(k.l<lo) lo=k.l; if(k.h>hi) hi=k.h; }); const near=(hi-last.c)<(last.c-lo);
+  return {q:'Is the last close closer to support (bottom line) or resistance (top line)?',opts:['Closer to resistance (the top)','Closer to support (the bottom)','Exactly in the middle'],right:near?0:1,why:near?'The price is near the ceiling where sellers have appeared before.':'The price is near the floor where buyers have appeared before.'}; }
+ if(kind==='volLevel'){ const rg=c.slice(-14).reduce(function(s,k){return s+(k.h-k.l)/k.c;},0)/14*100; const r=rg<2?0:(rg<4?1:2);
+  return {q:'On average, the high-to-low range of a candle here is '+rg.toFixed(1)+'% of the price. How would you describe this stock?',opts:['Calm (under 2%)','Normal (2% to 4%)','Wild (over 4%)'],right:r,why:'That is an ATR of about '+rg.toFixed(1)+'% of the price. Wild stocks need smaller positions and wider stops.'}; }
+ return null;
+}
+function fsAskHTML(key,A){
+ if(!A) return ''; const pk=FSV.asks[key]; let s='<div class="coachBubble" style="margin-top:8px"><strong>Try it:</strong> '+fsEsc(A.q)+'</div>';
+ A.opts.forEach(function(o,i){ let cls=''; if(pk!=null){ if(i===A.right) cls=' good'; else if(i===pk) cls=' bad'; } s+='<button class="fsOpt'+cls+'" '+(pk!=null?'disabled':'onclick="fsAskPick(\''+key+'\','+i+')"')+'>'+fsEsc(o)+'</button>'; });
+ if(pk!=null) s+='<p class="small"><b>'+(pk===A.right?'✅ Right. ':'❌ Not quite. ')+'</b>'+fsEsc(A.why)+'</p>';
+ return s;
+}
+function fsAskPick(key,i){ FSV.asks[key]=i; renderSkills(); }
+function fsLessonCharts(L){
+ return (L.charts||[]).map(function(ch,ci){
+  const c=fsGen(ch.seed,ch.regime,ch.n), ck=L.id+'_'+ci;
+  if(FSV.emaOn[ck]===undefined) FSV.emaOn[ck]=(ch.ema||[]).slice();
+  const cl=c.map(function(k){return k.c;});
+  const emas=(FSV.emaOn[ck]||[]).map(function(p){ return {p:p,v:fsEMA(cl,p)}; });
+  let lines=[]; if(ch.levels){ let lo=Infinity,hi=-Infinity; c.forEach(function(k){ if(k.l<lo) lo=k.l; if(k.h>hi) hi=k.h; }); lines=[{p:hi,label:'Resistance (ceiling)',col:'#f87171'},{p:lo,label:'Support (floor)',col:'#4ade80'}]; }
+  return '<div style="margin:10px 0"><div class="tiny" style="margin-bottom:4px">'+fsEsc(ch.caption||'')+'</div>'+fsChart(c,{emas:emas,lines:lines,label:'Practice chart'})+fsEmaChips(ck,[9,21,50])+fsAskHTML(ck,fsAsk(ch.ask,c))+'</div>';
+ }).join('');
+}
+/* ---------- compound growth calculator (stocks lesson 10) ---------- */
+function fsFV(m,rate,years){ const r=rate/100/12, n=years*12; return r===0?m*n:m*((Math.pow(1+r,n)-1)/r); }
+function fsCalcHTML(){
+ const C=FSV.calc; const rows=[[13,'Start at 13'],[23,'Start at 23'],[33,'Start at 33']].map(function(a){ const yrs=60-a[0], v=fsFV(C.m,C.r,yrs); return {l:a[1],yrs:yrs,v:v,put:C.m*12*yrs}; }); const mx=rows[0].v||1;
+ return '<div class="inner" style="margin-top:10px"><div class="label">🧮 Compound calculator (pretend example)</div>'
+  +'<div class="tiny">Put in this much every month: <b id="fsCm">$'+C.m+'</b></div><input type="range" min="10" max="500" step="10" value="'+C.m+'" oninput="fsCalcSet(\'m\',this.value)" style="width:100%">'
+  +'<div class="tiny">Average yearly growth (an example, never a promise): <b id="fsCr">'+C.r+'%</b></div><input type="range" min="2" max="12" step="1" value="'+C.r+'" oninput="fsCalcSet(\'r\',this.value)" style="width:100%">'
+  +'<div id="fsCalcOut">'+fsCalcOut(rows,mx)+'</div></div>';
+}
+function fsCalcOut(rows,mx){ return rows.map(function(r){ return '<div style="margin:8px 0"><div class="small"><b>'+r.l+'</b> and invest until 60: <b>$'+Math.round(r.v).toLocaleString()+'</b> <span class="tiny">(you put in $'+r.put.toLocaleString()+')</span></div><div class="fsBar"><i style="width:'+Math.max(2,Math.round(r.v/mx*100))+'%"></i></div></div>'; }).join('')+'<p class="tiny">Same monthly amount. The only difference is how many years the money has to grow.</p>'; }
+function fsCalcSet(k,v){ FSV.calc[k]=Number(v); const C=FSV.calc; const rows=[[13,'Start at 13'],[23,'Start at 23'],[33,'Start at 33']].map(function(a){ const yrs=60-a[0], vv=fsFV(C.m,C.r,yrs); return {l:a[1],yrs:yrs,v:vv,put:C.m*12*yrs}; }); const o=document.getElementById('fsCalcOut'); if(o) o.innerHTML=fsCalcOut(rows,rows[0].v||1); const a=document.getElementById('fsCm'), b=document.getElementById('fsCr'); if(a) a.textContent='$'+C.m; if(b) b.textContent=C.r+'%'; }
+
+/* ---------- quiz engine (also used by the code-reading quiz) ---------- */
+function fsStartQuiz(id){
+ const L=fsLessonById(id); if(!L) return; FSV.att++;
+ const r=fsRng(fsHash(id)+FSV.att*977);
+ const items=L.quiz.map(function(q){ const order=fsShuffle([0,1,2],r); return {q:q.q,opts:order.map(function(k){return q.a[k];}),right:order.indexOf(0),why:q.why}; });
+ FSV.quiz={id:id,items:items,i:0,picks:[],score:0,fin:false,pass:false,title:L.title,track:fsTrackOf(id)}; FSV.view='quiz'; renderSkills(); window.scrollTo(0,0);
+}
+function fsQuizPick(k){ const Q=FSV.quiz; if(!Q||Q.picks[Q.i]!=null) return; Q.picks[Q.i]=k; if(k===Q.items[Q.i].right) Q.score++; renderSkills(); }
+function fsQuizNext(){
+ const Q=FSV.quiz; if(!Q) return; Q.i++;
+ if(Q.i>=Q.items.length){
+  Q.fin=true; const need=Math.ceil(Q.items.length*0.67); Q.pass=Q.score>=need; Q.need=need;
+  if(Q.pass){ const S=fsEnsure(), first=!S.done[Q.id]; const prev=S.done[Q.id]; if(!prev||Q.score>prev.score) S.done[Q.id]={score:Q.score,total:Q.items.length,at:Date.now()}; else if(prev) prev.at=Date.now();
+   if(first){ fsXP(Q.id==='cr'?15:20+(Q.score===Q.items.length?5:0),'lesson'); } else { fsXP(2); }
+   fsHit(Q.track);
+  }
+  save();
+ }
+ renderSkills(); window.scrollTo(0,0);
+}
+function fsQuizHTML(){
+ const Q=FSV.quiz; if(!Q) return '';
+ if(Q.fin){
+  return '<div class="inner"><h3>'+(Q.pass?'🏆 Passed':'Not yet')+': '+Q.score+' of '+Q.items.length+'</h3><p class="small">'+(Q.pass?(Q.score===Q.items.length?'Perfect. That is the standard.':'Good. You needed '+Q.need+' and got '+Q.score+'. Review what you missed and aim for perfect next time.'):'You needed '+Q.need+'. Read the lesson again, then retake it.')+'</p>'
+   +(FSV.msg?'<div class="fsToast">'+fsEsc(FSV.msg)+'</div>':'')
+   +'<button class="gold full" style="margin-top:6px" onclick="fsStartQuiz(\''+Q.id+'\')">🔁 '+(Q.pass?'Retake for practice':'Retake')+'</button>'
+   +'<button class="green full" style="margin-top:6px" onclick="fsFinishQuiz()">'+(Q.pass?'Done':'Back to the lesson')+'</button></div>';
+ }
+ const it=Q.items[Q.i], pk=Q.picks[Q.i];
+ let s='<div class="inner"><div class="tiny">'+fsEsc(Q.title)+' · question '+(Q.i+1)+' of '+Q.items.length+'</div><h3 style="margin:4px 0">'+fsEsc(it.q)+'</h3>';
+ it.opts.forEach(function(o,i){ let cls=''; if(pk!=null){ if(i===it.right) cls=' good'; else if(i===pk) cls=' bad'; } s+='<button class="fsOpt'+cls+'" '+(pk!=null?'disabled':'onclick="fsQuizPick('+i+')"')+'>'+fsEsc(o)+'</button>'; });
+ if(pk!=null) s+='<p class="small"><b>'+(pk===it.right?'✅ Right. ':'❌ Not quite. ')+'</b>'+fsEsc(it.why)+'</p><button class="green full" onclick="fsQuizNext()">'+(Q.i+1>=Q.items.length?'See my score':'Next question')+'</button>';
+ return s+'</div>';
+}
+function fsFinishQuiz(){ const Q=FSV.quiz; FSV.msg=''; FSV.view=Q&&Q.pass?(Q.id==='cr'?'code':'tlist'):'lesson'; if(Q&&Q.pass&&Q.id!=='cr') FSV.track=Q.track; renderSkills(); window.scrollTo(0,0); }
+
+/* ---------- missions, points, streak, badges ---------- */
+function fsPickMission(key){
+ const S=fsEnsure(), D=fsD(), dow=keyToLocalDate(key).getDay();
+ const nextL=function(list){ return list.find(function(l){return !fsIsDone(l.id);}); };
+ const lessonM=function(L,track){ return {track:track,kind:'lesson',id:L.id,icon:L.icon,title:(track==='stocks'?'Stocks: ':'AI: ')+L.title,desc:'Read the short lesson, play with the practice chart or examples, then pass the check.'}; };
+ const gameM=function(){ const g=['qlearn','spotter','beat']; const g2=g[(Math.abs(fsHash(key))+0)%3]; return fsGameMission(g2); };
+ let m=null;
+ const stock=nextL(D.stocks), ai=nextL(D.ai);
+ const codeNext=function(){ const v=D.codeVisual.find(function(l){return !S.code[l.id];}); if(v) return {track:'code',kind:'level',id:v.id,icon:'🧩',title:'Code Lab: '+v.t,desc:'Solve the next block puzzle. Tap blocks to program the robot to the football.'}; const t=D.codeTyped.find(function(l){return !S.code[l.id];}); if(t) return {track:'code',kind:'level',id:t.id,icon:'⌨️',title:'Code Lab: '+t.t,desc:'Write real code. '+t.goal}; if(!fsIsDone('cr')) return {track:'code',kind:'read',id:'cr',icon:'🔎',title:'Code Lab: Read the code',desc:'Predict what four short programs do.'}; return null; };
+ const botNext=function(){ const bm=D.botMissions.find(function(b){return !S.botDone[b.id];}); if(bm) return {track:'bot',kind:'bot',id:bm.id,icon:'🛠️',title:'Bot Builder: '+bm.t,desc:'Build and teach your own chatbot, no code needed.'}; return null; };
+ if(dow===1){ m=stock?lessonM(stock,'stocks'):fsTradeMission(); }
+ else if(dow===2){ m=ai?lessonM(ai,'ai'):gameM(); }
+ else if(dow===3){ m=codeNext()||botNext()||gameM(); }
+ else if(dow===4){ m=fsCount(D.stocks)>=3?fsTradeMission():(stock?lessonM(stock,'stocks'):fsTradeMission()); }
+ else if(dow===5){ m=botNext()||gameM(); }
+ else m=stock?lessonM(stock,'stocks'):(ai?lessonM(ai,'ai'):gameM());
+ return m;
+}
+function fsTradeMission(){ return {track:'trade',kind:'round',id:'round',icon:'📊',title:'Paper Trading: play a round',desc:'Pretend $10,000. Trade by your rules. You are scored on discipline, not just profit.'}; }
+function fsGameMission(g){ const N={qlearn:['🤖','Teach the Robot','Train a robot with rewards and watch it learn.'],spotter:['🔍','Train a Spotter','Teach an AI to tell RBs, WRs and linemen apart.'],beat:['🆚','Beat the Bot','Can you out-think a bot that studies your habits?']}[g]; return {track:'game',kind:'game',id:g,icon:N[0],title:'AI Game: '+N[1],desc:N[2]}; }
+function fsDay(key){ key=key||localDateKey(); const S=fsEnsure(); let D=S.days[key]; if(!D||!D.mission){ D=S.days[key]={mission:fsPickMission(key),done:false}; const ks=Object.keys(S.days).sort(); if(ks.length>60) ks.slice(0,ks.length-45).forEach(function(k){ delete S.days[k]; }); save(); } return D; }
+function fsHit(track){ try{ const S=fsEnsure(), key=localDateKey(); const D=S.days[key]; if(D&&D.mission&&!D.done&&D.mission.track===track){ D.done=true; D.doneAt=Date.now(); FSV.msg=(FSV.msg?FSV.msg+' ':'')+'✅ Today\'s Future Skills mission is DONE. Submit the card on Today.'; } save(); }catch(e){ console.error(e); } }
+function fsPtsToday(key){ return state.extra&&state.extra.awards?state.extra.awards.filter(function(a){return a.src==='skills'&&a.date===key&&a.status==='approved';}).reduce(function(s,a){return s+(Number(a.pts)||0);},0):0; }
+function fsOnSubmit(){
+ const S=fsEnsure(), key=localDateKey(), D=S.days[key]; if(!D||!D.done||D.awarded) return; D.awarded=true;
+ const pts=Math.max(0,Math.min(S.ptsDay,S.capDay-fsPtsToday(key)));
+ if(pts>0){ exEnsure(); state.extra.awards.unshift({id:exId('a'),at:Date.now(),date:key,name:'Future Skills: '+D.mission.title,pts:pts,src:'skills',status:'approved',decidedAt:Date.now()}); D.pts=pts; }
+ fsXP(10,'daily card'); save();
+}
+function fsStreak(){ const S=fsEnsure(); let n=0, d=new Date(); const todayK=localDateKey(d); for(let i=0;i<60;i++){ const dt=new Date(d.getFullYear(),d.getMonth(),d.getDate()-i); const dow=dt.getDay(); if(dow===0||dow===6) continue; const D=S.days[localDateKey(dt)]; if(D&&D.done) n++; else if(i===0&&localDateKey(dt)===todayK) continue; else break; } return n; }
+function fsBadges(){
+ const S=fsEnsure(), D=fsD(); const best=S.rounds.reduce(function(m,r){return Math.max(m,r.score||0);},0);
+ return [
+  ['🥇','First lesson',Object.keys(S.done).length>=1],['📈','Chart reader',fsCount(D.stocks.slice(0,5))>=5],['🛡️','Risk manager',fsIsDone('st8')],['🤖','AI literate',fsCount(D.ai)>=4],
+  ['🧩','Code starter',D.codeVisual.some(function(l){return S.code[l.id];})],['⌨️','Typist',!!S.code.ct1],['🛠️','Bot builder',Object.keys(S.botDone).length>=1],['🎯','Disciplined (90+)',best>=90],['🔥','5-day streak',fsStreak()>=5]
+ ];
+}
+/* ---------- Today card + chip ---------- */
+function fsInsert(type,L,d){
+ try{
+  const S=fsEnsure(); if(!S.on||!Array.isArray(L)) return L;
+  if(!(type==='normalHome'||type==='homeDevelopment'||type==='trainerDay')) return L;
+  if(L.some(function(t){return t.id==='skills';})) return L;
+  const key=localDateKey(d); const M=fsDay(key).mission; if(!M) return L;
+  const t=task('skills','Future Skills: '+M.title,'Skills','6:00',Math.max(10,Math.min(30,S.mins||20)),{priority:3,completionType:'skills',instructions:['Open today\'s mission in the Future Skills Lab and finish it, then submit this card.']});
+  let idx=L.findIndex(function(x){return x.id==='heritage';}); if(idx<0) idx=L.findIndex(function(x){return x.id==='filmStudy';}); if(idx<0) idx=L.findIndex(function(x){return x.id==='history';});
+  if(idx<0) return L; L.splice(idx+1,0,t); return L;
+ }catch(e){ console.error('fsInsert',e); return L; }
+}
+function fsTaskHTML(t){
+ const S=fsEnsure(), key=localDateKey(), D=fsDay(key), M=D.mission||{};
+ const head='<div class="inner lsHead"><div class="tiny">Future Skills · about 20 minutes · earns bonus points · never hurts your grade</div><h3 style="margin:2px 0">'+fsEsc(M.icon||'🚀')+' '+fsEsc(M.title||'Future Skills')+'</h3><div class="tiny">'+fsEsc(M.desc||'')+'</div></div>';
+ if(t.status==='completed') return head+'<div class="coachBubble"><strong>Future Skills submitted ✅</strong>'+(D.pts?'<p class="small">+'+D.pts+' extra points earned.</p>':'')+'</div>';
+ let b='<div class="inner">';
+ if(D.done) b+='<div class="coachBubble"><strong>Mission complete ✅</strong><p class="small">Nice work. Submit this card to lock in your points.</p></div><button class="green full" style="margin-top:8px" onclick="quickComplete(\'skills\')">Submit Future Skills</button>';
+ else b+='<button class="gold full" onclick="fsOpenMission()">🚀 Open today\'s mission</button><p class="tiny">Finish the mission and the Submit button shows up here. Skipping this card never lowers your grade, but you lose the points.</p>';
+ return head+b+'<button class="full" style="margin-top:6px" onclick="fsOpenLab()">Open the whole Lab</button></div>';
+}
+function fsOpenLab(){ FSV.view='hub'; FSV.msg=''; showScreen('skills'); }
+function fsOpenMission(){
+ const M=fsDay().mission; if(!M) return fsOpenLab(); FSV.msg=''; fsStop();
+ if(M.kind==='lesson'){ FSV.track=M.track; FSV.lesson=M.id; FSV.view='lesson'; }
+ else if(M.kind==='level'){ fsCodeOpen(M.id); }
+ else if(M.kind==='read'){ fsStartQuiz('cr'); }
+ else if(M.kind==='round'){ FSV.view='trade'; }
+ else if(M.kind==='bot'){ FSV.view='bots'; }
+ else if(M.kind==='game'){ FSV.view=M.id; }
+ showScreen('skills');
+}
+function fsChipHTML(){
+ try{ const S=fsEnsure(); if(!S.on) return ''; const L=fsLevel(), D=S.days[localDateKey()];
+  return '<button class="fsChipBtn" onclick="fsOpenLab()">🚀 <b>Future Skills Lab</b> · '+L.cur.e+' '+L.cur.n+' · '+S.xp+' XP'+(D&&D.done?' · mission ✅':'')+'<div class="tiny">Stocks, AI, coding and games</div></button>'; }catch(e){ return ''; }
+}
+/* ---------- screens ---------- */
+function fsStop(){ if(FSV.anim){ clearTimeout(FSV.anim); FSV.anim=null; } }
+function fsBack(){ fsStop(); const v=FSV.view; FSV.msg='';
+ if(v==='hub'){ goBack(); return; }
+ if(v==='quiz'){ FSV.view=FSV.quiz&&FSV.quiz.id==='cr'?'code':'lesson'; }
+ else if(v==='lesson'){ FSV.view='tlist'; }
+ else if(v==='tlist'||v==='trade'||v==='bots'||v==='code'||v==='games'){ FSV.view='hub'; }
+ else if(v==='bot'){ FSV.view='bots'; }
+ else if(v==='qlearn'||v==='spotter'||v==='beat'){ FSV.view='games'; }
+ else if(v==='codeVis'||v==='codeTyp'){ FSV.view='code'; }
+ else if(v==='tradeRes'){ FSV.view='hub'; }
+ else FSV.view='hub';
+ renderSkills(); window.scrollTo(0,0);
+}
+function renderSkills(){
+ const el=document.getElementById('screen_skills'); if(!el) return;
+ fsEnsure(); if(FSV._pv!==FSV.view){ if(!FSV.keepMsg) FSV.msg=''; FSV._pv=FSV.view; FSV.keepMsg=false; }
+ let h='<button class="fsBack" onclick="fsBack()">← Back</button>';
+ try{
+  switch(FSV.view){
+   case 'tlist': h+=fsTrackListHTML(); break;
+   case 'lesson': h+=fsLessonHTML(); break;
+   case 'quiz': h+=fsQuizHTML(); break;
+   case 'trade': h+=fsTradeHTML(); break;
+   case 'tradeRes': h+=fsTradeResHTML(); break;
+   case 'bots': h+=fsBotsHTML(); break;
+   case 'bot': h+=fsBotHTML(); break;
+   case 'games': h+=fsGamesHTML(); break;
+   case 'qlearn': h+=fsQLHTML(); break;
+   case 'spotter': h+=fsSpHTML(); break;
+   case 'beat': h+=fsBeatHTML(); break;
+   case 'code': h+=fsCodeHubHTML(); break;
+   case 'codeVis': h+=fsCodeVisHTML(); break;
+   case 'codeTyp': h+=fsCodeTypHTML(); break;
+   default: h+=fsHubHTML();
+  }
+ }catch(e){ console.error('renderSkills',e); h+='<div class="fsWarn">Something went wrong showing this page. Tap Back and try again.</div>'; }
+ el.innerHTML=h;
+ try{ const pp=document.getElementById('v37Pop'); if(pp&&v37PopBlocked()) pp.remove(); }catch(e){}
+ try{ if(typeof fsAfter==='function') fsAfter(); }catch(e){ console.error(e); }
+}
+function fsHubHTML(){
+ const S=fsEnsure(), D=fsD(), L=fsLevel(), day=fsDay(), M=day.mission, st=fsStreak();
+ let h='<div class="fsHero"><div class="tiny">Future Skills Lab</div><h2>'+L.cur.e+' '+L.cur.n+'</h2><div class="small">'+S.xp+' XP'+(L.nxt?' · next: '+L.nxt.e+' '+L.nxt.n+' at '+L.nxt.xp+' XP':' · top level')+' · 🔥 '+st+'-day streak</div><div class="fsBar"><i style="width:'+L.pct+'%"></i></div><div class="tiny">Learn what builders and investors know. Hungry minds win.</div></div>';
+ if(FSV.msg) h+='<div class="fsToast">'+fsEsc(FSV.msg)+'</div>';
+ if(M) h+='<div class="fsMission'+(day.done?' done':'')+'"><div class="tiny">Today\'s mission '+(day.done?'· complete ✅':'')+'</div><b>'+fsEsc(M.icon)+' '+fsEsc(M.title)+'</b><div class="small">'+fsEsc(M.desc)+'</div>'+(day.done?'':'<button class="gold full" style="margin-top:8px" onclick="fsOpenMission()">Start today\'s mission</button>')+'</div>';
+ h+='<div class="fsGrid">'
+  +'<button class="fsTile" onclick="FSV.track=\'stocks\';FSV.view=\'tlist\';renderSkills()"><b>📈 Stocks 101</b><span class="tiny">'+fsCount(D.stocks)+' of '+D.stocks.length+' lessons</span></button>'
+  +'<button class="fsTile" onclick="FSV.view=\'trade\';renderSkills()"><b>📊 Paper Trading</b><span class="tiny">'+S.rounds.length+' rounds played</span></button>'
+  +'<button class="fsTile" onclick="FSV.track=\'ai\';FSV.view=\'tlist\';renderSkills()"><b>🧠 AI Brain</b><span class="tiny">'+fsCount(D.ai)+' of '+D.ai.length+' lessons</span></button>'
+  +'<button class="fsTile" onclick="FSV.view=\'bots\';renderSkills()"><b>🛠️ Bot Builder</b><span class="tiny">'+S.bots.length+' bot'+(S.bots.length===1?'':'s')+' built</span></button>'
+  +'<button class="fsTile" onclick="FSV.view=\'code\';renderSkills()"><b>🧩 Code Lab</b><span class="tiny">'+Object.keys(S.code).length+' of '+(D.codeVisual.length+D.codeTyped.length)+' puzzles</span></button>'
+  +'<button class="fsTile" onclick="FSV.view=\'games\';renderSkills()"><b>🎮 AI Games</b><span class="tiny">Train it. Beat it.</span></button></div>';
+ h+='<div class="label">🏅 Badges</div><div class="fsChips">'+fsBadges().map(function(b){ return '<span class="fsChip'+(b[2]?' lit':'')+'" style="'+(b[2]?'':'opacity:.45')+'">'+b[0]+' '+b[1]+'</span>'; }).join('')+'</div>';
+ h+='<p class="tiny" style="margin-top:10px">'+fsEsc(D.disclaimer)+'</p>';
+ return h;
+}
+function fsTrackListHTML(){
+ const D=fsD(), tr=FSV.track==='ai'?'ai':'stocks', list=tr==='ai'?D.ai:D.stocks, S=fsEnsure();
+ let h='<h2>'+(tr==='ai'?'🧠 AI Brain':'📈 Stocks 101')+'</h2><p class="small">'+(tr==='ai'?'What AI is, how it works, how to use it well, and how to build with it.':'Charts, EMAs, risk and psychology. Then practice in Paper Trading with pretend money.')+'</p>';
+ if(tr==='stocks') h+='<div class="fsWarn">'+fsEsc(D.disclaimer)+'</div>';
+ list.forEach(function(l,i){ const d=S.done[l.id]; h+='<button class="fsTile" style="display:block;width:100%;margin:6px 0" onclick="FSV.lesson=\''+l.id+'\';FSV.view=\'lesson\';FSV.msg=\'\';renderSkills();window.scrollTo(0,0)"><b>'+l.icon+' '+(i+1)+'. '+fsEsc(l.title)+(d?' ✅':'')+'</b><span class="tiny">'+(d?'Best check: '+d.score+' of '+d.total:'Short lesson and a check')+'</span></button>'; });
+ return h;
+}
+function fsLessonHTML(){
+ const L=fsLessonById(FSV.lesson); if(!L) return '<p>Lesson not found.</p>';
+ let h='<div class="inner lsHead"><div class="tiny">'+(FSV.track==='ai'?'AI Brain':'Stocks 101')+'</div><h2 style="margin:2px 0">'+L.icon+' '+fsEsc(L.title)+'</h2></div><div class="inner">';
+ L.paras.forEach(function(p){ h+='<p>'+fsEsc(p)+'</p>'; });
+ h+=fsLessonCharts(L)+(L.calc?fsCalcHTML():'');
+ h+='<div class="coachBubble"><strong>Remember</strong><p class="small">'+fsEsc(L.remember)+'</p></div>';
+ if(/^st/.test(L.id)) h+='<p class="tiny">'+fsEsc(FS_STONE.disclaimer)+'</p>';
+ h+='<button class="green full" style="margin-top:10px" onclick="fsStartQuiz(\''+L.id+'\')">✅ I read it. Take the check</button></div>';
+ return h;
+}
+/* ---------- parent box ---------- */
+function v39BoxHTML(){
+ const S=fsEnsure(), D=fsD(); const last=S.rounds.slice(0,5).map(function(r){ return '<div class="exRow"><b>'+fsEsc(r.date)+'</b> · discipline '+r.score+' · '+(r.pl>=0?'+':'')+'$'+Math.round(r.pl)+' · '+r.trades+' trade'+(r.trades===1?'':'s')+'</div>'; }).join('')||'<p class="tiny">No paper trading rounds yet.</p>';
+ const done=Object.keys(S.done).map(function(k){ const L=fsLessonById(k); return L?'<div class="tiny">'+fsEsc(L.title)+': '+S.done[k].score+'/'+S.done[k].total+'</div>':''; }).join('')||'<p class="tiny">No lessons passed yet.</p>';
+ return '<p class="small">A daily 20-minute card on school and trainer days. Mon: stocks lesson. Tue: AI lesson. Wed: coding. Thu: paper trading. Fri: bots and AI games. It earns Extra Mile points, never lowers his grade, and is the first card cut when the day is tight.</p>'
+  +'<button class="full '+(S.on?'green':'')+'" onclick="state.skills.on=!state.skills.on;save();render()">'+(S.on?'Future Skills is ON, tap to turn off':'Future Skills is OFF, tap to turn on')+'</button>'
+  +'<div class="grid3" style="margin-top:10px"><div><div class="tiny">Points for the card</div><input type="number" min="0" max="50" value="'+S.ptsDay+'" onchange="state.skills.ptsDay=Math.max(0,Math.min(50,Number(this.value)||0));save()"></div><div><div class="tiny">Minutes per day</div><input type="number" min="10" max="30" value="'+S.mins+'" onchange="state.skills.mins=Math.max(10,Math.min(30,Number(this.value)||20));save()"></div><div><div class="tiny">Daily cap</div><input type="number" min="0" max="100" value="'+S.capDay+'" onchange="state.skills.capDay=Math.max(0,Math.min(100,Number(this.value)||0));save()"></div></div>'
+  +'<div class="label" style="margin-top:12px">Level</div><p class="small">'+fsLevel().cur.n+' · '+S.xp+' XP · '+fsStreak()+'-day streak · '+fsCount(D.stocks)+'/'+D.stocks.length+' stock lessons · '+fsCount(D.ai)+'/'+D.ai.length+' AI lessons · '+Object.keys(S.code).length+' coding puzzles · '+S.bots.length+' bots</p>'
+  +'<div class="label" style="margin-top:12px">Paper trading rounds</div>'+last
+  +'<div class="label" style="margin-top:12px">Lesson scores</div>'+done
+  +'<p class="tiny" style="margin-top:10px">Everything is pretend money and learning only. Nothing connects to a real account or market feed.</p>'
+  +'<button class="full" style="margin-top:8px" onclick="if(confirm(\'Reset all Future Skills progress?\')){ state.skills=null; fsEnsure(); save(); render(); }">Reset Future Skills progress</button>';
+}
+
+
+/* ===== V39 PAPER TRADING (pretend money, discipline scored) ===== */
+const FS_TNAMES=['Pylon Tech (PYLN)','Gridiron Foods (GRID)','Red Zone Energy (RZNE)','Hail Mary Labs (HMRY)','Blitz Robotics (BLTZ)','End Zone Media (ENDZ)'];
+const FS_REASONS=[
+ {id:'trend',t:'The trend is up: price is above a rising 21 EMA'},
+ {id:'cross',t:'The 9 EMA just crossed above the 21 EMA'},
+ {id:'support',t:'Price bounced off support'},
+ {id:'fomo',t:'It is shooting up and I do not want to miss it'},
+ {id:'gut',t:'Just a feeling'}
+];
+const FS_TSTART=70, FS_TN=140, FS_CASH=10000;
+function fsRoundSeries(seed){
+ const r=fsRng(seed), R=['up','down','range','up','range','wild','down'];
+ const a=R[Math.floor(r()*R.length)], b=R[Math.floor(r()*R.length)], c=R[Math.floor(r()*R.length)];
+ return fsGen(seed,[[a,40],[b,50],[c,50]],FS_TN);
+}
+function fsRoundSeed(){ return 1000+Math.floor(Math.random()*90000); }
+function fsTradeNew(){
+ const S=fsEnsure(); const seed=fsRoundSeed();
+ S.round={seed:seed,idx:FS_TSTART,cash:FS_CASH,pos:null,trades:[],name:FS_TNAMES[seed%FS_TNAMES.length],lastLossIdx:-99};
+ FSV.tb={reason:null,stop:3,risk:1,target:0}; FSV.tmsg=''; save(); renderSkills();
+}
+function fsTbDefault(){ if(!FSV.tb) FSV.tb={reason:null,stop:3,risk:1,target:0}; return FSV.tb; }
+function fsTbSet(k,v){ fsTbDefault()[k]=v; renderSkills(); }
+function fsReasonOK(id,ser,i){
+ const cl=ser.map(function(k){return k.c;}), e9=fsEMA(cl,9), e21=fsEMA(cl,21);
+ if(id==='trend') return cl[i]>e21[i]&&e21[i]>e21[i-3];
+ if(id==='cross'){ if(!(e9[i]>e21[i])) return false; for(let j=i-8;j<i;j++){ if(e9[j]<=e21[j]) return true; } return false; }
+ if(id==='support'){ let low=Infinity; for(let j=i-40;j<i-3;j++){ if(ser[j].l<low) low=ser[j].l; } let m=Infinity; for(let j=i-3;j<=i;j++){ if(ser[j].l<m) m=ser[j].l; } return m<=low*1.02&&ser[i].c>ser[i-1].c; }
+ return false;
+}
+function fsTbCalc(R,ser){
+ const B=fsTbDefault(), px=ser[R.idx].c; const stopPct=B.stop?B.stop/100:0.05; const riskD=R.cash*B.risk/100;
+ let shares=Math.floor(riskD/(px*stopPct)); const maxS=Math.floor(R.cash/px); if(shares>maxS) shares=maxS;
+ return {px:px,shares:shares,cost:shares*px,riskD:shares*px*stopPct,stopPx:B.stop?px*(1-B.stop/100):null,targetPx:B.target&&B.stop?px*(1+B.stop/100*B.target):null};
+}
+function fsTradeBuy(){
+ const S=fsEnsure(), R=S.round; if(!R||R.pos) return; const ser=fsRoundSeries(R.seed), B=fsTbDefault(); if(!B.reason){ FSV.tmsg='Pick your reason for the trade first.'; renderSkills(); return; }
+ const cc=fsTbCalc(R,ser); if(cc.shares<1){ FSV.tmsg='That size is too small to buy even one share. Raise the risk or tighten the stop.'; renderSkills(); return; }
+ const ok=fsReasonOK(B.reason,ser,R.idx);
+ R.cash-=cc.cost; R.pos={shares:cc.shares,entry:cc.px,stop:cc.stopPx,target:cc.targetPx,openIdx:R.idx,reason:B.reason,reasonOK:ok&&B.reason!=='fomo'&&B.reason!=='gut',stopUsed:!!B.stop,riskPct:B.risk,riskD:cc.riskD};
+ FSV.tmsg=(ok&&B.reason!=='fomo'&&B.reason!=='gut'?'✅ Reason check: the chart really does show that.':(B.reason==='fomo'||B.reason==='gut'?'⚠️ Reason check: that is an emotion, not a setup. Pros do not trade on it.':'⚠️ Reason check: the chart does NOT clearly show that right now.'))+' Bought '+cc.shares+' shares at $'+cc.px.toFixed(2)+'.';
+ save(); renderSkills();
+}
+function fsTradeClose(R,px,why,idx){
+ const p=R.pos; const pl=(px-p.entry)*p.shares; R.cash+=px*p.shares;
+ R.trades.push({openIdx:p.openIdx,closeIdx:idx,entry:p.entry,exit:px,shares:p.shares,pl:pl,r:p.riskD>0?pl/p.riskD:0,why:why,reason:p.reason,reasonOK:p.reasonOK,stopUsed:p.stopUsed,riskPct:p.riskPct});
+ if(pl<0) R.lastLossIdx=idx; R.pos=null;
+}
+function fsTradeSell(){ const S=fsEnsure(), R=S.round; if(!R||!R.pos) return; const ser=fsRoundSeries(R.seed); const px=ser[R.idx].c; fsTradeClose(R,px,'sold',R.idx); FSV.tmsg='Sold at $'+px.toFixed(2)+'. '+(R.trades[R.trades.length-1].pl>=0?'Green trade.':'Red trade. That is the cost of doing business. Follow your rules and keep going.'); save(); renderSkills(); }
+function fsTradeStep(k){
+ const S=fsEnsure(), R=S.round; if(!R) return; const ser=fsRoundSeries(R.seed);
+ for(let s=0;s<k;s++){
+  if(R.idx>=FS_TN-1) break; R.idx++; const c=ser[R.idx];
+  if(R.pos){
+   if(R.pos.stop!=null&&c.l<=R.pos.stop){ const px=c.o<=R.pos.stop?c.o:R.pos.stop; fsTradeClose(R,px,'stop',R.idx); FSV.tmsg='🛑 Your stop was hit at $'+px.toFixed(2)+'. The stop did its job. You kept the loss small.'; break; }
+   if(R.pos.target!=null&&c.h>=R.pos.target){ const px=c.o>=R.pos.target?c.o:R.pos.target; fsTradeClose(R,px,'target',R.idx); FSV.tmsg='🎯 Your target was hit at $'+px.toFixed(2)+'. You took the profit you planned.'; break; }
+  }
+ }
+ save(); renderSkills();
+}
+function fsDiscipline(R){
+ const T=R.trades; const items=[];
+ if(!T.length) return {score:60,items:[{l:'No trades taken',p:60,m:60,n:'Waiting is allowed, but the goal is to practice taking a clean setup. Try again.'}]};
+ const n=T.length, cnt=function(f){ return T.filter(f).length; };
+ const stops=cnt(function(t){return t.stopUsed;}), risk=cnt(function(t){return t.riskPct<=2;}), good=cnt(function(t){return t.reasonOK;});
+ let rev=0; T.forEach(function(t,i){ for(let j=0;j<i;j++){ if(T[j].pl<0&&t.openIdx-T[j].closeIdx<=3&&t.openIdx>=T[j].closeIdx) { rev++; break; } } });
+ const pS=Math.round(30*stops/n), pR=Math.round(25*risk/n), pG=Math.round(15*good/n), pV=Math.round(15*(1-rev/n)), pP=n<=3?15:Math.max(0,15-(n-3)*5);
+ items.push({l:'Used a stop on every trade',p:pS,m:30,n:stops+' of '+n+' trades had a stop'});
+ items.push({l:'Risked 2% or less per trade',p:pR,m:25,n:risk+' of '+n+' trades were small enough'});
+ items.push({l:'Had a real reason that matched the chart',p:pG,m:15,n:good+' of '+n+' trades had a valid reason'});
+ items.push({l:'No revenge trades',p:pV,m:15,n:rev?rev+' trade'+(rev===1?'':'s')+' came within 3 candles of a loss':'None. You stayed calm after a loss.'});
+ items.push({l:'Did not overtrade',p:pP,m:15,n:n+' trade'+(n===1?'':'s')+' this round (3 or fewer is ideal)'});
+ return {score:pS+pR+pG+pV+pP,items:items};
+}
+function fsTradeFinish(){
+ const S=fsEnsure(), R=S.round; if(!R) return; const ser=fsRoundSeries(R.seed);
+ if(R.pos) fsTradeClose(R,ser[R.idx].c,'end',R.idx);
+ const dis=fsDiscipline(R), pl=R.cash-FS_CASH, bh=(ser[R.idx].c/ser[FS_TSTART].c-1)*100;
+ const res={date:localDateKey(),seed:R.seed,name:R.name,pl:pl,plPct:pl/FS_CASH*100,score:dis.score,trades:R.trades.length,items:dis.items,bh:bh,list:R.trades.slice(),endIdx:R.idx};
+ S.rounds.unshift({date:res.date,seed:R.seed,pl:pl,score:dis.score,trades:res.trades}); if(S.rounds.length>30) S.rounds.length=30;
+ FSV.tres=res; S.round=null;
+ FSV.msg=''; if(fsOnce('round')||fsOnce('round2')||fsOnce('round3')){ fsXP(15+Math.floor(dis.score/10),'paper trading round'); } else fsXP(2);
+ fsHit('trade'); save(); FSV.view='tradeRes'; renderSkills(); window.scrollTo(0,0);
+}
+function fsTradeHTML(){
+ const S=fsEnsure(), R=S.round;
+ if(!R){
+  return '<h2>📊 Paper Trading</h2><div class="fsWarn">'+fsEsc(fsD().disclaimer)+'</div><p class="small">You get a pretend $10,000. The chart starts at candle 70 and you move forward one candle at a time, so you never see the future. Pick a reason, set a stop, size your risk, and manage the trade.</p><p class="small"><b>You are scored on discipline</b>, not only on profit: a stop on every trade, risk of 2% or less, a real reason, no revenge trades, and no overtrading.</p>'
+   +(S.rounds.length?'<div class="label">Your recent rounds</div>'+S.rounds.slice(0,5).map(function(r){ return '<div class="exRow">'+fsEsc(r.date)+' · discipline <b>'+r.score+'</b> · '+(r.pl>=0?'+':'')+'$'+Math.round(r.pl)+'</div>'; }).join(''):'')
+   +(fsCount(fsD().stocks)<3?'<p class="tiny">Tip: finish a few Stocks 101 lessons first so the words on the screen make sense.</p>':'')
+   +'<button class="green full" style="margin-top:10px" onclick="fsTradeNew()">▶ Start a new round</button>';
+ }
+ const ser=fsRoundSeries(R.seed), B=fsTbDefault(), i=R.idx, from=Math.max(0,i-69), win=ser.slice(from,i+1);
+ const cl=ser.map(function(k){return k.c;}); if(FSV.emaOn.trade===undefined) FSV.emaOn.trade=[9,21];
+ const emas=(FSV.emaOn.trade||[]).map(function(p){ return {p:p,v:fsEMA(cl,p).slice(from,i+1)}; });
+ const lines=[]; if(R.pos){ lines.push({p:R.pos.entry,label:'Entry',col:'#e2e8f0'}); if(R.pos.stop!=null) lines.push({p:R.pos.stop,label:'Stop',col:'#f87171'}); if(R.pos.target!=null) lines.push({p:R.pos.target,label:'Target',col:'#4ade80'}); }
+ const marks=R.trades.concat(R.pos?[{openIdx:R.pos.openIdx,closeIdx:-1}]:[]).map(function(t){ return {i:t.openIdx-from,p:ser[t.openIdx].l,t:'🟢',dy:12}; });
+ const cur=ser[i].c, eq=R.cash+(R.pos?R.pos.shares*cur:0), plp=(eq-FS_CASH)/FS_CASH*100;
+ let h='<h2>📊 '+fsEsc(R.name)+'</h2><div class="small">Pretend company. Candle '+(i-FS_TSTART+1)+' of '+(FS_TN-FS_TSTART)+' · Cash $'+Math.round(R.cash).toLocaleString()+' · Account $'+Math.round(eq).toLocaleString()+' ('+(plp>=0?'+':'')+plp.toFixed(1)+'%)</div>';
+ h+=fsChart(win,{emas:emas,lines:lines,marks:marks,h:210,label:'Paper trading chart'})+fsEmaChips('trade',[9,21,50]);
+ if(FSV.tmsg) h+='<div class="fsToast">'+fsEsc(FSV.tmsg)+'</div>';
+ if(R.pos){
+  const p=R.pos, up=(cur-p.entry)*p.shares;
+  h+='<div class="inner"><b>In a trade:</b> '+p.shares+' shares from $'+p.entry.toFixed(2)+'<br>Now $'+cur.toFixed(2)+' · '+(up>=0?'+':'')+'$'+up.toFixed(0)+(p.stop!=null?' · stop $'+p.stop.toFixed(2):' · <span style="color:#f87171">NO STOP</span>')+(p.target!=null?' · target $'+p.target.toFixed(2):'')+'<button class="orange full" style="margin-top:8px" onclick="fsTradeSell()">Sell now at $'+cur.toFixed(2)+'</button></div>';
+ } else {
+  const cc=fsTbCalc(R,ser);
+  h+='<div class="inner"><div class="label">Why do you want to buy?</div>'+FS_REASONS.map(function(r){ return '<button class="fsOpt'+(B.reason===r.id?' good':'')+'" onclick="fsTbSet(\'reason\',\''+r.id+'\')">'+fsEsc(r.t)+'</button>'; }).join('')
+   +'<div class="label" style="margin-top:8px">Stop-loss distance</div><div class="fsChips">'+[[2,'2% below'],[3,'3% below'],[5,'5% below'],[0,'No stop']].map(function(o){ return '<button class="fsChip'+(B.stop===o[0]?' on':'')+'" onclick="fsTbSet(\'stop\','+o[0]+')">'+o[1]+'</button>'; }).join('')+'</div>'
+   +'<div class="label">Risk of your account</div><div class="fsChips">'+[0.5,1,2,5].map(function(o){ return '<button class="fsChip'+(B.risk===o?' on':'')+'" onclick="fsTbSet(\'risk\','+o+')">'+o+'%</button>'; }).join('')+'</div>'
+   +'<div class="label">Profit target</div><div class="fsChips">'+[[0,'None'],[2,'2x my risk']].map(function(o){ return '<button class="fsChip'+(B.target===o[0]?' on':'')+'" onclick="fsTbSet(\'target\','+o[0]+')">'+o[1]+'</button>'; }).join('')+'</div>'
+   +'<p class="small">Buy <b>'+cc.shares+'</b> shares at $'+cc.px.toFixed(2)+' = $'+Math.round(cc.cost).toLocaleString()+'. If your stop is hit you lose about <b>$'+Math.round(cc.riskD)+'</b>.</p>'
+   +'<button class="green full" onclick="fsTradeBuy()">Buy</button></div>';
+ }
+ h+='<div class="fsRow" style="margin-top:8px"><button class="gold" onclick="FSV.tmsg=\'\';fsTradeStep(1)">Next candle ▶</button><button onclick="FSV.tmsg=\'\';fsTradeStep(5)">Skip 5 ▶▶</button></div>';
+ h+='<button class="full" style="margin-top:8px" onclick="if(confirm(\'Finish this round and see your score?\'))fsTradeFinish()">🏁 Finish round and score it</button>';
+ if(i>=FS_TN-1) h+='<p class="tiny">You reached the last candle. Finish the round to see your score.</p>';
+ return h;
+}
+function fsTradeResHTML(){
+ const r=FSV.tres; if(!r) return '<p>No round to show.</p>';
+ const low=r.items.slice().sort(function(a,b){ return (a.p/a.m)-(b.p/b.m); })[0];
+ let h='<h2>🏁 Round complete</h2>'
+  +'<div class="fsHero"><div class="tiny">Discipline score</div><h2 style="font-size:40px;margin:0">'+r.score+' / 100</h2><div class="small">'+(r.score>=90?'Elite process. That is how pros think.':(r.score>=70?'Solid. Fix the weakest item and push toward 90.':'Process needs work. The market punishes the missing rules.'))+'</div></div>'
+  +(FSV.msg?'<div class="fsToast">'+fsEsc(FSV.msg)+'</div>':'')
+  +'<div class="inner"><b>Profit and loss: '+(r.pl>=0?'+':'')+'$'+Math.round(r.pl)+' ('+(r.plPct>=0?'+':'')+r.plPct.toFixed(1)+'%)</b><div class="tiny">If you had just bought at the start and held, you would be '+(r.bh>=0?'+':'')+r.bh.toFixed(1)+'%. Profit alone does not prove a good trade. A lucky win with broken rules teaches you to keep breaking them.</div></div>'
+  +'<div class="label" style="margin-top:10px">Your discipline report</div>'+r.items.map(function(x){ return '<div class="exRow"><b>'+(x.p===x.m?'✅':(x.p>0?'🟡':'❌'))+' '+fsEsc(x.l)+'</b> · '+x.p+'/'+x.m+'<div class="tiny">'+fsEsc(x.n)+'</div></div>'; }).join('');
+ if(low&&low.p<low.m) h+='<div class="coachBubble" style="margin-top:8px"><strong>Work on this next round</strong><p class="small">'+fsEsc(low.l)+'.</p></div>';
+ if(r.list.length){ h+='<div class="label" style="margin-top:10px">Your trades</div>'+r.list.map(function(t,i){ return '<div class="exRow"><b>#'+(i+1)+'</b> '+t.shares+' sh · $'+t.entry.toFixed(2)+' to $'+t.exit.toFixed(2)+' · <b style="color:'+(t.pl>=0?'#4ade80':'#f87171')+'">'+(t.pl>=0?'+':'')+'$'+Math.round(t.pl)+'</b> ('+(t.r>=0?'+':'')+t.r.toFixed(1)+'R) · '+({stop:'stopped out',target:'hit target',sold:'sold by you',end:'closed at the end'})[t.why]+'</div>'; }).join('')+'<p class="tiny">R means multiples of the amount you risked. +2R means you made twice what you risked.</p>'; }
+ h+='<button class="green full" style="margin-top:10px" onclick="FSV.view=\'trade\';fsTradeNew()">▶ Play another round</button><button class="full" style="margin-top:6px" onclick="FSV.view=\'hub\';renderSkills()">Back to the Lab</button>';
+ return h;
+}
+
+
+/* ===== V39 BOT BUILDER + AI GAMES ===== */
+const FS_STOP=['what','when','where','which','that','this','with','have','from','your','about','does','tell','know','can','you','the','and','are','how','for','why','who','was','will','there','they','them','then','than','been','into','just','like','some','any','please'];
+function fsBotById(id){ return fsEnsure().bots.find(function(b){return b.id===id;}); }
+function fsBotNew(tid){
+ const S=fsEnsure(); if(S.bots.length>=6){ FSV.msg='You can keep 6 bots. Delete one first.'; renderSkills(); return; }
+ const T=fsD().botTemplates.find(function(t){return t.id===tid;})||null;
+ const b={id:'b'+Date.now().toString(36),name:T?T.name:'My Bot',emoji:T?T.emoji:'🤖',greeting:T?T.greeting:'Hi! Teach me something.',fallback:T?T.fallback:'I do not know that yet. Teach me!',rules:T?T.rules.map(function(r){return {keys:r.keys,reply:r.reply,mine:false};}):[],tests:0,learned:0};
+ S.bots.push(b); save(); FSV.bot=b.id; FSV.chat[b.id]=[{from:'bot',text:b.greeting}]; FSV.view='bot'; FSV.msg=''; renderSkills(); window.scrollTo(0,0);
+}
+function fsBotOpen(id){ const b=fsBotById(id); if(!b) return; FSV.bot=id; FSV.view='bot'; FSV.msg=''; if(!FSV.chat[id]) FSV.chat[id]=[{from:'bot',text:b.greeting}]; renderSkills(); window.scrollTo(0,0); }
+function fsBotDel(id){ if(!confirm('Delete this bot?')) return; const S=fsEnsure(); S.bots=S.bots.filter(function(b){return b.id!==id;}); save(); FSV.view='bots'; renderSkills(); }
+function fsBotsHTML(){
+ const S=fsEnsure(), D=fsD();
+ let h='<h2>🛠️ Bot Builder</h2><p class="small">Build your own chatbot with no code. You teach it keywords and answers, chat with it, find out where it fails, and teach it more. This is how simple chatbots work, and it is the first step to real AI.</p>';
+ if(FSV.msg) h+='<div class="fsToast">'+fsEsc(FSV.msg)+'</div>';
+ if(S.bots.length){ h+='<div class="label">Your bots</div>'+S.bots.map(function(b){ return '<button class="fsTile" style="display:block;width:100%;margin:6px 0" onclick="fsBotOpen(\''+b.id+'\')"><b>'+b.emoji+' '+fsEsc(b.name)+'</b><span class="tiny">'+b.rules.length+' rules · chatted '+b.tests+' times</span></button>'; }).join(''); }
+ h+='<div class="label" style="margin-top:10px">Start a new bot</div>'+D.botTemplates.map(function(t){ return '<button class="fsTile" style="display:block;width:100%;margin:6px 0" onclick="fsBotNew(\''+t.id+'\')"><b>'+t.emoji+' '+fsEsc(t.name)+'</b><span class="tiny">Starts with '+t.rules.length+' rules you can change</span></button>'; }).join('')+'<button class="fsTile" style="display:block;width:100%;margin:6px 0" onclick="fsBotNew(\'blank\')"><b>🤖 Blank bot</b><span class="tiny">Start from nothing</span></button>';
+ h+='<div class="label" style="margin-top:12px">Missions</div>'+fsBotMissionHTML();
+ return h;
+}
+function fsBotStats(){
+ const S=fsEnsure(); let mine=0,keys3=false,tests=0,learned=0;
+ S.bots.forEach(function(b){ b.rules.forEach(function(r){ if(r.mine) mine++; if(r.keys.split(',').filter(function(k){return k.trim();}).length>=3) keys3=true; }); tests+=b.tests||0; learned+=b.learned||0; });
+ return {rules2:mine>=2,keys3:keys3,tests8:tests>=8,learned1:learned>=1,mine:mine,tests:tests,learned:learned};
+}
+function fsBotMissionHTML(){
+ const S=fsEnsure(), st=fsBotStats(); return fsD().botMissions.map(function(m){ const ok=!!S.botDone[m.id]||st[m.check]; return '<div class="exRow">'+(ok?'✅':'⬜')+' '+fsEsc(m.t)+'</div>'; }).join('');
+}
+function fsBotCheck(){
+ const S=fsEnsure(), st=fsBotStats(); let any=false;
+ fsD().botMissions.forEach(function(m){ if(!S.botDone[m.id]&&st[m.check]){ S.botDone[m.id]=Date.now(); fsXP(20,'bot mission'); fsHit('bot'); any=true; } });
+ if(any&&fsD().botMissions.every(function(m){return S.botDone[m.id];})&&!S.once.botGrad){ S.once.botGrad=true; fsXP(40,'all bot missions!'); }
+ if(any) save(); return any;
+}
+function fsBotHTML(){
+ const b=fsBotById(FSV.bot); if(!b){ FSV.view='bots'; return fsBotsHTML(); }
+ const log=FSV.chat[b.id]||(FSV.chat[b.id]=[{from:'bot',text:b.greeting}]);
+ let h='<h2>'+b.emoji+' '+fsEsc(b.name)+'</h2>';
+ if(FSV.msg) h+='<div class="fsToast">'+fsEsc(FSV.msg)+'</div>';
+ h+='<div class="label">💬 Chat with it</div><div class="fsLog" id="fsChatLog">'+fsChatLogHTML(log)+'</div><div class="fsRow" style="flex-wrap:nowrap"><input id="fsChatIn" class="fsIn" style="width:auto;min-width:0;flex:1 1 0" placeholder="Type a message..." onkeydown="if(event.key===\'Enter\')fsChatSend()"><button class="gold" style="flex:0 0 auto" onclick="fsChatSend()">Send</button></div><div id="fsTeach"></div>';
+ h+='<div class="label" style="margin-top:12px">⚙️ Teach it</div><div class="fsRow"><input class="fsIn" value="'+fsEsc(b.name)+'" onchange="fsBotField(\'name\',this.value)" aria-label="Bot name"><select class="fsIn" style="flex:0 0 80px" onchange="fsBotField(\'emoji\',this.value)">'+['🤖','🏈','🔥','🧠','📚','🦾','⚡','🐺'].map(function(e){ return '<option'+(e===b.emoji?' selected':'')+'>'+e+'</option>'; }).join('')+'</select></div>'
+  +'<div class="tiny" style="margin-top:6px">Greeting</div><input class="fsIn" value="'+fsEsc(b.greeting)+'" onchange="fsBotField(\'greeting\',this.value)">'
+  +'<div class="tiny" style="margin-top:6px">When it has no idea what you mean, it says:</div><input class="fsIn" value="'+fsEsc(b.fallback)+'" onchange="fsBotField(\'fallback\',this.value)">'
+  +'<div class="label" style="margin-top:10px">Rules: keywords and answers</div><p class="tiny">If the message has any keyword, the bot sends that rule\'s answer. More keywords catch more ways of asking. Separate keywords with commas.</p>'
+  +b.rules.map(function(r,i){ return '<div class="inner" style="margin:6px 0"><div class="tiny">Keywords</div><input class="fsIn" value="'+fsEsc(r.keys)+'" onchange="fsRuleField('+i+',\'keys\',this.value)"><div class="tiny" style="margin-top:4px">Answer</div><textarea class="fsIn" rows="2" onchange="fsRuleField('+i+',\'reply\',this.value)">'+fsEsc(r.reply)+'</textarea><button class="full" style="margin-top:4px" onclick="fsRuleDel('+i+')">Delete rule</button></div>'; }).join('')
+  +'<button class="green full" onclick="fsRuleAdd()">+ Add a rule</button>'
+  +'<div class="label" style="margin-top:12px">Missions</div>'+fsBotMissionHTML()
+  +'<button class="full" style="margin-top:12px" onclick="fsBotDel(\''+b.id+'\')">Delete this bot</button>';
+ return h;
+}
+function fsChatLogHTML(log){ return log.map(function(m){ return '<div class="fsMsg '+(m.from==='me'?'me':'bot')+'">'+fsEsc(m.text)+(m.why?'<div class="tiny" style="opacity:.8;margin-top:3px">'+fsEsc(m.why)+'</div>':'')+'</div>'; }).join(''); }
+function fsBotField(k,v){ const b=fsBotById(FSV.bot); if(!b) return; b[k]=String(v).slice(0,120); save(); if(k==='emoji') renderSkills(); }
+function fsRuleField(i,k,v){ const b=fsBotById(FSV.bot); if(!b||!b.rules[i]) return; b.rules[i][k]=String(v).slice(0,200); b.rules[i].mine=true; save(); if(fsBotCheck()) renderSkills(); }
+function fsRuleAdd(){ const b=fsBotById(FSV.bot); if(!b) return; b.rules.push({keys:'',reply:'',mine:false}); save(); renderSkills(); }
+function fsRuleDel(i){ const b=fsBotById(FSV.bot); if(!b) return; b.rules.splice(i,1); save(); renderSkills(); }
+function fsBotReply(bot,text){
+ const t=' '+String(text).toLowerCase().replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ')+' '; let best=-1,bs=0,bk='';
+ bot.rules.forEach(function(r,ri){ let sc=0,hit=''; r.keys.split(',').map(function(k){return k.trim().toLowerCase();}).filter(Boolean).forEach(function(k){ if(t.indexOf(' '+k+' ')>=0||(k.length>3&&t.indexOf(k)>=0)){ sc+=k.split(' ').length; if(!hit) hit=k; } }); if(sc>bs&&r.reply){ bs=sc; best=ri; bk=hit; } });
+ if(best<0) return {fallback:true,reply:bot.fallback,why:'No keyword matched, so it used its fallback.'};
+ return {reply:bot.rules[best].reply,why:'Matched the keyword "'+bk+'" in rule '+(best+1)+'.'};
+}
+function fsChatSend(){
+ const b=fsBotById(FSV.bot), inp=document.getElementById('fsChatIn'); if(!b||!inp) return; const text=inp.value.trim(); if(!text) return; inp.value='';
+ const log=FSV.chat[b.id]||(FSV.chat[b.id]=[]); log.push({from:'me',text:text}); const rep=fsBotReply(b,text); log.push({from:'bot',text:rep.reply,why:rep.why}); b.tests=(b.tests||0)+1;
+ FSV.lastMsg=text; save();
+ const box=document.getElementById('fsChatLog'); if(box){ box.innerHTML=fsChatLogHTML(log); box.scrollTop=box.scrollHeight; }
+ const tc=document.getElementById('fsTeach'); if(tc){ tc.innerHTML=rep.fallback?'<div class="coachBubble" style="margin-top:6px"><strong>It was stumped.</strong><div class="tiny">Teach it what to say when someone writes that. It will add a rule for you.</div><input id="fsTeachIn" class="fsIn" placeholder="What should it answer?"><button class="green full" style="margin-top:4px" onclick="fsTeachSave()">Teach it</button></div>':''; }
+ if(fsBotCheck()) renderSkills();
+}
+function fsTeachSave(){
+ const b=fsBotById(FSV.bot), inp=document.getElementById('fsTeachIn'); if(!b||!inp||!inp.value.trim()) return;
+ const words=(FSV.lastMsg||'').toLowerCase().replace(/[^a-z0-9' ]/g,' ').split(/\s+/).filter(function(w){ return w.length>=3&&FS_STOP.indexOf(w)===-1; }); const uniq=words.filter(function(w,i){return words.indexOf(w)===i;}).slice(0,3);
+ b.rules.push({keys:uniq.join(', ')||(FSV.lastMsg||'').toLowerCase(),reply:inp.value.trim().slice(0,200),mine:true}); b.learned=(b.learned||0)+1; save();
+ const log=FSV.chat[b.id]; log.push({from:'bot',text:'Got it! I learned something new. Ask me again.',why:'Added a rule with keywords: '+(uniq.join(', ')||'your message')+'.'});
+ FSV.msg='🧠 Your bot learned a new rule.'; fsBotCheck(); renderSkills();
+}
+
+/* ---------- AI games hub ---------- */
+function fsGamesHTML(){
+ return '<h2>🎮 AI Games</h2><p class="small">Train an AI yourself and see how it learns, where it fails, and why the data matters.</p>'
+  +'<button class="fsTile" style="display:block;width:100%;margin:6px 0" onclick="fsQLNew();FSV.view=\'qlearn\';renderSkills()"><b>🤖 Teach the Robot</b><span class="tiny">Rewards and trial and error. Reinforcement learning.</span></button>'
+  +'<button class="fsTile" style="display:block;width:100%;margin:6px 0" onclick="fsSpNew();FSV.view=\'spotter\';renderSkills()"><b>🔍 Train a Spotter</b><span class="tiny">Teach an AI to tell RBs, WRs and linemen apart. Data matters.</span></button>'
+  +'<button class="fsTile" style="display:block;width:100%;margin:6px 0" onclick="fsBeatNew();FSV.view=\'beat\';renderSkills()"><b>🆚 Beat the Bot</b><span class="tiny">A bot studies your run and pass habits. Can you stay unpredictable?</span></button>';
+}
+function fsGameDone(g){ if(fsOnce('game_'+g)) fsXP(15,'game'); else fsXP(3); fsHit('game'); save(); }
+
+/* ----- Teach the Robot: Q-learning on a 5x5 grid ----- */
+const FS_QW=5, FS_QLAVA=[[1,0],[2,2],[3,1],[1,3]], FS_QGOAL=[4,4];
+const FS_QMODES={good:{name:'Good rewards',lava:-10,step:-0.1,note:'Goal +10, lava -10, a tiny cost for every step.'},hurry:{name:'Hurry up',lava:-10,step:-0.6,note:'Goal +10, lava -10, and each step costs a lot, so it wants the shortest path.'},oops:{name:'Oops: bad rewards',lava:6,step:-0.1,note:'The lava gives +6 by mistake. What will the robot learn?'}};
+function fsQLNew(mode){ FSV.ql={Q:Array.from({length:FS_QW*FS_QW},function(){return [0,0,0,0];}),eps:0.25,episodes:0,mode:mode||(FSV.ql&&FSV.ql.mode)||'good',res:'',path:null}; }
+function fsQLStep(s,a){ const x=s%FS_QW,y=Math.floor(s/FS_QW); const d=[[0,-1],[1,0],[0,1],[-1,0]][a]; let nx=x+d[0],ny=y+d[1]; if(nx<0||ny<0||nx>=FS_QW||ny>=FS_QW){ nx=x; ny=y; } return {x:nx,y:ny,s:ny*FS_QW+nx}; }
+function fsQLRun(n){
+ const Q=FSV.ql, M=FS_QMODES[Q.mode];
+ for(let e=0;e<n;e++){ let s=0;
+  for(let k=0;k<40;k++){
+   let a; if(Math.random()<Q.eps) a=Math.floor(Math.random()*4); else { const q=Q.Q[s]; let m=-1e9,ba=[]; for(let i=0;i<4;i++){ if(q[i]>m+1e-9){ m=q[i]; ba=[i]; } else if(Math.abs(q[i]-m)<=1e-9) ba.push(i); } a=ba[Math.floor(Math.random()*ba.length)]; }
+   const nx=fsQLStep(s,a); let r=M.step, end=false;
+   if(nx.x===FS_QGOAL[0]&&nx.y===FS_QGOAL[1]){ r=10; end=true; }
+   else if(FS_QLAVA.some(function(l){return l[0]===nx.x&&l[1]===nx.y;})){ r=M.lava; end=true; }
+   const fut=end?0:Math.max.apply(null,Q.Q[nx.s]); Q.Q[s][a]+=0.5*(r+0.9*fut-Q.Q[s][a]); s=nx.s; if(end) break;
+  }
+ }
+ Q.episodes+=n; Q.res=''; Q.path=null; renderSkills();
+}
+function fsQLWatch(){
+ const Q=FSV.ql; let s=0, path=[[0,0]], out='wandered';
+ for(let k=0;k<20;k++){ const q=Q.Q[s]; let a=0; for(let i=1;i<4;i++){ if(q[i]>q[a]) a=i; } const nx=fsQLStep(s,a); path.push([nx.x,nx.y]); s=nx.s;
+  if(nx.x===FS_QGOAL[0]&&nx.y===FS_QGOAL[1]){ out='goal'; break; } if(FS_QLAVA.some(function(l){return l[0]===nx.x&&l[1]===nx.y;})){ out='lava'; break; } if(nx.x===path[path.length-2][0]&&nx.y===path[path.length-2][1]&&k>3&&out==='wandered'&&path.length>8&&false) break; }
+ Q.path=path; Q.res=out; Q.pi=0; Q.anim=true; renderSkills(); fsQLAnim();
+}
+function fsQLAnim(){
+ const Q=FSV.ql; if(!Q||!Q.path) return; const g=document.getElementById('fsQLRob'); if(!g){ return; }
+ const p=Q.path[Math.min(Q.pi,Q.path.length-1)]; g.setAttribute('transform','translate('+(p[0]*50)+','+(p[1]*50)+')');
+ if(Q.pi<Q.path.length-1){ Q.pi++; FSV.anim=setTimeout(fsQLAnim,320); }
+ else { Q.anim=false; const o=document.getElementById('fsQLOut'); if(o) o.innerHTML=fsQLOutHTML();
+  if(Q.res==='goal'&&Q.mode!=='oops'&&!Q.credited){ Q.credited=true; fsGameDone('qlearn'); const t=document.getElementById('fsQLToast'); if(t) t.innerHTML=FSV.msg?'<div class="fsToast">'+fsEsc(FSV.msg)+'</div>':''; } }
+}
+function fsQLOutHTML(){ const Q=FSV.ql; if(!Q.res) return ''; const T={goal:Q.mode==='oops'?'It reached the goal.':'🏈 It reached the end zone! Your reward settings taught it a safe path.',lava:Q.mode==='oops'?'🔥 It jumped into the lava on purpose! You paid it +6 for lava, and the goal is worth less after the delay, so it did exactly what the reward said. That is called reward hacking. AI does what you reward, not what you meant.':'🔥 It fell in the lava. It needs more practice rounds.',wandered:'It wandered and ran out of time. It needs more practice rounds or a bigger step cost.'}; return '<div class="coachBubble" style="margin-top:8px"><strong>'+(Q.res==='goal'?'Success':'Result')+'</strong><p class="small">'+T[Q.res]+'</p></div>'; }
+function fsQLHTML(){
+ if(!FSV.ql) fsQLNew(); const Q=FSV.ql, M=FS_QMODES[Q.mode];
+ let h='<h2>🤖 Teach the Robot</h2><p class="small">The robot starts top-left and wants the 🏈. It does not know the map. It tries moves, gets rewards, and slowly learns which move is best in each square. This is reinforcement learning, the same idea that trains game AIs and robots.</p><div id="fsQLToast">'+(FSV.msg?'<div class="fsToast">'+fsEsc(FSV.msg)+'</div>':'')+'</div>';
+ h+='<div class="label">Reward settings</div><div class="fsChips">'+Object.keys(FS_QMODES).map(function(k){ return '<button class="fsChip'+(Q.mode===k?' on':'')+'" onclick="fsQLNew(\''+k+'\');renderSkills()">'+FS_QMODES[k].name+'</button>'; }).join('')+'</div><p class="tiny">'+M.note+'</p>';
+ let s='<svg class="fsChart" viewBox="0 0 250 250" role="img" aria-label="Robot learning grid">';
+ const AR=['↑','→','↓','←'];
+ for(let y=0;y<FS_QW;y++) for(let x=0;x<FS_QW;x++){ const q=Q.Q[y*FS_QW+x], mx=Math.max.apply(null,q); const isG=x===FS_QGOAL[0]&&y===FS_QGOAL[1], isL=FS_QLAVA.some(function(l){return l[0]===x&&l[1]===y;});
+  const col=isL?'#7f1d1d':(isG?'#14532d':(mx>0.05?'rgba(34,197,94,'+Math.min(.7,mx/10)+')':(mx<-0.05?'rgba(239,68,68,'+Math.min(.7,-mx/4)+')':'#0f172a')));
+  s+='<rect x="'+(x*50+1)+'" y="'+(y*50+1)+'" width="48" height="48" rx="6" fill="'+col+'" stroke="#334155"/>';
+  if(isG) s+='<text x="'+(x*50+25)+'" y="'+(y*50+34)+'" font-size="26" text-anchor="middle">🏈</text>'; else if(isL) s+='<text x="'+(x*50+25)+'" y="'+(y*50+34)+'" font-size="24" text-anchor="middle">🔥</text>';
+  else if(Math.abs(mx)>0.001||q.some(function(v){return Math.abs(v)>0.001;})){ let a=0; for(let i=1;i<4;i++){ if(q[i]>q[a]) a=i; } s+='<text x="'+(x*50+25)+'" y="'+(y*50+33)+'" font-size="24" fill="#e2e8f0" text-anchor="middle">'+AR[a]+'</text>'; } }
+ s+='<g id="fsQLRob" transform="translate(0,0)"><text x="25" y="35" font-size="24" text-anchor="middle">🤖</text></g></svg>';
+ h+=s+'<div class="tiny">Arrows show the move the robot currently thinks is best. Green means good news ahead, red means danger. Practice rounds so far: <b>'+Q.episodes+'</b></div>';
+ h+='<div class="fsRow" style="margin-top:8px"><button class="gold" onclick="fsQLRun(20)">Practice 20 rounds</button><button onclick="fsQLRun(100)">Practice 100</button></div><div class="tiny" style="margin-top:6px">Curiosity (how often it tries a random move): <b>'+Math.round(Q.eps*100)+'%</b></div><input type="range" min="0" max="60" value="'+Math.round(Q.eps*100)+'" oninput="FSV.ql.eps=Number(this.value)/100;this.previousElementSibling.querySelector(\'b\').textContent=this.value+\'%\'" style="width:100%">'
+  +'<button class="green full" style="margin-top:6px" onclick="fsQLWatch()">▶ Watch it play (no randomness)</button><div id="fsQLOut">'+(Q.anim?'':fsQLOutHTML())+'</div><button class="full" style="margin-top:6px" onclick="fsQLNew();renderSkills()">Reset the robot\'s brain</button>';
+ return h;
+}
+
+/* ----- Train a Spotter: k-nearest neighbors ----- */
+const FS_SPC={WR:{m:[180,4.5],s:[12,0.07],col:'#38bdf8'},RB:{m:[205,4.62],s:[14,0.08],col:'#facc15'},OL:{m:[300,5.25],s:[22,0.15],col:'#f87171'}};
+function fsSpPlayers(seed,per){ const r=fsRng(seed); const out=[]; Object.keys(FS_SPC).forEach(function(k){ const c=FS_SPC[k]; for(let i=0;i<per;i++) out.push({w:Math.round(c.m[0]+fsGauss(r)*c.s[0]),t:Math.round((c.m[1]+fsGauss(r)*c.s[1])*100)/100,l:k}); }); return out; }
+function fsSpNew(){ FSV.sp={ex:[],sel:'RB',res:null,seedN:0,test:fsSpPlayers(4242,6)}; }
+function fsSpXY(p){ return {x:20+(p.w-140)/200*300,y:14+(p.t-4.3)/1.4*190}; }
+function fsSpClick(ev){
+ const svg=ev.currentTarget, r=svg.getBoundingClientRect(); const px=(ev.clientX-r.left)/r.width*340, py=(ev.clientY-r.top)/r.height*230;
+ const w=Math.round(140+(px-20)/300*200), t=Math.round((4.3+(py-14)/190*1.4)*100)/100; if(w<140||w>340||t<4.3||t>5.7) return;
+ const S=FSV.sp; if(S.ex.length>=60) return; S.ex.push({w:w,t:t,l:S.sel}); S.res=null; renderSkills();
+}
+function fsSpClassify(ex,p){
+ if(!ex.length) return {l:'?',c:0}; const d=ex.map(function(e){ return {l:e.l,d:Math.pow((e.w-p.w)/200,2)+Math.pow((e.t-p.t)/1.4,2)}; }).sort(function(a,b){return a.d-b.d;}).slice(0,3);
+ const v={}; d.forEach(function(x){ v[x.l]=(v[x.l]||0)+1; }); let best='?',bc=0; Object.keys(v).forEach(function(k){ if(v[k]>bc){ bc=v[k]; best=k; } }); return {l:best,c:bc/d.length};
+}
+function fsSpTest(){
+ const S=FSV.sp; if(!S.ex.length){ FSV.msg='Add some examples first. Tap the chart to place a labeled player.'; renderSkills(); return; }
+ const rows=S.test.map(function(p){ const c=fsSpClassify(S.ex,p); return {p:p,guess:c.l,conf:c.c,ok:c.l===p.l}; }); const acc=Math.round(rows.filter(function(r){return r.ok;}).length/rows.length*100);
+ S.res={rows:rows,acc:acc}; FSV.msg='';
+ const kinds={}; S.ex.forEach(function(e){ kinds[e.l]=1; }); if(S.ex.length>=6&&Object.keys(kinds).length>=2) fsGameDone('spotter');
+ renderSkills();
+}
+function fsSpAdd(){ const S=FSV.sp; S.seedN++; fsSpPlayers(900+S.seedN,4).forEach(function(p){ S.ex.push(p); }); S.res=null; renderSkills(); }
+function fsSpHTML(){
+ if(!FSV.sp) fsSpNew(); const S=FSV.sp;
+ let h='<h2>🔍 Train a Spotter</h2><p class="small">Your AI has never seen a football player. Teach it by placing examples on the chart: pick a position, then tap where a player of that position lands on <b>weight</b> (left to right) and <b>40-yard time</b> (faster is higher). Then test it on 18 hidden players.</p>';
+ if(FSV.msg) h+='<div class="fsToast">'+fsEsc(FSV.msg)+'</div>';
+ h+='<div class="fsChips">'+Object.keys(FS_SPC).map(function(k){ return '<button class="fsChip'+(S.sel===k?' on':'')+'" onclick="FSV.sp.sel=\''+k+'\';renderSkills()"><span style="color:'+(S.sel===k?'#111':FS_SPC[k].col)+'">●</span> '+k+'</button>'; }).join('')+'</div>';
+ let s='<svg id="fsSpSvg" class="fsChart" viewBox="0 0 340 230" onclick="fsSpClick(event)" role="img" aria-label="Weight and speed chart">';
+ s+='<rect x="20" y="14" width="300" height="190" fill="#0b1220" stroke="#334155"/>';
+ for(let g=0;g<=4;g++){ s+='<text x="'+(20+g*75)+'" y="218" font-size="9" fill="#64748b" text-anchor="middle">'+(140+g*50)+'</text>'; }
+ [4.5,4.9,5.3,5.7].forEach(function(t){ const y=14+(t-4.3)/1.4*190; s+='<text x="17" y="'+(y+3)+'" font-size="9" fill="#64748b" text-anchor="end">'+t+'</text><line x1="20" x2="320" y1="'+y+'" y2="'+y+'" stroke="#1e293b"/>'; });
+ s+='<text x="170" y="228" font-size="9" fill="#94a3b8" text-anchor="middle">Weight (lb)</text>';
+ S.ex.forEach(function(e){ const p=fsSpXY(e); s+='<circle cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="4.5" fill="'+FS_SPC[e.l].col+'" stroke="#0b1220"/>'; });
+ if(S.res) S.res.rows.forEach(function(r){ const p=fsSpXY(r.p); s+='<rect x="'+(p.x-4).toFixed(1)+'" y="'+(p.y-4).toFixed(1)+'" width="8" height="8" fill="none" stroke="'+(r.ok?'#4ade80':'#f87171')+'" stroke-width="2"/>'; });
+ s+='</svg>';
+ h+=s+'<div class="tiny">Circles are your examples ('+S.ex.length+'). After testing, squares mark the hidden players: green = the AI got it right, red = wrong.</div>';
+ h+='<div class="fsRow" style="margin-top:6px"><button onclick="fsSpAdd()">+ 12 random examples</button><button onclick="FSV.sp.ex=[];FSV.sp.res=null;renderSkills()">Clear</button></div><button class="green full" style="margin-top:6px" onclick="fsSpTest()">🧪 Test my Spotter on 18 hidden players</button>';
+ if(S.res){
+  const kinds={}; S.ex.forEach(function(e){ kinds[e.l]=(kinds[e.l]||0)+1; }); const nk=Object.keys(kinds).length;
+  const miss=S.res.rows.filter(function(r){return !r.ok;}); const cnt={}; miss.forEach(function(r){ cnt[r.p.l]=(cnt[r.p.l]||0)+1; }); let worst=null,wc=0; Object.keys(cnt).forEach(function(k){ if(cnt[k]>wc){ wc=cnt[k]; worst=k; } });
+  h+='<div class="coachBubble" style="margin-top:8px"><strong>Accuracy: '+S.res.acc+'%</strong><p class="small">'+(nk<3?'Your Spotter has only seen '+nk+' kind'+(nk===1?'':'s')+' of player, so it has to guess every other position wrong. Data it never saw, it cannot know. Add examples of every position.':(S.res.acc>=85?'Strong. You gave it varied, balanced data, and it learned the pattern.':(worst?'Most of its mistakes were real '+worst+'s. Add more careful '+worst+' examples, especially near where positions overlap.':'Keep adding examples.')))+'</p></div>';
+  h+='<div class="tiny" style="margin-top:6px">Guess (confidence) vs real position:</div><div class="fsChips">'+S.res.rows.map(function(r){ return '<span class="fsChip" style="border-color:'+(r.ok?'#22c55e':'#ef4444')+'">'+r.guess+' '+Math.round(r.conf*100)+'% vs '+r.p.l+'</span>'; }).join('')+'</div>';
+ }
+ h+='<p class="tiny">Idea check: this is called k-nearest neighbors. The AI looks at the 3 closest examples and goes with the majority. The confidence is how many of those 3 agreed.</p>';
+ return h;
+}
+
+/* ----- Beat the Bot: pattern predictor ----- */
+function fsBeatNew(){ FSV.bt={hist:[],wins:0,n:0,botRight:0,last:null,done:false}; }
+function fsBeatGuess(h){
+ const rr=Math.random;
+ const tryKey=function(k){ const c={R:0,P:0}; for(let i=k;i<h.length;i++){ let ok=true; for(let j=1;j<=k;j++){ if(h[i-j]!==h[h.length-j]) { ok=false; break; } } if(ok) c[h[i]]++; } return c; };
+ let c=h.length>=2?tryKey(2):{R:0,P:0}; if(c.R+c.P<2) c=h.length>=1?tryKey(1):{R:0,P:0}; if(c.R+c.P<1){ c={R:h.filter(function(x){return x==='R';}).length,P:h.filter(function(x){return x==='P';}).length}; }
+ if(c.R===c.P) return rr()<0.5?'R':'P'; return c.R>c.P?'R':'P';
+}
+function fsBeatPick(k){
+ const B=FSV.bt; if(B.done) return; const g=fsBeatGuess(B.hist); const win=g!==k; B.n++; if(win) B.wins++; else B.botRight++; B.last={me:k,bot:g,win:win}; B.hist.push(k);
+ if(B.n>=20){ B.done=true; fsGameDone('beat'); } renderSkills();
+}
+function fsBeatPattern(){ const h=FSV.bt.hist; const best={}; for(let i=2;i<h.length;i++){ const key=h[i-2]+h[i-1]; (best[key]=best[key]||{R:0,P:0})[h[i]]++; } let top=null,tn=0; Object.keys(best).forEach(function(k){ const t=best[k].R+best[k].P; const m=Math.max(best[k].R,best[k].P); if(t>=3&&m/t>=0.7&&t>tn){ top=k; tn=t; } }); if(!top) return 'The bot could not find a strong pattern. You are hard to read.'; const nm=function(x){return x==='R'?'RUN':'PASS';}; const m=best[top].R>best[top].P?'R':'P'; return 'The bot spotted this: after '+nm(top[0])+' then '+nm(top[1])+', you chose '+nm(m)+' '+Math.round(best[top][m]/(best[top].R+best[top].P)*100)+'% of the time.'; }
+function fsBeatHTML(){
+ if(!FSV.bt) fsBeatNew(); const B=FSV.bt;
+ let h='<h2>🆚 Beat the Bot</h2><p class="small">You are the offense. Each play, pick RUN or PASS. A defense bot guesses your play <b>before</b> you pick. If the bot guesses right, the defense stops you. If it guesses wrong, you win the play. The bot studies your last plays to find a pattern. Play 20 plays and try to stay unpredictable.</p>';
+ if(FSV.msg) h+='<div class="fsToast">'+fsEsc(FSV.msg)+'</div>';
+ h+='<div class="fsHero"><div class="small">Play '+Math.min(B.n+1,20)+' of 20 · You won <b>'+B.wins+'</b> · Bot guessed right <b>'+B.botRight+'</b></div></div>';
+ if(B.last) h+='<div class="coachBubble"><strong>'+(B.last.win?'✅ You won the play':'🛑 Stopped')+'</strong><p class="small">You: '+(B.last.me==='R'?'RUN':'PASS')+' · Bot guessed: '+(B.last.bot==='R'?'RUN':'PASS')+'</p></div>';
+ if(!B.done) h+='<div class="fsRow" style="margin-top:8px"><button class="gold" onclick="fsBeatPick(\'R\')">🏃 RUN</button><button class="gold" onclick="fsBeatPick(\'P\')">🎯 PASS</button></div>';
+ else { const acc=Math.round(B.botRight/B.n*100); h+='<div class="inner" style="margin-top:8px"><h3>Final: you won '+B.wins+' of '+B.n+' plays</h3><p class="small">The bot guessed right '+acc+'% of the time. A coin flip would be 50%. '+(acc>60?'You are predictable. Real defenses study film just like this bot.':'You were hard to read. Mixing it up is how real offenses keep defenders guessing.')+'</p><p class="small">'+fsEsc(fsBeatPattern())+'</p><button class="green full" onclick="fsBeatNew();renderSkills()">Play again</button></div>'; }
+ return h;
+}
+
+
+/* ===== V39 CODE LAB: block puzzles, then real JavaScript in a sandboxed worker ===== */
+const FS_DX=[0,1,0,-1], FS_DY=[-1,0,1,0], FS_DIRS={N:0,E:1,S:2,W:3};
+function fsLevelById(id){ const D=fsD(); return D.codeVisual.find(function(l){return l.id===id;})||D.codeTyped.find(function(l){return l.id===id;}); }
+function fsIsTyped(id){ return /^ct/.test(id); }
+function fsCodeOpen(id){
+ fsStop(); const L=fsLevelById(id); if(!L) return; FSV.hint[id]=FSV.hint[id]||0;
+ FSV.cl={id:id,prog:[],rep:null,res:null,code:L.starter||'',tries:0,busy:false}; FSV.view=fsIsTyped(id)?'codeTyp':'codeVis'; FSV.msg=''; renderSkills(); window.scrollTo(0,0);
+}
+function fsCodeHubHTML(){
+ const S=fsEnsure(), D=fsD(); const vOK=function(i){ return i===0||S.code[D.codeVisual[i-1].id]; }, tOK=function(i){ return !!S.code.cv3&&(i===0||S.code[D.codeTyped[i-1].id]); };
+ let h='<h2>🧩 Code Lab</h2><p class="small">Coding is giving a computer exact steps. You start by clicking blocks. Then you will read the same steps as real code, and then write real JavaScript yourself, the language of websites and many games.</p>';
+ if(FSV.msg) h+='<div class="fsToast">'+fsEsc(FSV.msg)+'</div>';
+ h+='<div class="label">Part 1: Block puzzles</div>';
+ D.codeVisual.forEach(function(l,i){ const ok=vOK(i), d=S.code[l.id]; h+='<button class="fsTile" style="display:block;width:100%;margin:6px 0;'+(ok?'':'opacity:.4')+'" '+(ok?'onclick="fsCodeOpen(\''+l.id+'\')"':'disabled')+'><b>'+(i+1)+'. '+fsEsc(l.t)+(d?' ✅':(ok?'':' 🔒'))+'</b></button>'; });
+ h+='<div class="label" style="margin-top:10px">Part 2: Read code</div><button class="fsTile" style="display:block;width:100%;margin:6px 0;'+(S.code.cv2?'':'opacity:.4')+'" '+(S.code.cv2?'onclick="fsStartQuiz(\'cr\')"':'disabled')+'><b>🔎 Predict what the code does '+(fsIsDone('cr')?'✅':(S.code.cv2?'':'🔒'))+'</b><span class="tiny">Four short programs. Where does the robot end up?</span></button>';
+ h+='<div class="label" style="margin-top:10px">Part 3: Write real code</div>'+(S.code.cv3?'':'<p class="tiny">Finish block puzzle 3 to unlock.</p>');
+ D.codeTyped.forEach(function(l,i){ const ok=tOK(i), d=S.code[l.id]; h+='<button class="fsTile" style="display:block;width:100%;margin:6px 0;'+(ok?'':'opacity:.4')+'" '+(ok?'onclick="fsCodeOpen(\''+l.id+'\')"':'disabled')+'><b>'+(i+1)+'. '+fsEsc(l.t)+(d?' ✅':(ok?'':' 🔒'))+'</b></button>'; });
+ return h;
+}
+function fsGridSVG(L,pos){
+ const H=L.map.length, W=L.map[0].length, cs=Math.min(48,Math.floor(340/W)); let s='<svg class="fsChart" viewBox="0 0 '+(W*cs)+' '+(H*cs)+'" id="fsGrid" data-cs="'+cs+'" role="img" aria-label="Robot grid">';
+ for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const c=L.map[y][x]; s+='<rect x="'+(x*cs+1)+'" y="'+(y*cs+1)+'" width="'+(cs-2)+'" height="'+(cs-2)+'" rx="5" fill="'+(c==='#'?'#475569':(c==='G'?'#14532d':'#0f172a'))+'" stroke="#334155"/>'; if(c==='G') s+='<text x="'+(x*cs+cs/2)+'" y="'+(y*cs+cs*0.68)+'" font-size="'+(cs*0.55)+'" text-anchor="middle">🏈</text>'; if(c==='#') s+='<text x="'+(x*cs+cs/2)+'" y="'+(y*cs+cs*0.65)+'" font-size="'+(cs*0.45)+'" text-anchor="middle">🧱</text>'; }
+ pos=pos||fsStartPos(L); const a=pos.d*90;
+ s+='<g id="fsCodeRob" transform="translate('+(pos.x*cs)+','+(pos.y*cs)+')"><text x="'+(cs/2)+'" y="'+(cs*0.68)+'" font-size="'+(cs*0.55)+'" text-anchor="middle">🤖</text><g id="fsCodeArrow" transform="rotate('+a+' '+(cs/2)+' '+(cs/2)+')"><polygon points="'+(cs/2)+','+(cs*0.04)+' '+(cs*0.66)+','+(cs*0.24)+' '+(cs*0.34)+','+(cs*0.24)+'" fill="#facc15"/></g></g></svg>';
+ return s;
+}
+function fsStartPos(L){ for(let y=0;y<L.map.length;y++) for(let x=0;x<L.map[0].length;x++) if(L.map[y][x]==='S') return {x:x,y:y,d:FS_DIRS[L.dir||'E']}; return {x:0,y:0,d:1}; }
+function fsPlace(pos,cs){ const g=document.getElementById('fsCodeRob'), a=document.getElementById('fsCodeArrow'); if(!g) return false; g.setAttribute('transform','translate('+(pos.x*cs)+','+(pos.y*cs)+')'); if(a) a.setAttribute('transform','rotate('+(pos.d*90)+' '+(cs/2)+' '+(cs/2)+')'); return true; }
+function fsAnimTrace(L,trace,done){
+ fsStop(); const g=document.getElementById('fsGrid'); const cs=g?Number(g.getAttribute('data-cs')):40; let i=0;
+ const step=function(){ if(!fsPlace(trace[i],cs)){ return; } const st=document.getElementById('fsCodeStat'); if(st) st.textContent=trace[i].bump?'💥 Bonk! A wall.':''; i++; if(i<trace.length) FSV.anim=setTimeout(step,Math.max(90,Math.min(320,4200/trace.length))); else { FSV.anim=null; if(done) done(); } };
+ step();
+}
+function fsProgJS(prog,ind){ ind=ind||''; return prog.map(function(b){ if(b==='F') return ind+'forward();'; if(b==='L') return ind+'left();'; if(b==='R') return ind+'right();'; return ind+'for(let i=0;i<'+b.r+';i++){\n'+fsProgJS(b.b,ind+'  ')+'\n'+ind+'}'; }).join('\n'); }
+function fsFlat(prog,out){ out=out||[]; prog.forEach(function(b){ if(typeof b==='string') out.push(b); else for(let i=0;i<b.r;i++) fsFlat(b.b,out); }); return out; }
+function fsHasRepeat(prog){ return prog.some(function(b){return typeof b!=='string';}); }
+function fsSimVisual(L,cmds){
+ const W=L.map[0].length,H=L.map.length; const p=fsStartPos(L); let x=p.x,y=p.y,d=p.d; const tr=[{x:x,y:y,d:d}]; let reached=false;
+ for(let k=0;k<cmds.length&&k<300;k++){ const c=cmds[k];
+  if(c==='L'){ d=(d+3)%4; tr.push({x:x,y:y,d:d}); } else if(c==='R'){ d=(d+1)%4; tr.push({x:x,y:y,d:d}); }
+  else { const nx=x+FS_DX[d], ny=y+FS_DY[d]; if(nx<0||ny<0||nx>=W||ny>=H||L.map[ny][nx]==='#'){ tr.push({x:x,y:y,d:d,bump:true}); } else { x=nx; y=ny; tr.push({x:x,y:y,d:d}); if(L.map[y][x]==='G'){ reached=true; break; } } }
+ }
+ return {trace:tr,reached:reached};
+}
+function fsCodeSolved(L,why){
+ const S=fsEnsure(); const first=!S.code[L.id]; if(first){ S.code[L.id]={at:Date.now()}; } FSV.msg=''; if(first) fsXP(fsIsTyped(L.id)?25:15,'puzzle'); else fsXP(2); fsHit('code'); save();
+}
+function fsBlk(t){ const C=FSV.cl; if(!C||C.busy) return; (C.rep?C.rep.b:C.prog).push(t); C.res=null; renderSkills(); }
+function fsRepStart(n){ const C=FSV.cl; if(!C||C.rep) return; C.rep={n:n,b:[]}; C.res=null; renderSkills(); }
+function fsRepEnd(){ const C=FSV.cl; if(!C||!C.rep) return; if(C.rep.b.length) C.prog.push({r:C.rep.n,b:C.rep.b}); C.rep=null; renderSkills(); }
+function fsUndo(){ const C=FSV.cl; if(!C) return; if(C.rep){ if(C.rep.b.length) C.rep.b.pop(); else C.rep=null; } else C.prog.pop(); C.res=null; renderSkills(); }
+function fsClearProg(){ const C=FSV.cl; if(!C) return; C.prog=[]; C.rep=null; C.res=null; renderSkills(); }
+function fsRunVis(){
+ const C=FSV.cl, L=fsLevelById(C.id); if(C.busy) return; if(C.rep&&C.rep.b.length){ C.prog.push({r:C.rep.n,b:C.rep.b}); } C.rep=null;
+ if(!C.prog.length){ C.res={ok:false,msg:'Add some blocks first.',trace:[fsStartPos(L)]}; renderSkills(); return; }
+ C.tries++; const sim=fsSimVisual(L,fsFlat(C.prog)); let ok=sim.reached, msg;
+ if(!ok){ const bumps=sim.trace.filter(function(t){return t.bump;}).length; const e=sim.trace[sim.trace.length-1]; msg='The robot stopped at column '+(e.x+1)+', row '+(e.y+1)+'. '+(bumps?'It bumped into a wall '+bumps+' time'+(bumps===1?'':'s')+'. ':'')+'Fix your blocks and run again.'; }
+ else if(L.needRepeat&&!fsHasRepeat(C.prog)){ ok=false; msg='It reached the football, but this puzzle is about repeating. Use a Repeat block so you do not tap the same block again and again.'; }
+ else msg='🏈 You did it! '+fsFlat(C.prog).length+' moves in '+C.prog.length+' block'+(C.prog.length===1?'':'s')+'.';
+ C.res={ok:ok,msg:msg,trace:sim.trace,solved:ok}; C.busy=true; renderSkills();
+ fsAnimTrace(L,sim.trace,function(){ C.busy=false; if(ok) fsCodeSolved(L); renderSkills(); });
+}
+function fsBlockHTML(b,ind){ if(typeof b==='string') return '<span class="fsBlk">'+({F:'⬆ forward',L:'↩ left',R:'↪ right'})[b]+'</span>'; return '<span class="fsBlk rep">🔁 repeat '+b.r+'× [ '+b.b.map(function(x){return fsBlockHTML(x);}).join('')+' ]</span>'; }
+function fsCodeVisHTML(){
+ const C=FSV.cl; if(!C) return fsCodeHubHTML(); const L=fsLevelById(C.id), S=fsEnsure(), idx=fsD().codeVisual.indexOf(L);
+ const pos=C.res&&!C.busy?C.res.trace[C.res.trace.length-1]:fsStartPos(L);
+ let h='<h2>🧩 '+(idx+1)+'. '+fsEsc(L.t)+'</h2><p class="small">Program the robot to reach the 🏈. The yellow arrow shows which way it faces. Walls 🧱 block it.</p>'+fsGridSVG(L,pos)+'<div id="fsCodeStat" class="tiny" style="min-height:16px"></div>';
+ if(FSV.msg) h+='<div class="fsToast">'+fsEsc(FSV.msg)+'</div>';
+ h+='<div class="label">Your program</div><div style="min-height:44px;background:#0b1220;border-radius:10px;padding:6px">'+(C.prog.map(function(b){return fsBlockHTML(b);}).join('')||'<span class="tiny">Tap the blocks below to add them.</span>')+(C.rep?'<span class="fsBlk rep">🔁 repeat '+C.rep.n+'× [ '+C.rep.b.map(function(x){return fsBlockHTML(x);}).join('')+' …</span>':'')+'</div>';
+ h+='<div class="fsRow" style="margin-top:6px"><button onclick="fsBlk(\'F\')">⬆ forward</button><button onclick="fsBlk(\'L\')">↩ left</button><button onclick="fsBlk(\'R\')">↪ right</button></div>';
+ if(idx>=2) h+='<div class="tiny" style="margin-top:6px">'+(C.rep?'Adding inside the repeat. ':'')+'Repeat:</div><div class="fsChips">'+(C.rep?'<button class="fsChip on" onclick="fsRepEnd()">✔ End repeat</button>':[2,3,4,5,7].map(function(n){ return '<button class="fsChip" onclick="fsRepStart('+n+')">'+n+'×</button>'; }).join(''))+'</div>';
+ h+='<div class="fsRow" style="margin-top:6px"><button onclick="fsUndo()">Undo</button><button onclick="fsClearProg()">Clear</button><button class="green" onclick="fsRunVis()">▶ Run</button></div>';
+ if(C.res) h+='<div class="coachBubble" style="margin-top:8px"><strong>'+(C.res.ok?'✅ Solved':'Not yet')+'</strong><p class="small">'+fsEsc(C.res.msg)+'</p></div>';
+ const code=fsProgJS(C.prog.concat(C.rep&&C.rep.b.length?[{r:C.rep.n,b:C.rep.b}]:[]));
+ h+='<div class="label" style="margin-top:8px">👀 Your blocks as real code</div><div class="fsPre">'+(fsEsc(code)||'// your code shows up here')+'</div><p class="tiny">This is JavaScript. Every block is one line. Repeat becomes a for loop. You will write lines like these yourself soon.</p>';
+ h+='<button class="full" style="margin-top:6px" onclick="FSV.hint[\''+L.id+'\']=1;renderSkills()">💡 Hint</button>'+(FSV.hint[L.id]?'<div class="fsWarn">'+fsEsc(L.hint)+'</div>':'');
+ if(S.code[L.id]&&idx<fsD().codeVisual.length-1) h+='<button class="gold full" style="margin-top:8px" onclick="fsCodeOpen(\''+fsD().codeVisual[idx+1].id+'\')">Next puzzle ▶</button>';
+ else if(S.code[L.id]) h+='<button class="gold full" style="margin-top:8px" onclick="FSV.view=\'code\';renderSkills()">All block puzzles done. Back to the Code Lab</button>';
+ return h;
+}
+/* ---------- typed JavaScript, run inside a Web Worker ---------- */
+const FS_WORKER=[
+ 'self.onmessage=function(e){',
+ ' var d=e.data,map=d.map,H=map.length,W=map[0].length,x=0,y=0,dir=({N:0,E:1,S:2,W:3})[d.dir];',
+ ' for(var j=0;j<H;j++)for(var i=0;i<W;i++)if(map[j][i]==="S"){x=i;y=j;}',
+ ' var dx=[0,1,0,-1],dy=[-1,0,1,0],trace=[{x:x,y:y,d:dir}],said=[],steps=0,done=false;',
+ ' function wall(a,b){return a<0||b<0||a>=W||b>=H||map[b][a]==="#";}',
+ ' function atG(){return map[y][x]==="G";}',
+ ' function tick(){steps++;if(steps>400)throw new Error("Your code ran too long. Do you have a loop that never ends?");}',
+ ' function forward(){tick();if(done)return;var nx=x+dx[dir],ny=y+dy[dir];if(wall(nx,ny)){trace.push({x:x,y:y,d:dir,bump:true});}else{x=nx;y=ny;trace.push({x:x,y:y,d:dir});if(atG())done=true;}}',
+ ' function left(){tick();if(done)return;dir=(dir+3)%4;trace.push({x:x,y:y,d:dir});}',
+ ' function right(){tick();if(done)return;dir=(dir+1)%4;trace.push({x:x,y:y,d:dir});}',
+ ' function say(t){tick();said.push(String(t).slice(0,60));}',
+ ' function wallAhead(){return wall(x+dx[dir],y+dy[dir]);}',
+ ' function atGoal(){return atG();}',
+ ' try{',
+ '  var fn=new Function("forward","left","right","say","wallAhead","atGoal","fetch","importScripts","XMLHttpRequest","WebSocket","self","postMessage","\\"use strict\\";\\n"+d.code);',
+ '  fn(forward,left,right,say,wallAhead,atGoal,undefined,undefined,undefined,undefined,undefined,undefined);',
+ '  self.postMessage({ok:true,trace:trace,said:said});',
+ ' }catch(err){self.postMessage({ok:false,error:String(err&&err.message||err),trace:trace,said:said});}',
+ '};'
+].join('\n');
+function fsFriendlyErr(m){ m=String(m||''); if(/is not defined/.test(m)) return m+'. Check your spelling. Commands: forward(); left(); right(); say("hi");'; if(/Unexpected|missing|Invalid/.test(m)) return 'Code error: '+m+'. Look for a missing bracket, quote or semicolon.'; return m; }
+function fsRunTyped(){
+ const C=FSV.cl, L=fsLevelById(C.id); if(C.busy) return; const ta=document.getElementById('fsCodeTa'); if(ta) C.code=ta.value; const code=C.code||'';
+ C.tries++; C.busy=true; C.res=null; fsStop();
+ let w, timer; const finish=function(r){ clearTimeout(timer); try{ w&&w.terminate(); }catch(e){}
+  const trace=r.trace&&r.trace.length?r.trace:[fsStartPos(L)]; let ok=false,msg='';
+  const last=trace[trace.length-1], reached=L.map[last.y][last.x]==='G';
+  if(!r.ok){ msg=fsFriendlyErr(r.error); }
+  else if(!reached){ const bumps=trace.filter(function(t){return t.bump;}).length; msg='The robot stopped at column '+(last.x+1)+', row '+(last.y+1)+', not on the football.'+(bumps?' It bumped into walls '+bumps+' time'+(bumps===1?'':'s')+'.':'')+' Change your code and run it again.'; }
+  else if(L.needLoop&&!/\b(for|while)\s*\(/.test(code)){ msg='It reached the football, but this puzzle is about loops. Use a for loop instead of typing forward(); many times.'; }
+  else if(L.needWhile&&!/\bwhile\s*\(/.test(code)){ msg='It reached the football, but use a while loop with atGoal() this time.'; }
+  else if(L.needIf&&!/\bif\s*\(/.test(code)){ msg='It reached the football, but use an if with wallAhead().'; }
+  else if(L.needSay&&!(r.said&&r.said.length)){ msg='It reached the football, but your robot never talked. Add a say("...") line.'; }
+  else if(L.needFunc&&!(/function\s+step\s*\(\s*\)/.test(code)&&(code.match(/\bstep\s*\(\s*\)/g)||[]).length>=4)){ msg='It reached the football, but define function step() and call step() three times.'; }
+  else { ok=true; msg='🏈 It works! Real code, running.'; }
+  C.res={ok:ok,msg:msg,trace:trace,said:r.said||[],err:!r.ok}; renderSkills();
+  fsAnimTrace(L,trace,function(){ C.busy=false; if(ok) fsCodeSolved(L); renderSkills(); });
+ };
+ try{
+  w=new Worker(URL.createObjectURL(new Blob([FS_WORKER],{type:'text/javascript'})));
+  timer=setTimeout(function(){ finish({ok:false,error:'Your code ran too long. Do you have a loop that never ends?',trace:[fsStartPos(L)],said:[]}); },2000);
+  w.onmessage=function(ev){ finish(ev.data); };
+  w.onerror=function(ev){ finish({ok:false,error:(ev&&ev.message)||'Code error',trace:[fsStartPos(L)],said:[]}); };
+  w.postMessage({code:code,map:L.map,dir:L.dir||'E'});
+ }catch(e){ finish({ok:false,error:'Your browser could not run code here: '+e.message,trace:[fsStartPos(L)],said:[]}); }
+}
+function fsSnip(t){ const ta=document.getElementById('fsCodeTa'); if(!ta) return; const a=ta.selectionStart==null?ta.value.length:ta.selectionStart, b=ta.selectionEnd==null?a:ta.selectionEnd; ta.value=ta.value.slice(0,a)+t+ta.value.slice(b); ta.focus(); const p=a+t.length; try{ ta.setSelectionRange(p,p); }catch(e){} FSV.cl.code=ta.value; }
+function fsCodeTypHTML(){
+ const C=FSV.cl; if(!C) return fsCodeHubHTML(); const L=fsLevelById(C.id), S=fsEnsure(), D=fsD(), idx=D.codeTyped.indexOf(L);
+ const pos=C.res&&!C.busy?C.res.trace[C.res.trace.length-1]:fsStartPos(L);
+ let h='<h2>⌨️ '+(idx+1)+'. '+fsEsc(L.t)+'</h2><p class="small"><b>Goal:</b> '+fsEsc(L.goal)+'</p>'+fsGridSVG(L,pos)+'<div id="fsCodeStat" class="tiny" style="min-height:16px"></div>';
+ h+='<div class="label">Your code</div><textarea id="fsCodeTa" class="fsCode" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" oninput="FSV.cl.code=this.value">'+fsEsc(C.code)+'</textarea>';
+ h+='<div class="fsChips"><button class="fsChip" onclick="fsSnip(\'forward();\\n\')">forward();</button><button class="fsChip" onclick="fsSnip(\'left();\\n\')">left();</button><button class="fsChip" onclick="fsSnip(\'right();\\n\')">right();</button><button class="fsChip" onclick="fsSnip(\'say(&quot;Hi&quot;);\\n\')">say("Hi");</button><button class="fsChip" onclick="fsSnip(\'for(let i=0;i<3;i++){\\n  \\n}\\n\')">for loop</button><button class="fsChip" onclick="fsSnip(\'while(!atGoal()){\\n  \\n}\\n\')">while</button><button class="fsChip" onclick="fsSnip(\'if(wallAhead()){\\n  \\n} else {\\n  \\n}\\n\')">if / else</button></div>';
+ h+='<div class="fsRow"><button onclick="fsCodeReset()">Reset code</button><button class="green" onclick="fsRunTyped()">▶ Run code</button></div>';
+ if(C.res){ h+='<div class="coachBubble" style="margin-top:8px"><strong>'+(C.res.ok?'✅ Solved':(C.res.err?'⚠️ Code problem':'Not yet'))+'</strong><p class="small">'+fsEsc(C.res.msg)+'</p>'+((C.res.said||[]).length?'<div class="fsPre">'+C.res.said.map(function(t){return '🤖 says: '+fsEsc(t);}).join('\n')+'</div>':'')+'</div>'; }
+ h+='<button class="full" style="margin-top:6px" onclick="FSV.hint[\''+L.id+'\']=1;renderSkills()">💡 Hint</button>'+(FSV.hint[L.id]?'<div class="fsWarn"><div class="fsPre">'+fsEsc(L.hint)+'</div></div>':'');
+ h+='<p class="tiny">Commands: forward(); left(); right(); say("text"); wallAhead(); atGoal(). Your code runs in a safe sandbox that cannot touch the app or the internet.</p>';
+ if(S.code[L.id]&&idx<D.codeTyped.length-1) h+='<button class="gold full" style="margin-top:8px" onclick="fsCodeOpen(\''+D.codeTyped[idx+1].id+'\')">Next challenge ▶</button>';
+ return h;
+}
+function fsCodeReset(){ const C=FSV.cl, L=fsLevelById(C.id); C.code=L.starter||''; C.res=null; renderSkills(); }
 
 
 try{ v35Ensure(); }catch(e){ console.error(e); }

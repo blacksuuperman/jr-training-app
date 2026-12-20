@@ -1,0 +1,193 @@
+/* Future Skills Lab data (V39). Stocks, AI, coding and bot content for Jr.
+   Quiz item: {q, a:[right answer, wrong, wrong], why}. The app shuffles the answers. */
+window.FS_DATA={
+disclaimer:'Pretend money only. This is learning, not financial advice. Studies of real day traders keep finding that most of them lose money, so you learn the skill first with fake cash. In the US, a minor can only own stocks through an account an adult opens, so talk to Mom or Dad before you ever put in real money.',
+stocks:[
+{id:'st1',icon:'🏢',title:'What a stock really is',
+ paras:['A stock is a tiny piece of ownership in a company. Cut a company into a million equal slices and one share is one slice.','Companies sell shares to raise money so they can grow. In return, owners can share in the profits and can sell their slice to someone else later.','The price moves on supply and demand. When more people want to buy than sell, the price rises. When more want to sell than buy, it falls. Price is what people agree to pay right now, not a promise of what the company is worth.','A stock exchange, like the NYSE or the Nasdaq, is the marketplace where buyers and sellers meet. US stocks trade from 9:30 AM to 4:00 PM Eastern, Monday to Friday.'],
+ remember:'A share is a slice of a company. The price moves because buyers and sellers disagree.',
+ quiz:[
+  {q:'What do you own when you buy one share of a company?',a:['A small slice of that company','A loan the company owes you','The right to run the company'],why:'A share is a small slice of ownership.'},
+  {q:'What makes a stock price go up?',a:['More people want to buy than sell','The company changes its logo','The market opens'],why:'Price moves on supply and demand.'},
+  {q:'Why do companies sell shares?',a:['To raise money to grow','To give away free products','Because the law says they must'],why:'Selling shares brings money in that the company can use to grow.'}]},
+{id:'st2',icon:'🕯️',title:'Reading candlesticks',
+ paras:['Every candle on a chart tells one time period, like one day. It shows four prices: the open, the high, the low and the close.','The thick part is the body. It runs from the open to the close. The thin lines are wicks, and they show the highest and lowest prices that period.','In this app a green candle means the price closed higher than it opened, so buyers won. A red candle means it closed lower, so sellers won.','A long wick tells a story. A long lower wick means sellers pushed the price down, but buyers pushed it back up before the close.'],
+ charts:[{seed:11,regime:'up',n:30,ask:'lastColor',caption:'Thirty days of a pretend stock. Look at the very last candle on the right.'}],
+ remember:'Body = open to close. Wicks = high and low. Green = buyers won. Red = sellers won.',
+ quiz:[
+  {q:'A candle opened at $50 and closed at $53. What color is it here?',a:['Green','Red','Gray'],why:'Closed above the open, so buyers won. Green.'},
+  {q:'What do the thin lines above and below the body show?',a:['The highest and lowest prices','The open and close','The volume'],why:'Wicks show the high and the low.'},
+  {q:'A candle has a very long lower wick and closes near its high. What happened?',a:['Sellers pushed it down, then buyers took it back','Nobody traded','The company went out of business'],why:'The price fell, then buyers bought it back up.'}]},
+{id:'st3',icon:'📈',title:'Trends: up, down and sideways',
+ paras:['An uptrend is higher highs and higher lows, like climbing stairs. A downtrend is lower highs and lower lows. A range is price bouncing sideways between a floor and a ceiling.','Most of the money in trading is made by figuring out which of the three you are in and acting like it. Buying in a downtrend is swimming against the current.','A trend is not a promise. Every trend ends. What you look for is a clue that it is still healthy, or a clue that it is bending.','Football link: a good running back reads the defense before the snap. A trader reads the trend before the trade.'],
+ charts:[{seed:23,regime:'up',n:60,ask:'trend',caption:'Sixty candles. Decide what the trend is.'},{seed:41,regime:'down',n:60,ask:'trend',caption:'Another stock. What is this trend?'}],
+ remember:'Up = higher highs and higher lows. Down = lower highs and lower lows. Range = sideways.',
+ quiz:[
+  {q:'Which describes an uptrend?',a:['Higher highs and higher lows','Lower highs and lower lows','Price stuck between two levels'],why:'Stairs going up.'},
+  {q:'Price bounces between $20 and $22 for weeks. What is it?',a:['A range','An uptrend','A downtrend'],why:'Sideways between a floor and a ceiling.'},
+  {q:'Why read the trend before you trade?',a:['Trading with the trend gives you better odds','It guarantees a win','It makes the stock cheaper'],why:'Odds, not guarantees.'}]},
+{id:'st4',icon:'〰️',title:'EMAs: the smooth line',
+ paras:['EMA stands for exponential moving average. It is the average price over the last N candles, but it counts recent candles more than old ones, so it reacts faster than a plain average.','The number is how many candles it looks back. The 9 EMA is fast and hugs price. The 21 EMA is medium. The 50 and the 200 are slow, big-picture lines that traders use for the long trend.','Price above a rising EMA is strength. Price below a falling EMA is weakness. The faster EMA above the slower EMA means short-term momentum is up.','An EMA is a lagging tool. It tells you what has already happened, smoothed out. It never predicts, and that is why pros never use it alone.'],
+ charts:[{seed:5,regime:'up',n:70,ema:[9,21],ask:'emaPos',caption:'The orange line is the 9 EMA. The blue line is the 21 EMA.'}],
+ remember:'EMA = smoothed price that cares most about recent candles. Fast EMA above slow EMA = momentum up.',
+ quiz:[
+  {q:'Which EMA reacts fastest to new price action?',a:['9 EMA','50 EMA','200 EMA'],why:'A shorter lookback means it moves with price.'},
+  {q:'Price is above a rising 21 EMA. What does that suggest?',a:['The stock is showing strength','The stock is about to crash for sure','Nothing at all'],why:'Above a rising EMA suggests strength. It is a clue, not a promise.'},
+  {q:'Why is an EMA called a lagging tool?',a:['It is built from past prices','It is always wrong','It only works on Mondays'],why:'It is a smoothed picture of what already happened.'}]},
+{id:'st5',icon:'✖️',title:'EMA crossovers and fake-outs',
+ paras:['A crossover is when the fast EMA crosses the slow one. The 9 crossing above the 21 says momentum is turning up. The 9 crossing below the 21 says it is turning down.','A famous slow version is the golden cross, when the 50 EMA crosses above the 200 EMA. It is a long-term signal, not a day-trading one.','In a sideways market the lines tangle and cross again and again. These are whipsaws, and they trigger buys and sells that go nowhere. A crossover is only worth much when there is a trend.','Rule of thumb: ask what the market is doing first (trend or range), and only then ask what the EMAs are saying.'],
+ charts:[{seed:31,regime:'crossUp',n:80,ema:[9,21],ask:'crossRecent',caption:'The price turned up late in this chart. Watch the two lines.'},{seed:8,regime:'range',n:80,ema:[9,21],ask:'crossCount',caption:'A sideways market. Count how often the 9 and the 21 swap places.'}],
+ remember:'Crossovers work in trends and fail in sideways markets. Identify the market first.',
+ quiz:[
+  {q:'The 9 EMA crosses above the 21 EMA. What does that usually signal?',a:['Short-term momentum is turning up','The stock must be sold now','The market is closed'],why:'It is a momentum clue, not a command.'},
+  {q:'Why do crossovers fail in sideways markets?',a:['The lines cross back and forth with no real trend','EMAs stop working','Candles disappear'],why:'No trend means whipsaws.'},
+  {q:'What is a golden cross?',a:['The 50 EMA crossing above the 200 EMA','The price touching $100','A green candle on Friday'],why:'A slow, long-term signal.'}]},
+{id:'st6',icon:'🧱',title:'Support and resistance',
+ paras:['Support is a price level where buyers have stepped in before, like a floor. Resistance is a level where sellers have shown up before, like a ceiling.','The more times price touches a level and turns, the more traders watch it, which is why it often works again. Levels are zones more than exact lines.','When price breaks through a ceiling and holds, that old ceiling often becomes the new floor. Traders call it a role reversal.','A breakout with high volume is more believable than a breakout with a few trades. Many breakouts fail and snap back, so use a stop.'],
+ charts:[{seed:3,regime:'range',n:70,levels:true,ask:'nearLevel',caption:'The dashed lines mark the highest high and lowest low of this chart.'}],
+ remember:'Support is a floor, resistance is a ceiling. Broken ceilings often become floors.',
+ quiz:[
+  {q:'What is support?',a:['A price level where buyers have stepped in before','A price level where sellers always win','The highest price ever'],why:'A floor where buyers showed up.'},
+  {q:'Price breaks above resistance and holds. What often happens to that old resistance?',a:['It becomes support','It disappears forever','It becomes resistance for good'],why:'Role reversal.'},
+  {q:'Which breakout is more believable?',a:['One with a big jump in volume','One with almost no trading','One that happens at midnight'],why:'High volume means more traders believe it.'}]},
+{id:'st7',icon:'🌪️',title:'Volatility and ATR',
+ paras:['Volatility is how big the swings are. A calm stock drifts a little each day. A wild one can swing 5% or more in a day.','ATR means average true range. It averages how far a stock travels from high to low over a set number of candles, usually 14. Bigger ATR means a wilder stock.','Wild stocks need smaller positions and wider stops, because normal moves can hit a tight stop by accident. Calm stocks let you use tighter stops.','Volume is how many shares traded. A big move on huge volume means many people agree. A big move on tiny volume can be a trap.'],
+ charts:[{seed:77,regime:'wild',n:50,ask:'volLevel',caption:'How big is the typical daily swing here, from the bottom of a candle to the top?'}],
+ remember:'Bigger swings = more volatility = smaller position and wider stop.',
+ quiz:[
+  {q:'ATR measures what?',a:['The average size of the swings','The company profit','The number of employees'],why:'Average true range.'},
+  {q:'A stock is very wild. What should you adjust?',a:['Use a smaller position size','Bet more to win faster','Ignore your stop'],why:'Wild stock, smaller size.'},
+  {q:'A huge price jump on almost no volume is...',a:['Less trustworthy than the same jump on big volume','Always a great sign','Impossible'],why:'Few traders behind a move means it can reverse fast.'}]},
+{id:'st8',icon:'🛡️',title:'Risk: protect the account first',
+ paras:['Professionals ask one question before every trade: how much can I lose? You can only play again if you still have money.','A stop-loss is an order that sells automatically if the price falls to a level you picked in advance. It takes the decision out of your emotions.','Position size comes from the risk, not from how excited you are. Risk amount = account times risk percent. Shares = risk amount divided by the loss per share. Many pros risk about 1% per trade.','Risk to reward compares what you could lose to what you could gain. Risking $50 to make $100 is 1 to 2. At 1 to 2 you can be wrong more than half the time and still do fine.'],
+ remember:'Pick the stop first. Risk a small percent. Size the trade from that. Never trade without a stop.',
+ quiz:[
+  {q:'Account $10,000. Risk 1% per trade. How many dollars is that?',a:['$100','$1,000','$10'],why:'1% of $10,000 is $100.'},
+  {q:'You risk $100 and your stop is 5% below your entry. How big is the position?',a:['$2,000','$100','$10,000'],why:'$100 divided by 0.05 is $2,000.'},
+  {q:'You risk $50 to make $100 on every trade. About how often must you win to break even?',a:['One out of three trades','Every trade','Nine out of ten trades'],why:'With a 1 to 2 payoff, 1 win pays for 2 losses, so 1 in 3 breaks even.'},
+  {q:'Why decide the stop BEFORE you buy?',a:['Emotions are weakest before the trade, not during it','Stops make the price go up','It is not important'],why:'You decide calmly now instead of panicking later.'}]},
+{id:'st9',icon:'🧠',title:'Trading psychology',
+ paras:['The chart is the easy part. Your mind is the hard part. Three traps beat most beginners: FOMO, revenge trading and overtrading.','FOMO is fear of missing out: jumping in because it is shooting up and you do not want to be left behind. By the time it feels urgent, the move is often almost over.','Revenge trading is taking a big, fast trade right after a loss to win the money back. It breaks every rule you set and usually makes the hole deeper.','Overtrading is trading because you are bored. Doing nothing is a position. Waiting for your setup is the job. Keep a journal: write why you took each trade, and read it every week.'],
+ remember:'Judge a trade by whether you followed your rules, not by whether it made money.',
+ quiz:[
+  {q:'A stock jumps 10% and you buy because you hate missing it. That is...',a:['FOMO','A plan','Patience'],why:'Fear of missing out.'},
+  {q:'You lose, then immediately double your size to get it back. That is...',a:['Revenge trading','Good risk management','A stop-loss'],why:'Chasing losses is the fastest way to a bigger loss.'},
+  {q:'You follow every rule and the trade still loses. What is the right take?',a:['It was a good trade that lost. Keep the discipline.','Throw out the rules','Quit forever'],why:'Even great rules lose some. Judge the process.'}]},
+{id:'st10',icon:'🌱',title:'The long game: compound growth',
+ paras:['Day trading is a skill and most people who try it lose. The simplest wealth plan is slower: put money in regularly and let it grow for decades.','Compounding means your gains earn gains. Money doubles slowly at first and then fast. Time is the secret ingredient, so starting young is a huge advantage.','An index fund holds a basket of many companies at once. An S&P 500 index fund holds about 500 large US companies, so one company failing does not sink you.','Use the calculator below. The 7% is only an example. Real returns go up and down and are never guaranteed.'],
+ calc:true,
+ remember:'Small amounts, invested early and for a long time, beat chasing quick wins.',
+ quiz:[
+  {q:'What does compounding mean?',a:['Your gains start earning gains of their own','Your money is locked up','Your fees go up'],why:'Gains on gains.'},
+  {q:'Why does starting at 13 beat starting at 33?',a:['Many more years of compounding','Younger people get higher rates','There is no difference'],why:'Time is the biggest lever.'},
+  {q:'An index fund is...',a:['A basket holding many companies','One single stock','A savings account'],why:'It spreads the risk across many companies.'}]}
+],
+ai:[
+{id:'ai1',icon:'🤖',title:'What AI really is',
+ paras:['Artificial intelligence is software that learns patterns from examples instead of following only rules a person typed in. Show it millions of photos of cats and it learns what cats look like.','This is called machine learning. The AI is not alive and it does not understand things the way you do. It finds patterns in data and uses them to make a prediction.','You already use AI: video recommendations, spell check, voice assistants, maps that predict traffic, and the face unlock on a phone.','A person decides what data it learns from and what it is for. That means the people who build AI shape the world it creates, and that can be you.'],
+ remember:'AI learns patterns from examples and makes predictions. People decide what it learns.',
+ quiz:[
+  {q:'How does a machine learning system learn to spot a football?',a:['From lots of example pictures','Someone types every possible football','By watching one game'],why:'It learns patterns from many examples.'},
+  {q:'Which of these uses AI?',a:['A video app suggesting what to watch next','A calculator adding 2 + 2','A light switch'],why:'Recommendations are predictions made from patterns.'},
+  {q:'Who decides what data an AI learns from?',a:['People','The AI picks by itself with no human','Nobody'],why:'People choose the data, and that choice matters.'}]},
+{id:'ai2',icon:'💬',title:'How a chatbot works',
+ paras:['A large language model, or LLM, is the AI behind chatbots. It was trained on a gigantic amount of text, and its core job is simple: predict the next word.','When you ask a question, it builds an answer one small piece at a time, picking likely next pieces based on the patterns it learned. That is why answers sound so natural.','It does not look things up unless it was given a search tool, and it does not know what is true. It knows what sounds likely.','Two things follow. Better instructions give better answers, and you always have to check important facts.'],
+ remember:'A chatbot predicts likely next words. Sounding right is not the same as being right.',
+ quiz:[
+  {q:'What is the core job of a language model?',a:['Predict the next word','Look up the truth in a book','Feel emotions'],why:'Predict what comes next.'},
+  {q:'Why do chatbot answers sound so natural?',a:['They were trained on huge amounts of human writing','A human writes each answer live','They copy one website'],why:'Patterns from lots of human text.'},
+  {q:'What can a chatbot not guarantee?',a:['That its answer is true','That it can write sentences','That it answers quickly'],why:'It knows what sounds likely, not what is true.'}]},
+{id:'ai3',icon:'⚖️',title:'What AI is good at and bad at',
+ paras:['AI is great at speed and patterns: sorting thousands of items, summarizing long text, translating, spotting a tumor in a scan as a helper for doctors, or finding patterns in game film.','AI is weaker at things that need real-world common sense, caring about you, knowing the latest news, or telling when it does not know.','It can be confidently wrong. It also cannot replace work that takes courage, leadership, a locker room, or your own effort at 6 AM.','The best use is a team: AI does the fast pattern work, you bring judgment, values and effort.'],
+ remember:'AI is a fast helper for patterns. You supply judgment, values and effort.',
+ quiz:[
+  {q:'Which job is AI really good at?',a:['Sorting and summarizing a huge pile of text quickly','Caring about how you feel','Winning a game by showing up at 6 AM for you'],why:'Speed and patterns.'},
+  {q:'Which is a weakness of AI?',a:['It can sound sure while being wrong','It is too slow to read','It cannot use words'],why:'Confident mistakes.'},
+  {q:'What is the smartest way to use AI?',a:['As a helper while you think and decide','As a replacement for your effort','As the final judge of every fact'],why:'You stay in charge.'}]},
+{id:'ai4',icon:'🎯',title:'Hallucinations: when AI makes things up',
+ paras:['A hallucination is when an AI states something false with total confidence: a fake quote, a made-up book, a wrong date, or a person who never existed.','It happens because the AI is built to produce a likely-sounding answer, even when it has no real answer.','Your defense is the check habit. For anything that matters, ask for the source, then open the source yourself. Compare with a trusted site. Be extra careful with names, numbers and dates.','If two checks disagree with the AI, believe the checks. Never put an AI answer in your homework as a fact until you have verified it.'],
+ remember:'Check names, numbers and dates against a real source before you trust an AI.',
+ quiz:[
+  {q:'An AI gives you a quote from a famous coach, but you cannot find it anywhere else. What now?',a:['Treat it as unverified and do not use it','Use it, it sounded great','Assume the internet is wrong'],why:'If you cannot verify it, do not trust it.'},
+  {q:'What is a hallucination?',a:['A confident answer that is false','A picture the AI draws','A slow answer'],why:'Confident but false.'},
+  {q:'Which details deserve extra checking?',a:['Names, numbers and dates','Greetings','Punctuation'],why:'Those are the details models most often get wrong.'}]},
+{id:'ai5',icon:'⌨️',title:'Prompting: ask like a pro',
+ paras:['A prompt is what you tell the AI. Better prompts get better answers. A simple recipe is RCTF: Role, Context, Task, Format.','Role: who should it act as. Context: what it needs to know about you. Task: exactly what to do. Format: how you want the answer, like three bullets or a table.','Weak: help me with football. Strong: Act as a youth running back coach. I am 13, 5 foot 11, and I need quicker cuts. Give me 3 drills I can do in a garage with cones and a ladder, with the steps for each.','Then iterate. Say what was missing, ask for it shorter or simpler, or ask it to quiz you. The first answer is a draft.'],
+ remember:'Role, Context, Task, Format. Then improve the answer with a follow-up.',
+ quiz:[
+  {q:'Which prompt will get the best answer?',a:['Act as a coach. I am 13 and in a garage with cones. Give me 3 drills with steps.','Football','Give me stuff'],why:'It has a role, context, task and format.'},
+  {q:'What does the F in RCTF stand for?',a:['Format','Football','Fast'],why:'Role, Context, Task, Format.'},
+  {q:'The first answer is not quite right. What is the smart move?',a:['Tell it what was missing and ask again','Give up','Believe it anyway'],why:'Iterate.'},
+  {q:'Which is the better prompt for studying?',a:['Quiz me with 5 questions on the Haitian Revolution and wait for my answer before the next one','Do my homework','Tell me everything'],why:'It makes you do the learning.'}]},
+{id:'ai6',icon:'📚',title:'Using AI to learn, not to cheat',
+ paras:['There are two ways to use AI for school. One makes you smarter. One makes you weaker. Letting it do your work makes you weaker, because the learning happens in your head and not on the screen.','Smart uses: ask it to explain something a different way, quiz you, check your reasoning, give feedback on a draft you wrote yourself, or explain why you got an answer wrong.','Football uses: ask it to explain a coverage in plain language, help you build a study plan for film, or quiz you on positions. Your coach and your own eyes are the final check.','Privacy rule: never type your address, passwords, school login, or private family information into an AI chat. Only use AI with a parent knowing, and follow your school rules.'],
+ remember:'Use AI to make yourself stronger. Never share private information with it.',
+ quiz:[
+  {q:'Which use of AI helps you learn?',a:['Ask it to quiz you, then answer before it tells you','Ask it to write your whole essay','Copy the answer and move on'],why:'You do the thinking.'},
+  {q:'Which should you never type into an AI chat?',a:['Your home address and passwords','The name of a football position','A math question'],why:'Keep private information private.'},
+  {q:'Who is the final check on a football lesson from an AI?',a:['Your coach and your own film study','Whatever the AI said first','Nobody'],why:'You verify with real experts.'}]},
+{id:'ai7',icon:'🔍',title:'Data and bias: garbage in, garbage out',
+ paras:['An AI is only as good as the examples it learned from. If the data is missing people or situations, the AI will be bad at them. This is called bias in the data.','Kids who test image classifiers often find the AI learned the wrong clue. Train it on pictures of one team in a red room and it may learn red room, not the team.','This is real. In 2018 researchers Joy Buolamwini and Timnit Gebru tested commercial face-analysis systems and found much higher error rates for darker-skinned women than for lighter-skinned men. The systems had not been trained and tested on enough different faces.','The fix is more diverse data, careful testing on every group, and builders who care. Black and Haitian-American builders in the room can see problems that others miss. You will try this yourself in the Train A Spotter game.'],
+ remember:'Bad or one-sided data makes a bad or unfair AI. Test it on everyone it will serve.',
+ quiz:[
+  {q:'An AI is trained only on photos of sunny days. What will probably happen?',a:['It does worse on rainy days','It works perfectly','It refuses to run'],why:'It never saw rainy days.'},
+  {q:'Why do builders test AI on many different groups of people?',a:['So it works fairly for everyone','To make it slower','Because the law makes AI run on Fridays'],why:'To find who it fails.'},
+  {q:'What is a good fix for a biased AI?',a:['Add more varied data and test again','Hide the problem','Turn up the volume'],why:'Fix the data and test again.'}]},
+{id:'ai8',icon:'🚀',title:'Be the builder',
+ paras:['There are two kinds of people in an AI world: people who only use it, and people who build it. Builders decide what it does.','You do not need to wait. Start with small bots like the ones in this lab. Learn to code a little each day. Skills stack, and a kid who builds at 13 is far ahead at 18.','Use AI with good character. Do not use it to fake someone else, trick people, or make something that hurts another person. Deepfakes and fake news are real, so double-check what you see online.','Your story is part of the power. Your Haitian and French Guianese roots, your football mind and your discipline give you a view that the field needs. Build things that help people and show the world who you are.'],
+ remember:'Learn to build, not just use. Use your skills with character.',
+ quiz:[
+  {q:'Which person has more power in the AI world?',a:['The one who learns to build it','The one who only watches','The one who never tries'],why:'Builders decide what it does.'},
+  {q:'A friend wants to use AI to make a fake video of a classmate. What is right?',a:['Refuse and tell them it can really hurt someone','Help, it is a joke','Post it fast'],why:'Fake content can hurt real people.'},
+  {q:'What is a smart first step to become a builder?',a:['Make small projects often and keep learning','Wait until you are 18','Only read about it'],why:'Small projects, every day.'}]}
+],
+botTemplates:[
+ {id:'coach',emoji:'🏈',name:'Coach Bot',greeting:'Coach Bot here. Ask me about running back skills.',fallback:'I do not know that yet. Teach me!',
+  rules:[{keys:'run, rb, running back, carry',reply:'Keep the ball high and tight, eyes up, and press the line before you cut.'},
+         {keys:'cut, cuts, juke, move',reply:'Plant your outside foot hard, drive off it, and keep your hips low.'},
+         {keys:'stop, dime, brake',reply:'To stop on a dime: sink your hips, plant, then explode out the other way.'},
+         {keys:'hips, tight, mobility, stretch',reply:'Do 90/90 hip switches every day. Open hips help you cut.'}]},
+ {id:'trivia',emoji:'🧠',name:'Trivia Bot',greeting:'Trivia Bot online. Ask me a question about history.',fallback:'No answer for that one yet. Teach me!',
+  rules:[{keys:'capital, haiti',reply:'The capital of Haiti is Port-au-Prince.'},
+         {keys:'first black republic, haitian revolution, 1804',reply:'Haiti declared independence on January 1, 1804, the first Black-led republic.'},
+         {keys:'capital, french guiana, cayenne',reply:'The capital of French Guiana is Cayenne.'},
+         {keys:'doug williams, super bowl',reply:'Doug Williams led Washington to a win in Super Bowl XXII and was MVP.'}]},
+ {id:'hype',emoji:'🔥',name:'Hype Bot',greeting:'Hype Bot ready. Tell me how you feel.',fallback:'Say anything. I will hype you up anyway!',
+  rules:[{keys:'tired, sleepy, hard',reply:'Tired means you are doing the work. Take one more rep.'},
+         {keys:'scared, nervous, worried',reply:'Nerves mean you care. Breathe, trust your work, and go.'},
+         {keys:'win, won, good',reply:'That is the standard. Now do it again tomorrow.'}]},
+ {id:'study',emoji:'📚',name:'Study Buddy',greeting:'Study Buddy here. What subject?',fallback:'Not sure yet. Teach me!',
+  rules:[{keys:'math, algebra, equation',reply:'Do one step at a time and check your answer by plugging it back in.'},
+         {keys:'science, lab',reply:'Ask what changed, what stayed the same, and what you measured.'},
+         {keys:'test, quiz, exam',reply:'Quiz yourself out loud before the test and fix what you miss.'}]}
+],
+botMissions:[
+ {id:'bm1',t:'Teach 2 new rules of your own',check:'rules2'},
+ {id:'bm2',t:'Give one rule 3 or more keywords',check:'keys3'},
+ {id:'bm3',t:'Chat with your bot 8 times',check:'tests8'},
+ {id:'bm4',t:'Stump it, then teach it a new answer',check:'learned1'}
+],
+codeVisual:[
+ {id:'cv1',t:'First steps',hint:'Tap the forward arrow 3 times, then tap Run.',map:['S...G'],dir:'E'},
+ {id:'cv2',t:'Make a turn',hint:'Walk to the end, turn right, walk down, turn right again, then walk to the football.',map:['S...','###.','G...'],dir:'E'},
+ {id:'cv3',t:'Use repeat',hint:'Tap Repeat 7 times, tap forward once, then tap End repeat.',map:['S......G'],dir:'E',needRepeat:true},
+ {id:'cv4',t:'Stairs',hint:'The pattern is forward, right, forward, left. Put it inside a repeat 3 times, and it brings you to the football.',map:['S.##','#..#','##..','###G'],dir:'E'},
+ {id:'cv5',t:'Go around the wall',hint:'Go down, then across, then up. Plan it before you tap.',map:['S.#..','..#.G','..#..','.....'],dir:'E'},
+ {id:'cv6',t:'The maze',hint:'Trace the path with your finger first. Down, right, up, right, down.',map:['S#...','.#.#.','.#.#.','...#G'],dir:'E'}
+],
+codeTyped:[
+ {id:'ct1',t:'Your first line of code',goal:'Make the robot walk to the football.',hint:'Type forward(); three times, each on its own line.',map:['S...G'],dir:'E',starter:'// Type your code below\nforward();\n'},
+ {id:'ct2',t:'Loops: repeat without retyping',goal:'Walk 7 steps with a for loop.',hint:'for(let i=0;i<7;i++){ forward(); }',map:['S......G'],dir:'E',starter:'// Use a loop to walk 7 steps\n',needLoop:true},
+ {id:'ct3',t:'Turning',goal:'Walk, turn, walk.',hint:'Walk 2, call right(), then walk 2 more.',map:['S..','##.','..G'],dir:'E',starter:'// forward(); right(); left();\n'},
+ {id:'ct4',t:'While loops and sensors',goal:'Walk until you reach the goal. The corridor length is a secret.',hint:'while(!atGoal()){ forward(); }',map:['S............G'],dir:'E',starter:'// atGoal() is true when you are on the football\n',needWhile:true},
+ {id:'ct5',t:'If this, then that',goal:'Follow the winding path using wallAhead().',hint:'while(!atGoal()){ if(wallAhead()){ right(); } else { forward(); } }',map:['S...','###.','..#.','G...'],dir:'E',starter:'// wallAhead() is true when a wall is in front of you\n',needIf:true},
+ {id:'ct6',t:'Make your robot talk',goal:'Make the robot say your name, then walk to the goal.',hint:'say("Jr"); then forward(); three times.',map:['S..G'],dir:'E',starter:'// say("hello") makes the robot talk\n',needSay:true},
+ {id:'ct7',t:'Functions: your own commands',goal:'Define a function called step that walks 2 squares, then call it 3 times.',hint:'function step(){ forward(); forward(); }  step(); step(); step();',map:['S.....G'],dir:'E',starter:'// function step(){ ... }\n',needFunc:true}
+],
+codeRead:[
+ {q:'A robot starts at the top-left corner facing East. It runs: forward(); forward(); right(); forward(); Where does it end up?',a:['2 squares right and 1 square down','3 squares right','1 square up'],why:'Two steps East, turn right to face South, one step South.'},
+ {q:'What does this code do?  for(let i=0;i<4;i++){ forward(); }',a:['Walks forward 4 times','Walks forward once','Turns 4 times'],why:'The loop repeats the forward call 4 times.'},
+ {q:'What does this code do?  while(!atGoal()){ forward(); }',a:['Keeps walking until it reaches the goal','Walks exactly once','Never moves'],why:'While means keep repeating until the condition is false.'},
+ {q:'In  if(wallAhead()){ right(); } else { forward(); }  what happens when there is no wall?',a:['The robot walks forward','The robot turns right','The code crashes'],why:'The else part runs when the if is false.'}
+]
+};
