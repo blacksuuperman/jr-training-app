@@ -449,6 +449,7 @@ a.frLink{text-decoration:none;color:#fff;display:inline-flex;align-items:center;
   <div id="screen_grades" class="card screen"></div>
   <div id="screen_lockedIn" class="card screen"></div>
   <div id="screen_skills" class="card screen"></div>
+  <div id="screen_rewards" class="card screen"></div>
   <div id="screen_parent" class="card screen"></div>
 </div>
 
@@ -499,7 +500,7 @@ const DAYS_TOTAL=30;
 // must survive every future update instead of getting wiped. Any new state
 // field a future round adds gets backfilled by an explicit migration line
 // below (state.x = state.x || ...) instead of relying on a full reset.
-const BUILD_VERSION='v39-future-skills';
+const BUILD_VERSION='v40-hustle-rewards';
 const FORCE_RESET_ON_UPDATE=false;
 const baseWeight=0;
 
@@ -3630,6 +3631,7 @@ let V38LATE=false;
 const SHRINK_NEVER=['videoGames','screenTime','bedtime','nightlyGrade','weeklyPlanning'];
 function shrinkFloor(t){
  const d=t.duration||0;
+ if(t.id==='dailyGames') return Math.max(45,Math.round(d*0.35));
  if(d<=0||t.fixed||SHRINK_NEVER.indexOf(t.id)!==-1||String(t.id).indexOf('watch_')===0) return d;
  if(V38LATE && ['Academic','Correction','LifeSkills','Football IQ','Responsibility'].indexOf(t.category)!==-1) return Math.max(8,Math.round(d*0.5));
  if((t.priority||2)>=3) return Math.max(5,Math.round(d*0.5));
@@ -4125,7 +4127,7 @@ function applyRemoteApprovalResolution(doc){
 function startSyncListenerOnce(){
  if(syncListenerStarted || !syncConnected()) return;
  syncListenerStarted=true;
- try{ window.JrSync.listen(state.sync.householdId, applyRemoteApprovalResolution); }
+ try{ window.JrSync.listen(state.sync.householdId, applyRemoteApprovalResolution); try{ if(window.JrSync.listenVideos&&state.sync.role!=='approver') window.JrSync.listenVideos(state.sync.householdId, lkRemoteAdd); }catch(e2){ console.error('video listen',e2); } }
  catch(err){ console.error('JrSync listen failed',err); syncListenerStarted=false; }
 }
 // The Firebase module script below loads AFTER this classic script runs
@@ -5828,8 +5830,7 @@ function renderToday(){
   </div>
  </div>
  ${v38BeginHTML(sched)}
- ${fsChipHTML()}
- ${dayTypePickerHTML(sched.dayType)}
+ ${v40StatusHTML(sched)}
  ${hypeBannerHTML()}
  ${v32BannersHTML()}
  <div class="feedDots">${sched.tasks.map((t,i)=>`<span class="feedDot ${i===todayCardIndex?'on':''} ${t.status==='completed'?'done':''}" onclick="todayGoTo(${i})"></span>`).join('')}</div>
@@ -5953,7 +5954,7 @@ function setJustAthlete(){
  state.posMode='hybrid'; state.offPos=''; state.defPos='';
  save(); render();
 }
-const screenRenderers={today:renderToday,home:renderHome,morning:renderMorning,strength:renderStrength,touches:renderTouches,nutrition:renderNutrition,dadtalk:renderDadTalk,settings:renderSettings,filmRoom:renderFilmRoom,grades:renderGrades,lockedIn:renderLockedIn,skills:renderSkills,parent:renderParent};
+const screenRenderers={today:renderToday,home:renderHome,morning:renderMorning,strength:renderStrength,touches:renderTouches,nutrition:renderNutrition,dadtalk:renderDadTalk,settings:renderSettings,filmRoom:renderFilmRoom,grades:renderGrades,lockedIn:renderLockedIn,skills:renderSkills,rewards:renderRewards,parent:renderParent};
 // Perf note: only the screen the athlete is actually looking at gets rebuilt.
 // The other seven stay untouched until he navigates to them (they always
 // redraw fresh from state at that point, so nothing goes stale).
@@ -8932,8 +8933,7 @@ function renderParent(){
    ['lessons','📚','Daily lessons',(function(){ const p=histPlan(localDateKey()); return p?p.fig.name+' · day '+(p.di+1)+' of 5':'weekend, no lessons'; })()],
    ['extra','🚀','Extra Mile & jobs',exPendingCount()?exPendingCount()+' waiting for you':'jobs, awards, levels'],
    ['integ','🛡','Integrity',(function(){ const c=intFlags7(); const t=c.fast+c.skip+c.reopen+c.daytype+c.clock; return v34ClockBad()?'clock is off':(t+' flag'+(t===1?'':'s')+' this week'); })()],
-   ['points','⭐','Bonus points',fmtPts(pointsBalance(sched))+' points'],
-   ['rewards','🎁','Rewards shop',(state.rewards.wishes.filter(function(w){return w.status==='pending';}).length+state.rewards.claims.filter(function(c){return c.status==='open';}).length)+' waiting for you'],
+   ['v40','🏆','Rewards & points',(function(){ try{ return Math.round(ecoBalance())+' saved'+((ecoEnsure().orders.filter(function(o){return o.status==='open';}).length)?' · orders waiting':''); }catch(e){ return ''; } })()],
    ['answers','📝','Answers & training log',state.answerLog.length+' answers saved'],
    ['locked','📹','Locked In videos',state.lockedIn.videos.length+' video'+(state.lockedIn.videos.length===1?'':'s')+' on his tab'],
    ['pcterms','📋','Play-call terms',Object.keys(state.pcTerms).length?Object.keys(state.pcTerms).length+' edited':'cheat-sheet wording'],
@@ -8973,8 +8973,7 @@ function renderParent(){
  else if(parentBox==='hype') body=hypeBoxHTML();
  else if(parentBox==='supp') body=suppBoxHTML();
  else if(parentBox==='lessons') body=lessonsBoxHTML();
- else if(parentBox==='points') body=pointsBoxHTML();
- else if(parentBox==='rewards') body=rewardsBoxHTML();
+ else if(parentBox==='v40') body=ecoParentHTML();
  else if(parentBox==='answers') body=answersBoxHTML();
  else if(parentBox==='locked') body=lockedBoxHTML();
  else if(parentBox==='pcterms') body=pcTermsBoxHTML();
@@ -9100,6 +9099,10 @@ function tutSteps(){
   ,{icon:'🚀',title:'The Future Skills Lab',html:
    '<p>Every school day has a 20-minute <b>Future Skills</b> card. Monday is stocks, Tuesday is AI, Wednesday is coding, Thursday is paper trading and Friday is bots and AI games.</p>'
    +'<p>Finish the mission, submit the card, and earn Extra Mile points. Paper trading uses pretend money, and you are scored on <b>discipline</b>, not only profit. Build your own bots, write real code, and train an AI. Hungry minds build the future.</p>'}
+  ,{icon:'🏆',title:'Daily points and your bank',html:
+   '<p>New: <b>🕹️ Games</b> on Today opens four coding games: Racer, Runner, Fighter and Fort Builder. You tap or say the rules, press Run and watch your player play.</p>'
+   +'<p>Every day you can earn up to <b>100 daily points</b> for school, Footwork, hips, training, history and heritage. You need <b>90</b> to play games that day, and they start over every morning.</p>'
+   +'<p>Points over 90, extra jobs, projects and the Friday tests go in your <b>saved bank</b>. Spend it in <b>🏆 Rewards</b> on extra hours, Fortnite and PS5 credit, snacks and day-off passes. Missed points can only be collected until <b>10 AM the next day</b>.</p>'}
  ];
 }
 function tutorialOpen(i){ tutIdx=Math.max(0,Math.min(tutSteps().length-1,i||0)); tutorialRender(); }
@@ -9114,7 +9117,7 @@ function tutorialRender(){
   +'<div class="tutBtns">'+(tutIdx>0?'<button class="tutBack" onclick="tutorialOpen('+(tutIdx-1)+')">Back</button>':'<span></span>')
   +(tutIdx<n-1?'<button class="gold" onclick="tutorialOpen('+(tutIdx+1)+')">Next</button>':'<button class="green" onclick="tutorialClose()">Got it</button>')+'</div></div></div>';
 }
-const TUT_VER=39, TUT_NEW_FROM=24; // v26 added steps 7+, v28 added the vitamin/flexible-day step
+const TUT_VER=40, TUT_NEW_FROM=25; // v26 added steps 7+, v28 added the vitamin/flexible-day step
 function tutorialClose(){ tutIdx=-1; tutorialRender(); if(!state.tutorialSeen||state.tutorialVer<TUT_VER){ state.tutorialSeen=true; state.tutorialVer=TUT_VER; save(); } }
 function tutorialMaybeAuto(){
  if(tutIdx>=0||!appEntered||!state.onboarded) return;
@@ -10725,6 +10728,7 @@ function lockedBoxHTML(){
   +'<h3>One video at a time</h3><p class="small">Upload it as Unlisted, tap <b>Share → Copy link</b>, and paste it below with a title.</p>'
   +'<h3>Google Drive</h3><p class="small">Upload to Drive, tap the three dots → <b>Share</b> → General access: <b>Anyone with the link</b> → Copy link. A Drive FOLDER link works too and keeps updating.</p>'
   +'<p class="tiny">Unlisted = not searchable, but anyone with the link can watch. Videos must allow embedding (YouTube’s default).</p></div></details>'
+  +'<button class="gold full" style="margin-top:10px" onclick="lkPaste()">📋 Paste a link from my phone (adds it right away)</button><p class="tiny">Copy a YouTube or Drive link on your phone, tap this button. On your own phone, the Parent page can also send a video to Jr from anywhere.</p>'
   +'<div class="inner" style="margin-top:10px"><input type="text" id="lkTitle" maxlength="90" placeholder="Title (for example: Week 5 film — outside zone)"><input type="url" id="lkUrl" placeholder="Paste the link (https://…)" style="margin-top:6px"><input type="text" id="lkNote" maxlength="200" placeholder="Note for Jr (optional): what to watch for" style="margin-top:6px"><button class="gold full" style="margin-top:8px" onclick="lkAdd()">Add to Locked In</button></div>'
   +'<div class="label" style="margin-top:12px">On his Locked In tab ('+list.length+')</div>';
  h+=list.length?list.map(function(v,i){
@@ -11070,7 +11074,7 @@ function extraBoxHTML(){
  if(mine.length) h+=mine.map(function(j){ return '<div class="exRow row" style="justify-content:space-between;align-items:center"><div><b>'+escapeHTML(j.name)+'</b><div class="tiny">'+j.pts+' pts · '+(j.status==='claimed'?'you took this one':'waiting for Dad to check')+'</div></div>'+(j.status==='claimed'?'<button class="green" onclick="exJobSet(\''+j.id+'\',\'submitted\')">I finished it</button>':'<span class="tiny">Checking…</span>')+'</div>'; }).join('');
  h+=open.length?open.map(function(j){ return '<div class="exRow row" style="justify-content:space-between;align-items:center"><div><b>'+escapeHTML(j.name)+'</b><div class="tiny">'+j.pts+' points'+(j.note?' · '+escapeHTML(j.note):'')+'</div></div><button class="gold" onclick="exJobSet(\''+j.id+'\',\'claimed\')">Take it</button></div>'; }).join(''):(mine.length?'':'<p class="small">No jobs posted right now. Ask Dad, or do something extra and claim it below.</p>');
  // claim something
- h+='<div class="label" style="margin-top:12px">Did something extra?</div><p class="tiny">Things nobody asked you to do. Pick a lane, tell Dad, and he decides the points.</p><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">'+exLaneChips(exClaimLane,'exSetClaimLane')+'</div><div class="row" style="gap:6px"><input type="text" id="exClaimText" maxlength="100" placeholder="What did you do?" style="flex:1"><button class="gold" onclick="exClaim()">Tell Dad</button></div>'
+ h+='<div class="label" style="margin-top:12px">Did something extra?</div><p class="tiny">Things nobody asked you to do. Pick a lane, tell Dad, and he decides the points.</p><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">'+exLaneChips(exClaimLane,'exSetClaimLane')+'</div><div class="row" style="gap:6px"><input type="text" id="exClaimText" maxlength="100" placeholder="What did you do?" style="flex:1"><button type="button" class="v40Mic" onclick="v40MicInto(\'exClaimText\',this)">🎤 Talk</button><button class="gold" onclick="exClaim()">Tell Dad</button></div>'
   +'<p class="tiny" style="margin-top:4px">Up to '+X.cap+' extra points per day.</p>';
  const mineA=X.awards.filter(function(a){return a.src!=='stretch';}).slice(0,6);
  if(mineA.length) h+='<div class="label" style="margin-top:10px">Recent</div>'+mineA.map(function(a){ return '<div class="checkItem"><span class="small">'+escapeHTML(a.name)+'</span><span class="tiny">'+(a.status==='approved'?'+'+fmtPts(a.pts)+' ✅':(a.status==='declined'?'not approved':'waiting'))+'</span></div>'; }).join('');
@@ -11982,8 +11986,10 @@ function v35GameStatus(key,d){
  const flags=state.audit.filter(function(a){return a.day===key&&a.t!=='skills'&&['fast','skip','reopen','daytype','clock'].indexOf(a.k)!==-1;}).length;
  out.checks.push({id:'integ',label:'No skipped, reopened or rushed cards',ok:flags===0,detail:flags===0?'clean':flags+' flag'+(flags===1?'':'s')+' today'});
  if(D.revoked[key]) out.checks.push({id:'rev',label:'Parent decision',ok:false,detail:'not approved today'});
- out.earned=out.checks.length>0&&out.checks.every(function(c){return c.ok;});
- out.minutes=out.earned?D.minutes+(flawless?D.bonus:0):0;
+ const E40=ecoEnsure(); const dp=ecoDP(out,ids,key);
+ out.points=dp.points; out.pointItems=dp.items; out.penalty=dp.penalty; out.target=E40.target; out.pass=E40.passes[key]||null;
+ out.earned=out.checks.length>0&&dp.points>=E40.target&&!D.revoked[key];
+ out.minutes=out.earned?E40.weekdayMin+(flawless?D.bonus:0)+bonusGameMinutes(key):0;
  out.flawless=flawless;
  return out;
 }
@@ -12001,7 +12007,7 @@ function v35DailyGameInsert(type,L,d){
   dgEnsure(); if(!state.dailyGames.on) return L;
   const key=localDateKey(d); if(key!==localDateKey()) return L; // only today shows the live block
   const S=v35GameStatus(key,d); if(!S.earned||S.minutes<=0) return L;
-  const t=task('dailyGames','Video Game Time (Earned Today)','Recovery','6:00',S.minutes,{priority:2,instructions:['Earned: '+S.minutes+' minutes, because everything was done at '+state.dailyGames.minPct+'% or better.','Ask Dad to unlock the PlayStation or your phone for '+S.minutes+' minutes. Game time ends on time.']});
+  const t=task('dailyGames','Video Game Time (Earned Today)','Recovery','6:00',S.minutes,{priority:2,instructions:['Earned: '+v40HM(S.minutes)+', because you reached '+S.points+' daily points (needed '+S.target+').'+(bonusGameMinutes(key)?' That includes '+v40HM(bonusGameMinutes(key))+' you bought.':''),'Ask Dad to unlock the PlayStation or your phone for '+v40HM(S.minutes)+'. Game time ends on time.']});
   let i=L.findIndex(function(x){return x.id==='screenTime';});
   if(i<0) i=L.findIndex(function(x){return x.id==='nightRoutine';}); if(i<0) return L;
   L.splice(i+1,0,t); return L;
@@ -12759,7 +12765,7 @@ function v38BeginTap(){
  const at=Math.round(nowMinutes()), planned=v38Planned();
  V.begin[key]={at:at,planned:planned,ts:Date.now()};
  const late=planned!=null?Math.max(0,at-planned):0;
- auditLog('begin',null,'Began the day at '+v38Clk(at)+(planned!=null?' (planned '+v38Clk(planned)+(late>V.grace?', '+late+' min late':'')+')':''));
+ auditLog('begin',null,'Began the day at '+v38Clk(at)+(planned!=null?' (planned '+v38Clk(planned)+(late>V.grace?', '+v40HM(late)+' late':'')+')':''));
  save(); render();
 }
 function v38BeginUndo(){
@@ -12773,7 +12779,7 @@ function v38BeginHTML(sched){
  if(b){
   const late=b.planned!=null?Math.max(0,b.at-b.planned):0;
   const bits=[];
-  if(late>V.grace) bits.push(late+' min after the planned '+v38Clk(b.planned));
+  if(late>V.grace) bits.push(v40HM(late)+' after the planned '+v38Clk(b.planned));
   if(b.shrunk) bits.push(b.shrunk+' block'+(b.shrunk===1?'':'s')+' shortened');
   if(b.cutNames&&b.cutNames.length) bits.push('cut for time: '+b.cutNames.join(', '));
   if(!bits.length) bits.push('right on schedule');
@@ -12785,14 +12791,14 @@ function v38BeginHTML(sched){
  const planned=v38Planned(), now=Math.round(nowMinutes());
  const late=planned!=null?now-planned:0;
  return '<div class="v38Begin"><div class="v38BT">☀️ Good morning</div>'
-  +'<div class="v38BS">Tap <b>Begin</b> when you are up and ready. Your whole day starts from that moment'+(late>V.grace?'. You are '+late+' minutes past the planned '+v38Clk(planned)+', so some blocks will be shorter and a few may move or be cut. Dad sees your Begin time':'')+'.</div>'
+  +'<div class="v38BS">Tap <b>Begin</b> when you are up and ready. Your whole day starts from that moment'+(late>V.grace?'. You are '+v40HM(late)+' past the planned '+v38Clk(planned)+', so some blocks will be shorter and a few may move or be cut. Dad sees your Begin time':'')+'.</div>'
   +'<button class="gold full" onclick="v38BeginTap()">▶ Begin my day · '+v38Clk(now)+'</button></div>';
 }
 function v38BoxHTML(){
  const V=v38State();
  const keys=Object.keys(V.begin).sort().reverse().slice(0,14);
  const rows=keys.map(function(k){ const b=V.begin[k], late=b.planned!=null?Math.max(0,b.at-b.planned):0;
-  return '<div class="exRow"><b>'+k+'</b><div class="tiny">Began '+v38Clk(b.at)+(b.planned!=null?' · planned '+v38Clk(b.planned):'')+(late>V.grace?' · <span class="intFlag">'+late+' min late</span>':' · on time')+(b.shrunk?' · '+b.shrunk+' shortened':'')+((b.cutNames&&b.cutNames.length)?' · cut: '+escapeHTML(b.cutNames.join(', ')):'')+'</div></div>'; }).join('');
+  return '<div class="exRow"><b>'+k+'</b><div class="tiny">Began '+v38Clk(b.at)+(b.planned!=null?' · planned '+v38Clk(b.planned):'')+(late>V.grace?' · <span class="intFlag">'+v40HM(late)+' late</span>':' · on time')+(b.shrunk?' · '+b.shrunk+' shortened':'')+((b.cutNames&&b.cutNames.length)?' · cut: '+escapeHTML(b.cutNames.join(', ')):'')+'</div></div>'; }).join('');
  return '<p class="small">Jr taps Begin on the Today screen when he wakes up. The day then starts from that moment: blocks get shorter to fit, the least important ones move later, and anything that never fits is cut. You see the time he began and what was cut here.</p>'
   +'<button class="full '+(V.beginOn!==false?'green':'')+'" onclick="v38State().beginOn=!(v38State().beginOn!==false);save();render()">'+(V.beginOn!==false?'Begin Day is ON, tap to turn off':'Begin Day is OFF, tap to turn on')+'</button>'
   +'<div class="exRow" style="margin-top:8px"><b>Late grace (minutes)</b><div class="tiny">A Begin later than this after the planned wake time is marked late for you.</div><input type="number" inputmode="numeric" style="width:90px;margin-top:4px" value="'+V.grace+'" onchange="v38State().grace=Math.max(0,Math.min(180,Number(this.value)||0));save();render()"></div>'
@@ -13164,7 +13170,7 @@ function fsBadges(){
  const S=fsEnsure(), D=fsD(); const best=S.rounds.reduce(function(m,r){return Math.max(m,r.score||0);},0);
  return [
   ['🥇','First lesson',Object.keys(S.done).length>=1],['📈','Chart reader',fsCount(D.stocks.slice(0,5))>=5],['🛡️','Risk manager',fsIsDone('st8')],['🤖','AI literate',fsCount(D.ai)>=4],
-  ['🧩','Code starter',D.codeVisual.some(function(l){return S.code[l.id];})],['⌨️','Typist',!!S.code.ct1],['🛠️','Bot builder',Object.keys(S.botDone).length>=1],['🎯','Disciplined (90+)',best>=90],['🔥','5-day streak',fsStreak()>=5]
+  ['🧩','Code starter',D.codeVisual.some(function(l){return S.code[l.id];})],['⌨️','Typist',!!S.code.ct1],['🏎️','Racer (beat lvl 1)',(S.arc&&S.arc.stars&&S.arc.stars.racer&&S.arc.stars.racer[0]>0)],['🏈','Runner (score)',(S.arc&&S.arc.stars&&S.arc.stars.runner&&S.arc.stars.runner[0]>0)],['🥊','Fighter (KO)',(S.arc&&S.arc.stars&&S.arc.stars.fighter&&S.arc.stars.fighter[0]>0)],['🧱','Builder (flag)',(S.arc&&S.arc.stars&&S.arc.stars.fort&&S.arc.stars.fort[0]>0)],['🎯','Disciplined (90+)',best>=90],['🔥','5-day streak',fsStreak()>=5]
  ];
 }
 /* ---------- Today card + chip ---------- */
@@ -13228,12 +13234,9 @@ function renderSkills(){
    case 'quiz': h+=fsQuizHTML(); break;
    case 'trade': h+=fsTradeHTML(); break;
    case 'tradeRes': h+=fsTradeResHTML(); break;
-   case 'bots': h+=fsBotsHTML(); break;
-   case 'bot': h+=fsBotHTML(); break;
-   case 'games': h+=fsGamesHTML(); break;
+   case 'arcade': h+=arcHubHTML(); break;
+   case 'agame': h+=arcGameHTML(); break;
    case 'qlearn': h+=fsQLHTML(); break;
-   case 'spotter': h+=fsSpHTML(); break;
-   case 'beat': h+=fsBeatHTML(); break;
    case 'code': h+=fsCodeHubHTML(); break;
    case 'codeVis': h+=fsCodeVisHTML(); break;
    case 'codeTyp': h+=fsCodeTypHTML(); break;
@@ -13253,9 +13256,9 @@ function fsHubHTML(){
   +'<button class="fsTile" onclick="FSV.track=\'stocks\';FSV.view=\'tlist\';renderSkills()"><b>📈 Stocks 101</b><span class="tiny">'+fsCount(D.stocks)+' of '+D.stocks.length+' lessons</span></button>'
   +'<button class="fsTile" onclick="FSV.view=\'trade\';renderSkills()"><b>📊 Paper Trading</b><span class="tiny">'+S.rounds.length+' rounds played</span></button>'
   +'<button class="fsTile" onclick="FSV.track=\'ai\';FSV.view=\'tlist\';renderSkills()"><b>🧠 AI Brain</b><span class="tiny">'+fsCount(D.ai)+' of '+D.ai.length+' lessons</span></button>'
-  +'<button class="fsTile" onclick="FSV.view=\'bots\';renderSkills()"><b>🛠️ Bot Builder</b><span class="tiny">'+S.bots.length+' bot'+(S.bots.length===1?'':'s')+' built</span></button>'
+  +'<button class="fsTile" onclick="FSV.view=\'arcade\';renderSkills()"><b>🕹️ Code Games</b><span class="tiny">Racer, Runner, Fighter, Fort · '+arcStarsTotal()+'/36 ⭐</span></button>'
   +'<button class="fsTile" onclick="FSV.view=\'code\';renderSkills()"><b>🧩 Code Lab</b><span class="tiny">'+Object.keys(S.code).length+' of '+(D.codeVisual.length+D.codeTyped.length)+' puzzles</span></button>'
-  +'<button class="fsTile" onclick="FSV.view=\'games\';renderSkills()"><b>🎮 AI Games</b><span class="tiny">Train it. Beat it.</span></button></div>';
+  +'<button class="fsTile" onclick="FSV.view=\'qlearn\';fsQLNew();renderSkills()"><b>🤖 Teach the Robot</b><span class="tiny">Reward it until it learns</span></button></div>';
  h+='<div class="label">🏅 Badges</div><div class="fsChips">'+fsBadges().map(function(b){ return '<span class="fsChip'+(b[2]?' lit':'')+'" style="'+(b[2]?'':'opacity:.45')+'">'+b[0]+' '+b[1]+'</span>'; }).join('')+'</div>';
  h+='<p class="tiny" style="margin-top:10px">'+fsEsc(D.disclaimer)+'</p>';
  return h;
@@ -13281,7 +13284,7 @@ function fsLessonHTML(){
 function v39BoxHTML(){
  const S=fsEnsure(), D=fsD(); const last=S.rounds.slice(0,5).map(function(r){ return '<div class="exRow"><b>'+fsEsc(r.date)+'</b> · discipline '+r.score+' · '+(r.pl>=0?'+':'')+'$'+Math.round(r.pl)+' · '+r.trades+' trade'+(r.trades===1?'':'s')+'</div>'; }).join('')||'<p class="tiny">No paper trading rounds yet.</p>';
  const done=Object.keys(S.done).map(function(k){ const L=fsLessonById(k); return L?'<div class="tiny">'+fsEsc(L.title)+': '+S.done[k].score+'/'+S.done[k].total+'</div>':''; }).join('')||'<p class="tiny">No lessons passed yet.</p>';
- return '<p class="small">A daily 20-minute card on school and trainer days. Mon: stocks lesson. Tue: AI lesson. Wed: coding. Thu: paper trading. Fri: bots and AI games. It earns Extra Mile points, never lowers his grade, and is the first card cut when the day is tight.</p>'
+ return '<p class="small">A daily 20-minute card on school and trainer days. Mon: stocks lesson. Tue: AI lesson. Wed: a Code Game. Thu: paper trading. Fri: a Code Game or Teach the Robot. It earns Extra Mile points, never lowers his grade, and is the first card cut when the day is tight.</p>'
   +'<button class="full '+(S.on?'green':'')+'" onclick="state.skills.on=!state.skills.on;save();render()">'+(S.on?'Future Skills is ON, tap to turn off':'Future Skills is OFF, tap to turn on')+'</button>'
   +'<div class="grid3" style="margin-top:10px"><div><div class="tiny">Points for the card</div><input type="number" min="0" max="50" value="'+S.ptsDay+'" onchange="state.skills.ptsDay=Math.max(0,Math.min(50,Number(this.value)||0));save()"></div><div><div class="tiny">Minutes per day</div><input type="number" min="10" max="30" value="'+S.mins+'" onchange="state.skills.mins=Math.max(10,Math.min(30,Number(this.value)||20));save()"></div><div><div class="tiny">Daily cap</div><input type="number" min="0" max="100" value="'+S.capDay+'" onchange="state.skills.capDay=Math.max(0,Math.min(100,Number(this.value)||0));save()"></div></div>'
   +'<div class="label" style="margin-top:12px">Level</div><p class="small">'+fsLevel().cur.n+' · '+S.xp+' XP · '+fsStreak()+'-day streak · '+fsCount(D.stocks)+'/'+D.stocks.length+' stock lessons · '+fsCount(D.ai)+'/'+D.ai.length+' AI lessons · '+Object.keys(S.code).length+' coding puzzles · '+S.bots.length+' bots</p>'
@@ -13778,6 +13781,699 @@ function fsCodeTypHTML(){
 function fsCodeReset(){ const C=FSV.cl, L=fsLevelById(C.id); C.code=L.starter||''; C.res=null; renderSkills(); }
 
 
+/* =====================================================================
+   V40 REWARDS: daily points (reset every day), a saved bank, a shop,
+   weekend and extra game hours, project passes, point badges.
+   ===================================================================== */
+function v40HM(min){ min=Math.max(0,Math.round(Number(min)||0)); const h=Math.floor(min/60), m=min%60; if(!h) return m+' min'; if(!m) return h+(h===1?' hour':' hours'); return h+' hr '+m+' min'; }
+const ECO_TIERS=[[50,'🥉','Bronze'],[150,'🥈','Silver'],[300,'🥇','Gold'],[600,'💎','Platinum'],[1000,'👑','Diamond']];
+function ecoDefaultShop(){ return [
+ {id:'chips',cat:'snack',icon:'🥔',name:'A bag of his favorite chips',cost:40},
+ {id:'candy',cat:'snack',icon:'🍬',name:'Candy of his choice',cost:50},
+ {id:'drink',cat:'snack',icon:'🥤',name:'A drink of his choice',cost:30},
+ {id:'dish',cat:'pass',icon:'🍽️',name:'No-dishes day',cost:150},
+ {id:'clean',cat:'pass',icon:'🧹',name:'No-chores day (no cleaning at all)',cost:300}
+]; }
+function ecoEnsure(){
+ if(!state.eco||typeof state.eco!=='object') state.eco={};
+ const E=state.eco, D={on:true,target:90,weekdayMin:120,weekendMin:180,weekendPct:85,hourCost:40,maxExtraHr:6,giftPer10:300,deadlineHour:10};
+ Object.keys(D).forEach(function(k){ if(typeof E[k]!==typeof D[k]||(typeof D[k]==='number'&&isNaN(E[k]))) E[k]=D[k]; });
+ ['settled','hours','passes'].forEach(function(k){ if(!E[k]||typeof E[k]!=='object'||Array.isArray(E[k])) E[k]={}; });
+ ['orders','adj','archive'].forEach(function(k){ if(!Array.isArray(E[k])) E[k]=[]; });
+ if(!Array.isArray(E.shop)) E.shop=ecoDefaultShop();
+ if(!E.wiped){ E.wiped=true; ecoWipe(true); }
+ try{ dgEnsure(); const G=state.dailyGames; if(!G.v40){ G.v40=true; if(G.minutes===45) G.minutes=120; } }catch(e){}
+ return E;
+}
+/* One-time clean slate. Old numbers are kept in an archive, never deleted. */
+function ecoWipe(auto){
+ const E=state.eco, P=state.points, X=state.extra||{};
+ try{ E.archive.push({at:Date.now(),auto:!!auto,legacyBalance:Math.round(pointsBalance(null)||0),awards:(X.awards||[]).length,vouchers:(P.vouchers||[]).length,claims:((state.rewards||{}).claims||[]).length}); }catch(e){ E.archive.push({at:Date.now(),auto:!!auto}); }
+ X.archive=(X.archive||[]).concat(X.awards||[]); X.awards=[]; state.extra=X;
+ P.start=localDateKey(); P.archiveB=Object.assign({},P.banked); P.banked={}; P.adj=[]; P.vouchers=[];
+ if(state.rewards) state.rewards.claims=[];
+ E.settled={}; E.orders=[]; E.adj=[]; E.hours={}; E.passes={}; E.since=Date.now(); save();
+}
+function ecoDeadlineMs(key){ const d=keyToLocalDate(key); d.setDate(d.getDate()+1); d.setHours(ecoEnsure().deadlineHour,0,0,0); return d.getTime(); }
+function ecoLocked(key){ return Date.now()>=ecoDeadlineMs(key); }
+/* ---- daily points (0 to 100, reset every day) ---- */
+const ECO_W={movement:20,mobility:8,fastMath:5,math:8,writing:6,science:8,reading:6,history:8,training:12,trainer:12,gym:12,heritage:6,fridayReview:8};
+function ecoDP(out,ids,key){
+ const D=state.dailyGames; let got=0,tot=0; const items=[];
+ out.checks.forEach(function(c){
+  if(ids.indexOf(c.id)>=0){ const w=ECO_W[c.id]||6; let p=c.ok?w:0; const sub=out.checks.find(function(x){return x.id===c.id+'_s';}); if(c.ok&&sub&&!sub.ok) p=w*0.5; got+=p; tot+=w; items.push({label:c.label,p:Math.round(p*10)/10,w:w,ok:p>=w}); }
+ });
+ out.checks.forEach(function(c){ if(/^(h_q|g_q|fr_h|fr_g)$/.test(c.id)){ const w=4; const p=c.ok?w:0; got+=p; tot+=w; items.push({label:c.label,p:p,w:w,ok:c.ok}); } });
+ let pts=tot?100*got/tot:0;
+ const flags=state.audit.filter(function(a){return a.day===key&&a.t!=='skills'&&['fast','skip','reopen','daytype','clock'].indexOf(a.k)!==-1;}).length;
+ const pen=Math.min(45,flags*15); pts-=pen; if(D.revoked&&D.revoked[key]) pts=0;
+ return {points:Math.max(0,Math.min(100,Math.round(pts))),items:items,flags:flags,penalty:pen};
+}
+/* ---- settle finished days (overflow above the target goes to the bank) ---- */
+function ecoSettle(){
+ const E=ecoEnsure(); const today=localDateKey(); const sinceKey=localDateKey(new Date(E.since||Date.now()));
+ for(let i=1;i<=14;i++){ const k=dkAgo(i); if(k<sinceKey) break; if(E.settled[k]) continue; if(!ecoLocked(k)) continue;
+  let rec={pts:0,over:0,met:false,na:true};
+  try{ const S=v35GameStatus(k); if(S.applies){ rec={pts:S.points,over:S.points>=E.target?S.points-E.target:0,met:!!S.earned}; } }catch(e){}
+  E.settled[k]=rec;
+ }
+ const ks=Object.keys(E.settled).sort(); if(ks.length>90) ks.slice(0,ks.length-70).forEach(function(k){ delete E.settled[k]; });
+}
+function ecoEarned(){
+ const E=ecoEnsure(); ecoSettle();
+ const extras=(state.extra&&state.extra.awards||[]).filter(function(a){return a.status==='approved';}).reduce(function(s,a){return s+(Number(a.pts)||0);},0);
+ const over=Object.keys(E.settled).reduce(function(s,k){return s+(E.settled[k].over||0);},0);
+ const adj=E.adj.reduce(function(s,a){return s+(Number(a.pts)||0);},0);
+ return {extras:extras,overflow:over,adj:adj,total:extras+over+adj};
+}
+function ecoSpent(){ const E=ecoEnsure(); return E.orders.reduce(function(s,o){return s+(o.status==='void'?0:(Number(o.cost)||0));},0); }
+function ecoBalance(){ return Math.max(0,ecoEarned().total-ecoSpent()); }
+function ecoTier(){ const t=ecoEarned().total; let cur=null,nxt=ECO_TIERS[0]; ECO_TIERS.forEach(function(x,i){ if(t>=x[0]){ cur=x; nxt=ECO_TIERS[i+1]||null; } }); return {cur:cur,nxt:nxt,total:t}; }
+/* the old points system now reads from the new bank */
+function pointsEarned(){ return ecoEarned().overflow; }
+function pointsBalance(){ return ecoBalance(); }
+function ptsBoxHTML(){ const T=ecoTier(); return '<div class="v40Item"><div><b>🏆 '+Math.round(ecoBalance())+' saved points</b><div class="tiny">'+(T.cur?T.cur[1]+' '+T.cur[2]+' hustler':'Earn extras to start your badges')+'</div></div><button class="gold" onclick="showScreen(\'rewards\')">Open Rewards</button></div>'; }
+/* ---- game minutes ---- */
+function ecoWeekendEligible(d){ const E=ecoEnsure(); try{ const keys=weekGradeKeys(d); const st=evoRangeStats(keys); return {pct:st.pct,ok:st.pct!=null&&st.pct>=E.weekendPct}; }catch(e){ return {pct:null,ok:false}; } }
+function weekendGameMinutes(d){ const E=ecoEnsure(); return ecoWeekendEligible(d||new Date()).ok?E.weekendMin:0; }
+function bonusGameMinutes(key){ const E=ecoEnsure(); return Math.min(E.maxExtraHr,E.hours[key]||0)*60; }
+function ecoExtraMin(key){ return bonusGameMinutes(key); }
+function videoGamesTask(d){
+ const key=localDateKey(d), earned=weekendGameMinutes(d), bonus=bonusGameMinutes(key), E=ecoEnsure();
+ const m=earned+bonus; if(m<=0) return null;
+ const nm=bonus?(earned?'Video Game Time (Free + Bought Hours)':'Video Game Time (Bought Hours)'):'Video Game Time (Earned)';
+ const ins=[earned?'Free weekend time, because the week was at '+E.weekendPct+'% or better.':'Bought with saved points.'];
+ if(bonus) ins.push('Extra hours you bought: '+v40HM(bonus)+'.');
+ if(E.passes[key]) ins.push('🌙 '+E.passes[key].name+': Dad gave you an all-night pass.');
+ let s=null; try{ s=gameStartMin(key,m); }catch(e){ s=null; }
+ if(s!=null) return task('videoGames',nm,'Recovery',minToHHMM(s),m,{priority:2,fixed:true,chosenBlock:true,completionType:'games',instructions:ins.concat(['Your game block: '+clock12(minToHHMM(s))+' to '+clock12(minToHHMM(s+m))+'. It ends by midnight.'])});
+ return task('videoGames',nm,'Recovery','6:00',m,{priority:2,completionType:'games',instructions:ins});
+}
+function gamesTaskHTML(t){
+ const m=t.duration, E=ecoEnsure(), key=localDateKey(); let ctl;
+ const pick=((t.chosenBlock&&t.entry&&t.entry.status!=='inProgress')?'<button class="chip full" style="margin-top:8px" onclick="blockOpen(\''+key+'\')">🕒 Change my game time</button>':(t.chosenBlock?'':'<button class="gold full" style="margin-top:8px" onclick="blockOpen(\''+key+'\')">🕒 Pick my game block</button>'));
+ if(t.status==='completed') ctl='<div class="coachBubble" style="margin-top:8px"><strong>Game time done ✅</strong></div><button class="orange full" style="margin-top:6px" onclick="reopenScheduleTask(\''+t.id+'\')">Reopen</button>';
+ else ctl='<button class="gold full" style="margin-top:8px" onclick="startTimer('+(m*60)+',\'Video games\',\'Earned game time\',null)">▶ Start the '+v40HM(m)+' game timer</button><button class="green full" style="margin-top:8px" onclick="quickComplete(\''+t.id+'\')">Done playing</button>'+pick;
+ const st=t.chosenBlock?' Your block: <b>'+clock12(minToHHMM(t.schedStart!=null?t.schedStart:parseClock(t.start)))+' to '+clock12(minToHHMM((t.schedStart!=null?t.schedStart:parseClock(t.start))+m))+'</b>.':'';
+ return '<div class="inner"><h3>🎮 Video Game Time</h3><p class="small">'+v40HM(m)+' today.'+st+' More hours cost saved points in 🏆 Rewards.</p><p class="tiny">When the timer ends, the game goes off. Games only. Screen time for TV is separate.</p></div>'+ctl;
+}
+/* ---- shop and purchases ---- */
+function ecoGiftItems(){ const E=ecoEnsure(); return [10,20,30,50].map(function(d){ return {id:'gift'+d,cat:'gift',icon:'🎮',name:'Fortnite / PS5 credit $'+d,cost:Math.round(E.giftPer10*d/10),gift:true}; }); }
+function ecoItems(){ return ecoGiftItems().concat(ecoEnsure().shop); }
+function ecoBuy(id){
+ const E=ecoEnsure(), it=ecoItems().find(function(x){return x.id===id;}); if(!it) return;
+ if(ecoBalance()<it.cost){ FSV.msg='You need '+it.cost+' points. You have '+Math.round(ecoBalance())+'. Keep hustling.'; renderRewards(); return; }
+ if(!confirm('Spend '+it.cost+' points on: '+it.name+'?')) return;
+ if(!v34Guard('approve this purchase')) return;
+ E.orders.unshift({id:'o'+Date.now().toString(36),at:Date.now(),item:it.id,name:it.name,cost:it.cost,status:'open'}); save();
+ FSV.msg='✅ Bought: '+it.name+'. Show this to Dad so he can hand it over.'; renderRewards();
+}
+function ecoBuyHours(key,n){
+ const E=ecoEnsure(); const have=E.hours[key]||0; n=Math.max(1,Math.min(E.maxExtraHr-have,n)); if(n<1){ FSV.msg='You already have the most extra hours for that day ('+E.maxExtraHr+').'; renderRewards(); return; }
+ const cost=n*E.hourCost; if(ecoBalance()<cost){ FSV.msg='That costs '+cost+' points. You have '+Math.round(ecoBalance())+'.'; renderRewards(); return; }
+ if(!confirm('Spend '+cost+' points for '+n+' extra hour'+(n===1?'':'s')+' on '+dkLabel(key)+'?')) return;
+ if(!v34Guard('approve extra hours')) return;
+ E.hours[key]=have+n; E.orders.unshift({id:'o'+Date.now().toString(36),at:Date.now(),item:'hours',name:n+' extra game/phone hour'+(n===1?'':'s')+' on '+dkLabel(key),cost:cost,status:'done'}); save();
+ FSV.msg='✅ '+n+' extra hour'+(n===1?'':'s')+' added to '+dkLabel(key)+'.'; render();
+}
+function ecoVoid(id){ if(!v34Guard('refund this')) return; const o=ecoEnsure().orders.find(function(x){return x.id===id;}); if(o){ o.status='void'; if(o.item==='hours'){ /* hours are refunded by editing the date in Parent */ } save(); render(); } }
+function ecoDone(id){ const o=ecoEnsure().orders.find(function(x){return x.id===id;}); if(o){ o.status='done'; save(); render(); } }
+/* ---- Jr's Rewards screen ---- */
+function ecoWeekendDays(){ const out=[]; for(let i=0;i<8&&out.length<4;i++){ const d=new Date(); d.setDate(d.getDate()+i); out.push(localDateKey(d)); } return out; }
+function ecoDayHours(key){
+ const E=ecoEnsure(); const d=keyToLocalDate(key), wk=d.getDay()===0||d.getDay()===6; let free=0,note='';
+ if(wk){ const w=ecoWeekendEligible(d); free=w.ok?E.weekendMin:0; note=w.ok?'week at '+Math.round(w.pct)+'%':(w.pct==null?'week not scored yet':'week at '+Math.round(w.pct)+'%, needs '+E.weekendPct+'%'); }
+ else { try{ const S=v35GameStatus(key,d); free=S.applies&&S.earned?E.weekdayMin:0; note=S.applies?(S.earned?'daily points met':(key===localDateKey()?'daily points '+S.points+' of '+E.target:'not earned')):''; }catch(e){} }
+ return {free:free,bought:(E.hours[key]||0)*60,note:note,wk:wk};
+}
+function ecoJrHTML(compact){
+ const E=ecoEnsure(), bal=Math.round(ecoBalance()), T=ecoTier(), earned=ecoEarned(), msg=FSV&&FSV.msg;
+ let h='';
+ if(msg) h+='<div class="fsToast">'+fsEsc(msg)+'</div>';
+ h+='<div class="fsHero"><div class="tiny">Saved points</div><h2 style="font-size:38px;margin:0">'+bal+'</h2><div class="small">'+(T.cur?T.cur[1]+' '+T.cur[2]+' hustler':'No badge yet')+(T.nxt?' · '+(T.nxt[0]-T.total)+' more to '+T.nxt[1]+' '+T.nxt[2]:' · top badge')+'</div>'
+  +'<div class="tiny" style="margin-top:4px">Earned so far: extras '+Math.round(earned.extras)+' · saved from daily points '+Math.round(earned.overflow)+(earned.adj?' · from Dad '+Math.round(earned.adj):'')+'</div></div>';
+ h+='<details class="v40Det" open><summary>📘 How points work <button class="fsRead" onclick="event.preventDefault();v38Say(ecoHowText(),\'eco-how\')">🔊 Read it to me</button></summary>'+ecoHowHTML()+'</details>';
+ h+='<details class="v40Det"><summary>🎮 Game and phone hours</summary>'+ecoHoursHTML()+'</details>';
+ const cats=[['gift','🎮 Fortnite and PS5 credit'],['snack','🍿 Snacks'],['pass','🧹 Day-off passes']];
+ const items=ecoItems();
+ cats.forEach(function(c){ const L=items.filter(function(x){return x.cat===c[0];}); if(!L.length) return; h+='<details class="v40Det"'+(c[0]==='gift'?' open':'')+'><summary>'+c[1]+'</summary>'+L.map(function(it){ const can=bal>=it.cost; return '<div class="v40Item"><div><b>'+it.icon+' '+fsEsc(it.name)+'</b><div class="tiny">'+it.cost+' points'+(can?'':' · need '+(it.cost-bal)+' more')+'</div></div><button class="'+(can?'gold':'')+'" '+(can?'':'disabled')+' onclick="ecoBuy(\''+it.id+'\')">Buy</button></div>'; }).join('')+'</details>'; });
+ const pass=E.passes[localDateKey()]; if(pass) h+='<div class="fsToast">🌙 All-night pass tonight: '+fsEsc(pass.name)+'. Great work.</div>';
+ const open=E.orders.filter(function(o){return o.status==='open';});
+ if(open.length) h+='<details class="v40Det" open><summary>📦 Waiting for Dad to hand over ('+open.length+')</summary>'+open.map(function(o){ return '<div class="exRow">'+fsEsc(o.name)+' <span class="tiny">('+o.cost+' pts)</span></div>'; }).join('')+'</details>';
+ h+='<details class="v40Det"><summary>🏅 Hustle badges</summary><div class="fsChips">'+ECO_TIERS.map(function(t){ const on=T.total>=t[0]; return '<span class="fsChip'+(on?' lit':'')+'" style="'+(on?'':'opacity:.45')+'">'+t[1]+' '+t[2]+' · '+t[0]+'</span>'; }).join('')+'</div><p class="tiny">Badges are for total points earned since the fresh start, even after you spend them.</p></details>';
+ return h;
+}
+function ecoHowText(){ const E=ecoEnsure(); return 'Every day you can earn up to 100 daily points for doing your school, Footwork, hips and training. You need '+E.target+' to play games that day. Daily points start over every morning. Points above '+E.target+' go in your saved bank. You also earn saved points for extras like jobs, projects, the dog yard, the Friday tests and Future Skills. Saved points buy weekend hours, Fortnite credit, snacks, and day-off passes. Missed points can only be collected until '+E.deadlineHour+' AM the next day.'; }
+function ecoHowHTML(){ const E=ecoEnsure();
+ return '<div class="v40How"><div><b>1. Daily points</b><br>Up to 100 a day. Need <b>'+E.target+'</b> to play games. They reset every morning. Finish school, Footwork, hips, training, history and heritage, at '+state.dailyGames.minPct+'% or better, with nothing skipped.</div>'
+  +'<div><b>2. Games</b><br>Hit '+E.target+' on a school day: <b>'+v40HM(E.weekdayMin)+'</b> of games and phone. Weekends: <b>'+v40HM(E.weekendMin)+'</b> a day when your week is at '+E.weekendPct+'% or better.</div>'
+  +'<div><b>3. Saved points</b><br>Extras, projects and anything above '+E.target+' daily points go in your bank. Spend them: an extra hour is <b>'+E.hourCost+'</b> points (up to '+E.maxExtraHr+' a day), $10 of Fortnite or PS5 credit is <b>'+E.giftPer10+'</b>.</div>'
+  +'<div><b>4. Deadline</b><br>Missed points can be collected until <b>'+E.deadlineHour+' AM</b> the next day. After that they are gone.</div></div>'; }
+function ecoHoursHTML(){
+ const E=ecoEnsure(); let h='<p class="tiny">Each extra hour costs '+E.hourCost+' points, up to '+E.maxExtraHr+' extra hours a day. Pick a day and tap the hours you want.</p>';
+ ecoWeekendDays().forEach(function(k){ const x=ecoDayHours(k); const left=E.maxExtraHr-(E.hours[k]||0);
+  h+='<div class="v40Item" style="display:block"><b>'+dkLabel(k)+'</b><div class="tiny">Free: '+v40HM(x.free)+(x.note?' ('+fsEsc(x.note)+')':'')+' · Bought: '+v40HM(x.bought)+'</div><div class="fsChips">'+[1,2,3].filter(function(n){return n<=left;}).map(function(n){ return '<button class="fsChip" onclick="ecoBuyHours(\''+k+'\','+n+')">+'+n+' hr · '+(n*E.hourCost)+' pts</button>'; }).join('')+'</div></div>'; });
+ return h;
+}
+function renderRewards(){
+ const el=document.getElementById('screen_rewards'); if(!el) return;
+ try{ FSV; }catch(e){ return; }
+ el.innerHTML='<button class="fsBack" onclick="FSV.msg=\'\';goBack()">← Back</button><h2>🏆 Rewards</h2>'+ecoJrHTML(false);
+ FSV.msg='';
+}
+/* ---- Parent: Rewards & points ---- */
+function ecoParentHTML(){
+ const E=ecoEnsure(), earned=ecoEarned(), open=E.orders.filter(function(o){return o.status==='open';});
+ const num=function(k,label,min,max,step){ return '<div><div class="tiny">'+label+'</div><input type="number" min="'+min+'" max="'+max+'" step="'+(step||1)+'" value="'+E[k]+'" onchange="state.eco.'+k+'=Math.max('+min+',Math.min('+max+',Number(this.value)||'+E[k]+'));save();render()"></div>'; };
+ let h='<p class="small">Daily points reset every day. Saved points come from extras, projects and daily points above the target. They buy hours, Fortnite or PS5 credit, snacks and day-off passes. Missed points can be collected until '+E.deadlineHour+' AM the next day.</p>'
+  +'<div class="fsHero"><div class="tiny">Jr\'s saved points</div><h2 style="margin:0">'+Math.round(ecoBalance())+'</h2><div class="tiny">Extras '+Math.round(earned.extras)+' · daily overflow '+Math.round(earned.overflow)+' · from you '+Math.round(earned.adj)+' · spent '+Math.round(ecoSpent())+'</div></div>';
+ h+='<div class="label" style="margin-top:12px">📦 Orders to hand over</div>'+(open.length?open.map(function(o){ return '<div class="exRow"><b>'+fsEsc(o.name)+'</b> · '+o.cost+' pts<div class="fsRow" style="margin-top:4px"><button class="green" onclick="ecoDone(\''+o.id+'\')">Handed over ✔</button><button onclick="ecoVoid(\''+o.id+'\')">Refund</button></div></div>'; }).join(''):'<p class="tiny">Nothing waiting.</p>');
+ h+='<div class="label" style="margin-top:12px">🌙 Project reward (all-night gaming pass)</div><p class="tiny">For big projects like the garage or media room. Jr sees the pass on his Rewards screen.</p><div class="fsRow"><input id="ecoPassName" class="fsIn" placeholder="What he finished (garage project...)"><input id="ecoPassDate" type="date" class="fsIn" value="'+localDateKey()+'" style="flex:0 0 150px"></div><button class="gold full" style="margin-top:6px" onclick="ecoGrantPass()">Give the all-night pass</button>';
+ h+='<div class="label" style="margin-top:12px">➕ Add or remove saved points</div><div class="fsRow"><input id="ecoAdjPts" type="number" class="fsIn" placeholder="Points (negative to remove)"><input id="ecoAdjNote" class="fsIn" placeholder="Why"></div><button class="full" style="margin-top:6px" onclick="ecoAdjust()">Save</button>';
+ h+='<div class="label" style="margin-top:12px">⚙️ The rules</div><div class="grid3">'+num('target','Daily points to play',50,100)+num('weekdayMin','Weekday minutes',0,300,15)+num('weekendMin','Weekend minutes',0,480,15)+num('weekendPct','Weekend needs week %',50,100)+num('hourCost','Points per extra hour',5,200,5)+num('maxExtraHr','Extra hours per day',0,12)+num('giftPer10','Points per $10 credit',50,2000,50)+num('deadlineHour','Collect until (hour next day)',6,16)+'</div>';
+ h+='<div class="label" style="margin-top:12px">🛒 Shop items (snacks and passes)</div>'+E.shop.map(function(it,i){ return '<div class="v40Item"><div style="flex:1"><input class="fsIn" value="'+fsEsc(it.name)+'" onchange="state.eco.shop['+i+'].name=this.value;save()"></div><input type="number" class="fsIn" style="width:80px" value="'+it.cost+'" onchange="state.eco.shop['+i+'].cost=Math.max(1,Number(this.value)||1);save()"><button onclick="state.eco.shop.splice('+i+',1);save();render()">✕</button></div>'; }).join('')+'<button class="full" style="margin-top:6px" onclick="state.eco.shop.push({id:\'s\'+Date.now(),cat:\'snack\',icon:\'🎁\',name:\'New reward\',cost:50});save();render()">+ Add a reward</button>';
+ h+='<div class="label" style="margin-top:12px">Last 7 days of daily points</div>'+[1,2,3,4,5,6,7].map(function(i){ const k=dkAgo(i); const r=E.settled[k]; return '<div class="exRow">'+dkLabel(k)+': '+(r?(r.na?'no school day':r.pts+' pts'+(r.over?' (+'+r.over+' saved)':'')+(r.met?' ✅':' ⬜')):'<span class="tiny">settles at '+E.deadlineHour+' AM</span>')+'</div>'; }).join('');
+ h+='<button class="full" style="margin-top:12px" onclick="if(confirm(\'Wipe all saved points and start fresh? Old numbers are archived.\')){ if(v34Guard(\'wipe the points\')){ ecoWipe(false); render(); } }">Wipe points and start fresh</button>';
+ return h;
+}
+function ecoGrantPass(){ const n=(document.getElementById('ecoPassName').value||'').trim(), d=document.getElementById('ecoPassDate').value; if(!n||!d){ alert('Type what he finished and pick the date.'); return; } ecoEnsure().passes[d]={name:n.slice(0,60),at:Date.now()}; save(); render(); }
+function ecoAdjust(){ const p=Number(document.getElementById('ecoAdjPts').value), n=(document.getElementById('ecoAdjNote').value||'').trim(); if(!p||!n){ alert('Type the points and why.'); return; } ecoEnsure().adj.push({at:Date.now(),pts:p,note:n.slice(0,80)}); save(); render(); }
+/* ---- the make-up meal window now ends at the deadline ---- */
+function mealWindowMs(key,slot,sched){
+ const base=dayStartMs(key); const s=(key===localDateKey())?(sched||null):null;
+ const due=mealDueMin(slot,s); const MO=v35MealOrder(s); const i=MO.indexOf(slot);
+ let endMin=(i>=0&&i<MO.length-1)?mealDueMin(MO[i+1],s):(1440+mealDueMin('breakfast',null));
+ endMin=Math.max(endMin,due+30);
+ let end=base+endMin*60000;
+ const g=state.catchup.graceDate;
+ if(g&&key<=g){ const gEnd=dayStartMs(g)+1440*60000; if(gEnd>end) end=gEnd; }
+ const dueMs=base+due*60000;
+ end=Math.min(end,Math.max(dueMs+30*60000,ecoDeadlineMs(key)));
+ return {dueMs:dueMs,endMs:end,halfMs:Math.round((dueMs+end)/2)};
+}
+/* ---- compact Today header ---- */
+function v40StatusHTML(sched){
+ try{
+  const E=ecoEnsure(), S=v35GameStatus(); const bal=Math.round(ecoBalance());
+  let meter='';
+  if(S.on&&S.applies){
+   const pct=Math.min(100,S.points); const met=S.points>=E.target; const left=Math.max(0,E.target-S.points);
+   meter='<button class="v40Meter" onclick="showScreen(\'rewards\')"><div class="v40MT"><b>⭐ '+S.points+' / 100 daily points</b><span>'+(S.pass?'🌙 all-night pass':(met?'🎮 '+v40HM(S.minutes)+' earned':'need '+E.target+' to play'))+'</span></div><div class="fsBar"><i style="width:'+pct+'%;'+(met?'':'background:linear-gradient(90deg,#f59e0b,#facc15)')+'"></i><u style="left:'+E.target+'%"></u></div>'+(met?'':'<div class="tiny">'+left+' more points to unlock games today</div>')+'</button>';
+  } else {
+   const w=ecoDayHours(localDateKey()); meter='<button class="v40Meter" onclick="showScreen(\'rewards\')"><div class="v40MT"><b>🎮 '+(w.wk?'Weekend':'Today')+': '+v40HM(w.free+w.bought)+'</b><span>'+fsEsc(w.note||'')+'</span></div></button>';
+  }
+  const fsOn=fsEnsure().on, M=fsOn?fsDay().mission:null, fsDone=fsOn&&fsDay().done;
+  return '<div class="v40Stat">'+meter
+   +'<div class="v40Row"><button onclick="showScreen(\'rewards\')">🏆 '+bal+' saved</button>'+(fsOn?'<button onclick="fsOpenLab()">🚀 Skills'+(fsDone?' ✅':'')+'</button>':'')+'<button onclick="arcOpenHub()">🕹️ Games</button>'+'</div>'
+   +'<details class="v40Day"><summary>⚙️ Day type: '+fsEsc(DAY_TYPE_LABELS[sched.dayType]||sched.dayType)+'</summary>'+dayTypePickerHTML(sched.dayType)+'</details></div>';
+ }catch(e){ console.error('v40Status',e); return ''; }
+}
+function v35GameBannerHTML(){ return ''; }
+function fsChipHTML(){ return ''; }
+
+/* ---- Locked In: videos Dad sends from his phone ---- */
+function lkRemoteAdd(d){
+ try{
+  if(!d||d.kind!=='video'||!d.url) return;
+  const L=state.lockedIn; if(!Array.isArray(L.seenIds)) L.seenIds=[];
+  if(L.seenIds.indexOf(d.id)>=0) return;
+  const p=lkParse(String(d.url)); if(!p) return;
+  if(L.videos.some(function(v){return v.url===d.url;})){ L.seenIds.push(d.id); save(); return; }
+  L.counter=(L.counter||0)+1; L.seenIds.push(d.id); if(L.seenIds.length>200) L.seenIds=L.seenIds.slice(-100);
+  L.videos.push({id:'lk'+Date.now().toString(36)+L.counter,title:String(d.title||'New video from Dad').slice(0,90),url:String(d.url),note:'',added:Date.now(),order:Date.now()});
+  save(); if(state.screen==='lockedIn'||state.screen==='today') render();
+ }catch(e){ console.error('lkRemoteAdd',e); }
+}
+async function lkPaste(){
+ try{
+  const txt=await navigator.clipboard.readText(); const m=String(txt||'').match(/https?:\/\/[^\s]+/); if(!m){ alert('There is no link copied yet. Copy a YouTube or Drive link first.'); return; }
+  const t=prompt('Short title for this video:','Training clip from Dad'); if(t===null) return;
+  const url=m[0]; if(!lkParse(url)){ alert('That link is not one I can play.'); return; }
+  const L=state.lockedIn; L.counter=(L.counter||0)+1; L.videos.push({id:'lk'+Date.now().toString(36)+L.counter,title:(t||'Training clip').slice(0,90),url:url,note:'',added:Date.now(),order:Date.now()}); save(); render();
+ }catch(e){ alert('Your phone would not let me read the clipboard. Paste the link in the box below instead.'); }
+}
+(function(){ if(document.getElementById('v40Css')) return; const st=document.createElement('style'); st.id='v40Css';
+ st.textContent='.v40Stat{margin:6px 0}.v40Meter{display:block;width:100%;text-align:left;background:linear-gradient(135deg,#1e293b,#0f172a);border:1px solid #334155;border-radius:14px;padding:10px 12px;color:#f1f5f9}.v40MT{display:flex;justify-content:space-between;gap:8px;font-size:14px}.v40MT span{font-size:12px;opacity:.85}.v40Meter .fsBar{position:relative;margin-top:6px}.v40Meter .fsBar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#facc15;text-decoration:none}.v40Row{display:flex;gap:8px;margin-top:6px}.v40Row button{flex:1;padding:8px;border-radius:12px;font-size:14px}.v40Day{margin-top:6px}.v40Day summary{font-size:13px;opacity:.85;cursor:pointer;padding:4px 2px}.v40Det{background:rgba(148,163,184,.08);border-radius:12px;margin:8px 0;padding:6px 10px}.v40Det summary{font-weight:700;cursor:pointer;padding:8px 0;display:flex;justify-content:space-between;gap:8px;align-items:center}.v40Item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(148,163,184,.18)}.v40How div{padding:8px 0;border-top:1px solid rgba(148,163,184,.18);font-size:14px;line-height:1.4}';
+ document.head.appendChild(st); })();
+
+
+/* =====================================================================
+   V40 ARCADE ENGINE: voice, shared "Rule Brain", and four simulations.
+   Pure functions: each sim returns frames + a result so it can be tested.
+   ===================================================================== */
+/* ---------- voice ---------- */
+function v40MicOK(){ return !!(window.SpeechRecognition||window.webkitSpeechRecognition); }
+let V40REC=null;
+function v40Listen(onText,onEnd){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){ onEnd&&onEnd('nosupport'); return false; }
+ try{ if(V40REC){ try{ V40REC.stop(); }catch(e){} V40REC=null; }
+  const r=new SR(); r.lang='en-US'; r.interimResults=false; r.maxAlternatives=3; r.continuous=false; let got=false;
+  r.onresult=function(ev){ got=true; let best=''; for(let i=0;i<ev.results.length;i++){ best=ev.results[i][0].transcript; } try{ onText(String(best||'')); }catch(e){ console.error(e); } };
+  r.onerror=function(ev){ onEnd&&onEnd(ev&&ev.error||'error'); };
+  r.onend=function(){ V40REC=null; if(!got) onEnd&&onEnd('empty'); else onEnd&&onEnd('ok'); };
+  V40REC=r; r.start(); return true;
+ }catch(e){ onEnd&&onEnd('error'); return false; }
+}
+/* put what he says into any text box (tap the 🎤 next to it) */
+function v40MicInto(id,btn){
+ const el=document.getElementById(id); if(!el) return;
+ if(!v40MicOK()){ alert('Voice typing is not available in this app on your phone. Tap the box and use the 🎤 microphone on your phone keyboard instead.'); try{ el.focus(); }catch(e){} return; }
+ if(btn){ btn.textContent='🎙️ Listening…'; }
+ v40Listen(function(t){ el.value=(el.value?el.value+' ':'')+t; try{ el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){} },function(st){ if(btn) btn.textContent='🎤 Talk'; if(st==='not-allowed'||st==='service-not-allowed'){ alert('The microphone is blocked. Allow it for this app in Settings, or use the 🎤 on your phone keyboard.'); } });
+}
+function v40MicBtn(id){ return '<button type="button" class="v40Mic" onclick="v40MicInto(\''+id+'\',this)">🎤 Talk</button>'; }
+/* ---------- rule vocab + voice parser ---------- */
+const ARC_V={
+ racer:{
+  w:[['cone','🚧','Cone ahead',['cone ahead','cone in front','cone','obstacle','something ahead','blocked']],['leftclear','⬅️','Left lane clear',['left lane clear','left is clear','left is open','left lane open','left clear','left open','left lane free']],['rightclear','➡️','Right lane clear',['right lane clear','right is clear','right is open','right lane open','right clear','right open','right lane free']],['boost','⚡','Boost pad ahead',['boost pad','boost ahead','pad ahead','boost']],['always','♾️','Always',['always','otherwise','all the time','every time','default']]],
+  d:[['left','⬅️','Go left',['go left','move left','steer left','turn left','left']],['right','➡️','Go right',['go right','move right','steer right','turn right','right']],['nitro','🔥','Use nitro',['use nitro','nitro','turbo','boost it','floor it']],['stay','⏺️','Keep straight',['keep straight','stay','straight','keep going','hold']]]},
+ runner:{
+  w:[['defahead','🛡️','Defender ahead',['defender ahead','defender in front','tackler ahead','defender','someone ahead']],['low','🧎','Low tackler ahead',['low tackler','low defender','diver','low guy','low']],['big','💪','Big lineman ahead',['big lineman','big guy','lineman','big defender','big']],['fast','⚡','Fast safety ahead',['fast safety','fast defender','safety','fast guy','fast']],['leftopen','⬅️','Left is open',['left is open','left open','left lane open','left is clear','left clear']],['rightopen','➡️','Right is open',['right is open','right open','right lane open','right is clear','right clear']],['always','♾️','Always',['always','otherwise','all the time','default','nothing ahead']]],
+  d:[['jukel','↖️','Juke left',['juke left','cut left','go left','move left','left']],['juker','↗️','Juke right',['juke right','cut right','go right','move right','right']],['hurdle','🦘','Hurdle',['hurdle','jump over','jump','leap']],['spin','🌀','Spin move',['spin move','spin','twirl']],['sprint','💨','Sprint',['sprint','speed up','run fast','burst']],['run','🏃','Just run',['just run','run','keep going','keep running']]]},
+ fighter:{
+  w:[['far','↔️','Enemy far away',['enemy far','far away','far','too far','distance']],['close','👊','Enemy close',['enemy close','close','in range','up close','near']],['windup','⚠️','Enemy winding up',['winding up','wind up','windup','about to attack','he is about to attack','charging']],['recover','😮‍💨','Enemy recovering',['recovering','recover','open','tired','vulnerable']],['lowhp','🩸','My health is low',['my health is low','health is low','low health','hurt','i am hurt']],['kickready','🦵','Power kick ready',['kick ready','power kick ready','kick is ready','charged']],['always','♾️','Always',['always','otherwise','all the time','default']]],
+  d:[['step','👣','Step in',['step in','move in','close in','approach','walk up','step']],['punch','👊','Punch',['punch','jab','hit']],['kick','🦵','Power kick',['power kick','kick']],['block','🛡️','Block',['block','guard','defend']],['dodge','💨','Dodge back',['dodge back','dodge','back up','back away','retreat']]]}
+};
+function arcWhenSel(g){ return ARC_V[g].w; }
+function arcNorm(x){ return ' '+String(x||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(function(w){return w&&['the','a','an','is','are','there','that','then','when','if','it','its','im','i','am','to','of','my','your','you'].indexOf(w)<0;}).join(' ')+' '; }
+function arcParseVoice(g,text){
+ const V=ARC_V[g]; let t=arcNorm(text);
+ const found=[];
+ // find when-phrases (longest first), blank them out
+ const all=[]; V.w.forEach(function(o){ o[3].forEach(function(k){ all.push({id:o[0],k:arcNorm(k).trim()}); }); });
+ all.sort(function(a,b){return b.k.length-a.k.length;});
+ all.forEach(function(x){ const i=t.indexOf(' '+x.k+' '); if(i>=0&&found.indexOf(x.id)<0&&found.length<2){ found.push(x.id); t=t.slice(0,i+1)+' '.repeat(x.k.length)+t.slice(i+1+x.k.length); } });
+ if(found.indexOf('always')>=0&&found.length>1) found.splice(found.indexOf('always'),1);
+ // do-phrases from what is left
+ const dl=[]; V.d.forEach(function(o){ o[3].forEach(function(k){ dl.push({id:o[0],k:arcNorm(k).trim()}); }); }); dl.sort(function(a,b){return b.k.length-a.k.length;});
+ let d=null,pos=1e9; dl.forEach(function(x){ const i=t.indexOf(' '+x.k+' '); if(i>=0&&i<pos){ pos=i; d=x.id; } });
+ if(!found.length||!d) return null;
+ return {w:found,d:d};
+}
+function arcLabel(g,kind,id){ const L=ARC_V[g][kind]; const o=L.find(function(x){return x[0]===id;}); return o?o[1]+' '+o[2]:id; }
+/* ---------- shared rule evaluation ---------- */
+function arcPick(rules,sense){ for(let i=0;i<rules.length;i++){ const r=rules[i]; if(r.w.every(function(w){return sense[w];})) return {i:i,d:r.d}; } return {i:-1,d:null}; }
+function arcSeed(n){ return fsRng?fsRng(n):function(){ n=(n*1664525+1013904223)%4294967296; return n/4294967296; }; }
+
+/* ---------- Code Racer ---------- */
+const ARC_RACER=[
+ {name:'Rookie Lap',len:36,rival:0.85,cones:[[6,1],[11,0],[15,2],[20,1],[26,1],[30,0]],boosts:[[9,2],[24,0]],tip:'Dodge the cones. Try: Cone ahead + Left lane clear → Go left.'},
+ {name:'City Streets',len:42,rival:1.0,cones:[[5,1],[6,0],[10,1],[12,2],[16,0],[17,1],[21,1],[24,2],[25,1],[29,0],[33,1],[36,2],[37,1]],boosts:[[8,2],[19,2],[31,0]],tip:'More cones. Use boost pads and save nitro for the straight parts.'},
+ {name:'Championship',len:48,rival:1.15,cones:[[4,1],[9,0],[13,2],[18,0],[22,1],[27,0],[31,1],[33,2],[38,0],[43,2],[44,1]],boosts:[[7,0],[16,2],[25,0],[36,2]],tip:'The rival is fast. You will need nitro. Add an Always → Use nitro rule near the bottom.'}
+];
+function arcRacerSim(rules,li){
+ const L=ARC_RACER[li]; const cones=L.cones.map(function(c){return {r:c[0],l:c[1],hit:false};}); const frames=[]; const fired=rules.map(function(){return 0;});
+ let y=0,lane=1,charges=3,nT=0,stall=0,crashes=0,boostsHit=0,fin=-1;
+ const near=function(l,from,to){ return cones.some(function(c){return !c.hit&&c.l===l&&c.r>from&&c.r<=to;}); };
+ frames.push({t:0,y:0,lane:1,n:false,crash:false,ry:0});
+ for(let t=1;t<=140;t++){
+  const yi=Math.floor(y);
+  const sense={cone:near(lane,yi,yi+3),leftclear:lane>0&&!near(lane-1,yi-1,yi+4),rightclear:lane<2&&!near(lane+1,yi-1,yi+4),boost:L.boosts.some(function(b){return b[1]===lane&&b[0]>yi&&b[0]<=yi+3;}),always:true};
+  const pk=arcPick(rules,sense); if(pk.i>=0) fired[pk.i]++;
+  if(pk.d==='left'&&lane>0) lane--; else if(pk.d==='right'&&lane<2) lane++; else if(pk.d==='nitro'&&charges>0&&nT===0){ charges--; nT=4; }
+  const sp=stall>0?0:(nT>0?2:1); if(nT>0) nT--; if(stall>0) stall--;
+  const ny=y+sp; let crash=false,hr=-1,hl=-1;
+  cones.forEach(function(c){ if(!c.hit&&c.l===lane&&c.r>y&&c.r<=ny){ c.hit=true; crash=true; crashes++; stall=3; hr=c.r; hl=c.l; } });
+  y=crash?Math.min(ny,Math.floor(ny)):ny;
+  L.boosts.forEach(function(b){ if(b[1]===lane&&b[0]>yi&&b[0]<=y){ nT=Math.max(nT,3); boostsHit++; } });
+  frames.push({t:t,y:Math.min(y,L.len),lane:lane,n:nT>0,crash:crash,hr:hr,hl:hl,ry:Math.min(L.len,t*L.rival),charges:charges});
+  if(y>=L.len){ fin=t; break; }
+ }
+ const rivalT=Math.ceil(L.len/L.rival); const win=fin>0&&fin<=rivalT;
+ const stars=fin<0?0:(win?(crashes===0?3:2):1);
+ return {frames:frames,fired:fired,win:win,finished:fin>0,time:fin,rivalTime:rivalT,crashes:crashes,boosts:boostsHit,stars:stars,
+  msg:fin<0?'Your car never finished. Add a rule that always moves forward, like Always → Keep straight.':(win?'You beat the rival by '+(rivalT-fin)+' ticks'+(crashes?' with '+crashes+' crash'+(crashes===1?'':'es'):' with a clean run')+'.':'The rival won by '+(fin-rivalT)+' ticks. '+(crashes?'You crashed '+crashes+' time'+(crashes===1?'':'s')+'. Dodge the cones.':'No crashes, so you need more speed: use boost pads and nitro.'))};
+}
+/* ---------- Gridiron Runner ---------- */
+const ARC_RUN=[
+ {name:'Open Field',len:30,limit:60,par:[34,26],defs:[[6,1,'fast'],[11,0,'low'],[16,2,'big'],[21,1,'low'],[25,0,'fast']],tip:'Juke away from defenders: Defender ahead + Left is open → Juke left.'},
+ {name:'Red Zone',len:36,limit:60,par:[40,30],defs:[[5,1,'low'],[5,0,'big'],[10,2,'big'],[10,1,'big'],[15,0,'low'],[15,2,'fast'],[20,1,'fast'],[24,0,'big'],[24,1,'low'],[29,2,'low'],[29,1,'big']],tip:'Two defenders side by side. You cannot juke into them. Use the right move: Hurdle for low tacklers, Spin for big linemen.'},
+ {name:'Goal Line Stand',len:42,limit:58,par:[40,32],defs:[[4,1,'big'],[4,2,'fast'],[8,0,'low'],[8,1,'low'],[12,2,'big'],[12,0,'fast'],[16,1,'fast'],[16,0,'big'],[20,2,'low'],[20,1,'big'],[24,0,'fast'],[24,1,'low'],[28,1,'big'],[28,2,'big'],[32,0,'low'],[32,1,'fast'],[36,2,'fast'],[36,0,'low']],tip:'Read every defender. Fast safeties can only be juked. Add Sprint on open grass to beat the clock.'}
+];
+function arcRunSim(rules,li){
+ const L=ARC_RUN[li]; const frames=[]; const fired=rules.map(function(){return 0;}); const defs=L.defs.map(function(d){return {r:d[0],l:d[1],t:d[2]};});
+ let y=0,lane=1,t=0,tackled=null,td=false,used={hurdle:0,spin:0,juke:0,sprint:0};
+ const at=function(l,from,to,type){ return defs.some(function(d){return d.l===l&&d.r>from&&d.r<=to&&(!type||d.t===type);}); };
+ frames.push({t:0,y:0,lane:1,act:'',tk:false});
+ while(t<L.limit){ t++;
+  const yi=Math.floor(y);
+  const sense={defahead:at(lane,yi,yi+2),low:at(lane,yi,yi+2,'low'),big:at(lane,yi,yi+2,'big'),fast:at(lane,yi,yi+2,'fast'),leftopen:lane>0&&!at(lane-1,yi-1,yi+3),rightopen:lane<2&&!at(lane+1,yi-1,yi+3),always:true};
+  const pk=arcPick(rules,sense); if(pk.i>=0) fired[pk.i]++;
+  let act=pk.d||'run', adv=1;
+  if(act==='jukel'&&lane>0){ lane--; used.juke++; } else if(act==='juker'&&lane<2){ lane++; used.juke++; }
+  else if(act==='sprint'){ adv=2; used.sprint++; }
+  else if(act==='hurdle'){ adv=2; used.hurdle++; }
+  else if(act==='spin'){ used.spin++; }
+  const ny=y+adv; let hit=null;
+  defs.forEach(function(d){ if(!hit&&d.l===lane&&d.r>y&&d.r<=ny){
+   const beaten=(d.t==='low'&&act==='hurdle')||(d.t==='big'&&act==='spin');
+   if(!beaten) hit=d; } });
+  if(hit){ y=hit.r-0.5; tackled=hit; frames.push({t:t,y:y,lane:lane,act:act,tk:true}); break; }
+  y=ny; frames.push({t:t,y:Math.min(y,L.len),lane:lane,act:act,tk:false});
+  if(y>=L.len){ td=true; break; }
+ }
+ const yards=Math.round(Math.min(y,L.len)); const stars=td?(t<=L.par[1]?3:(t<=L.par[0]?2:1)):0;
+ return {frames:frames,fired:fired,win:td,td:td,ticks:t,yards:yards,tackledBy:tackled?tackled.t:null,stars:stars,used:used,
+  msg:td?'TOUCHDOWN in '+t+' plays'+(stars<3?'. For '+(stars===2?'3':'2')+' stars finish in '+(stars===2?L.par[1]:L.par[0])+' or fewer. Sprint on open grass.':'. Perfect run.'):(tackled?'Tackled at the '+yards+' by a '+({low:'low tackler (needs a Hurdle or a Juke)',big:'big lineman (needs a Spin or a Juke)',fast:'fast safety (only a Juke gets away)'}[tackled.t])+'.':'Time ran out at the '+yards+'. Add Sprint on open grass.')};
+}
+/* ---------- Code Fighter ---------- */
+const ARC_FIGHT=[
+ {name:'Training Dummy Bot',bot:10,dmg:2,pat:['idle','windup','attack','recover'],tip:'It winds up before it hits. Try: Enemy winding up → Block. Enemy recovering → Punch.'},
+ {name:'Street Fighter Bot',bot:14,dmg:3,pat:['idle','windup','attack','recover'],tip:'It hits harder. Keep the Block rule first, then punish when it recovers.'},
+ {name:'Champion Bot',bot:18,dmg:3,pat:['windup','attack','recover'],tip:'Fast bot. Use Power kick when it is ready and Dodge back if your health gets low.'}
+];
+function arcFightSim(rules,li){
+ const L=ARC_FIGHT[li]; const frames=[]; const fired=rules.map(function(){return 0;});
+ let me=10,bot=L.bot,d=6,kcd=0,bi=0,cur='idle',landed=0,blocked=0;
+ frames.push({t:0,d:d,me:me,bot:bot,ba:'idle',ma:'',ev:''});
+ for(let t=1;t<=90;t++){
+  const sense={far:d>2,close:d<=2,windup:d<=2&&cur==='windup',recover:d<=2&&cur==='recover',lowhp:me<=4,kickready:kcd===0&&d<=2,always:true};
+  const pk=arcPick(rules,sense); if(pk.i>=0) fired[pk.i]++;
+  const act=pk.d||'wait'; let ev=''; let blocking=false,dodged=false;
+  if(act==='step') d=Math.max(1,d-1);
+  else if(act==='block') blocking=true;
+  else if(act==='dodge'){ d=Math.min(8,d+2); dodged=true; }
+  else if(act==='punch'&&d<=2){ bot-=1; landed++; ev='HIT'; }
+  else if(act==='kick'&&d<=2&&kcd===0){ bot-=3; kcd=4; landed++; ev='POWER KICK'; }
+  if(kcd>0&&act!=='kick') kcd--;
+  let ba=cur;
+  if(bot>0){
+   if(d>2){ d=Math.max(2,d-1); bi=0; cur=L.pat[0]==='idle'?'idle':'idle'; ba='step'; }
+   else { bi=(bi+1)%L.pat.length; cur=L.pat[bi]; ba=cur;
+    if(cur==='attack'){ if(blocking){ blocked++; ev=(ev?ev+' ':'')+'BLOCKED'; } else { me-=L.dmg; ev=(ev?ev+' ':'')+'OUCH -'+L.dmg; } } }
+  }
+  frames.push({t:t,d:d,me:Math.max(0,me),bot:Math.max(0,bot),ba:ba,ma:act,ev:ev});
+  if(bot<=0||me<=0) break;
+ }
+ const win=bot<=0&&me>0; const stars=win?(me>=8?3:(me>=5?2:1)):0;
+ return {frames:frames,fired:fired,win:win,hp:me,botHp:bot,landed:landed,blocked:blocked,stars:stars,
+  msg:win?'KO! You won with '+me+' health left'+(stars<3?'. Block the wind-ups to keep more health.':'. Flawless.'):(me<=0?'You were knocked out. Add Enemy winding up → Block at the top of your list.':'Time ran out. Add Enemy close → Punch and Enemy far away → Step in.')};
+}
+/* ---------- Fort Builder ---------- */
+const ARC_FORT=[
+ {name:'First Build',cols:[1,1,1,0,1,1,2,2],par:7,limit:3,tip:'Cards run left to right. A pit is a drop into the storm. Jump over it, or Build to fill it.'},
+ {name:'Stairs to the Win',cols:[1,1,3,3,1,1,0,0,2,2],par:10,limit:4,tip:'A wall 2 higher needs a Build first: Build adds a block in front of you so you can Jump up. A pit 2 wide needs a Build to fill one.'},
+ {name:'Storm Edge',cols:[1,0,1,2,0,0,1,1,2,3],par:9,limit:4,tip:'Two pits in a row are too wide to jump. Build one, then jump the other.'}
+];
+function arcFortSim(prog,li){
+ const L=ARC_FORT[li]; const cols=L.cols.slice(); const frames=[]; let x=0,builds=0,steps=0,fail='',bumps=0;
+ const h=function(i){ return i<0||i>=cols.length?-1:cols[i]; };
+ frames.push({x:x,cols:cols.slice(),ev:''}); 
+ outer: for(let pi=0;pi<prog.length;pi++){ const c=prog[pi]; for(let k=0;k<c.n;k++){ steps++; let ev=c.c;
+   const cur=h(x);
+   if(c.c==='run'){ const nx=h(x+1); if(x+1>=cols.length){ ev='edge'; } else if(nx===0){ x++; fail='You ran off the edge into the storm.'; frames.push({x:x,cols:cols.slice(),ev:'fall',fell:true}); break outer; } else if(nx>cur){ ev='bump'; bumps++; } else x++; }
+   else if(c.c==='jump'){ const n1=h(x+1); if(x+1>=cols.length){ ev='edge'; } else if(n1>0&&n1<=cur+1) x++; else if(n1===0&&h(x+2)>0&&h(x+2)<=cur+1) x+=2; else if(n1===0){ x++; fail='You jumped and landed in the storm.'; frames.push({x:x,cols:cols.slice(),ev:'fall',fell:true}); break outer; } else { ev='bump'; bumps++; } }
+   else if(c.c==='build'){ if(builds>=L.limit){ ev='nobuild'; } else if(x+1<cols.length&&cols[x+1]<3){ cols[x+1]++; builds++; } else ev='nobuild'; }
+   frames.push({x:x,cols:cols.slice(),ev:ev});
+   if(x>=cols.length-1) break outer;
+  } }
+ const win=x>=cols.length-1&&!fail; const stars=win?(steps<=L.par?3:(steps<=L.par+3?2:1)):0;
+ return {frames:frames,win:win,steps:steps,builds:builds,bumps:bumps,stars:stars,fail:fail,
+  msg:win?'You reached the flag in '+steps+' moves'+(stars<3?'. For 3 stars use '+L.par+' or fewer.':'. Perfect.'):(fail||(bumps?'You bumped into a wall '+bumps+' time'+(bumps===1?'':'s')+'. Build steps or Jump.':'You ran out of cards before the flag. Add more, or use a bigger number on a card.'))};
+}
+function arcFortParse(text){
+ const NUM={one:1,two:2,three:3,four:4,five:5,'1':1,'2':2,'3':3,'4':4,'5':5,to:2,too:2,for:4,tree:3};
+ const t=String(text||'').toLowerCase().replace(/[.,!?]/g,' ').replace(/\s+/g,' ').trim(); const out=[]; const toks=t.split(' ');
+ for(let i=0;i<toks.length;i++){ const w=toks[i]; let c=null; if(/^(run|running|walk|move|go|forward)$/.test(w)) c='run'; else if(/^(jump|leap|hop)$/.test(w)) c='jump'; else if(/^(build|builds|wall|ramp|stairs|place)$/.test(w)) c='build';
+  if(c){ let n=1; const nx=toks[i+1]; if(nx&&NUM[nx]!=null){ n=NUM[nx]; i++; } else if(nx==='times'||(nx==='x')){ } out.push({c:c,n:Math.max(1,Math.min(5,n))}); } }
+ return out;
+}
+
+
+/* =====================================================================
+   V40 ARCADE UI: four coding video games in their own section
+   ===================================================================== */
+const ARC_G={
+ racer:{name:'Code Racer',ic:'🏎️',sub:'Program your car to beat the rival',levels:ARC_RACER,sim:arcRacerSim,intro:'You do not drive. You write the rules and your car drives itself. The rules are checked from top to bottom, and the first one that fits is the one your car follows. Dodge the cones, grab the boost pads and use your 3 nitro charges to beat the rival to the finish line.'},
+ runner:{name:'Gridiron Runner',ic:'🏈',sub:'Program your running back to score',levels:ARC_RUN,sim:arcRunSim,intro:'You are the running back, and you coach your own brain. Read the defender and pick the right move: a Juke gets past anybody if the lane is open. A Hurdle beats a low tackler. A Spin beats a big lineman. Only a Juke gets away from a fast safety. Sprint on open grass.'},
+ fighter:{name:'Code Fighter',ic:'🥊',sub:'Program your fighter to knock out the bot',levels:ARC_FIGHT,sim:arcFightSim,intro:'The bot always warns you before it hits: it winds up first. Teach your fighter to Block when it winds up, and to hit it when it is recovering. Step in when it is far away. Use the Power kick when it is ready.'},
+ fort:{name:'Fort Builder',ic:'🧱',sub:'Build and jump your way to the flag',levels:ARC_FORT,sim:arcFortSim,intro:'Line up cards to get your builder to the flag before the storm gets you. Run walks forward. Jump goes up one block or hops over a pit. Build places a block in front of you. Tap a card number to repeat it up to 5 times.'}
+};
+function arcEnsure(){
+ const S=fsEnsure(); if(!S.arc||typeof S.arc!=='object') S.arc={};
+ const A=S.arc; if(!A.rules||typeof A.rules!=='object') A.rules={}; if(!A.prog||typeof A.prog!=='object') A.prog={}; if(!A.stars||typeof A.stars!=='object') A.stars={};
+ ['racer','runner','fighter'].forEach(function(g){ if(!Array.isArray(A.rules[g])) A.rules[g]=[]; });
+ if(!Array.isArray(A.prog.fort)) A.prog.fort=[];
+ Object.keys(ARC_G).forEach(function(g){ if(!Array.isArray(A.stars[g])) A.stars[g]=[0,0,0]; });
+ if(!FSV.arc) FSV.arc={g:'racer',li:0,pickW:[],pickD:null,res:null,idx:0,msg:'',listening:false};
+ return A;
+}
+function arcStarsTotal(){ const A=arcEnsure(); let n=0; Object.keys(A.stars).forEach(function(g){ A.stars[g].forEach(function(x){ n+=x; }); }); return n; }
+function arcOpen(g){ const F=arcEnsure&&arcEnsure(); FSV.view=g?'agame':'arcade'; if(g){ FSV.arc.g=g; FSV.arc.li=0; FSV.arc.res=null; FSV.arc.idx=0; FSV.arc.pickW=[]; FSV.arc.pickD=null; FSV.arc.msg=''; } fsStop(); showScreen('skills'); renderSkills(); window.scrollTo(0,0); }
+function arcSay(text,key){ try{ v38Say(text,key); }catch(e){} }
+function arcStarsHTML(n){ return '⭐'.repeat(n)+'<span style="opacity:.3">'+'⭐'.repeat(3-n)+'</span>'; }
+/* ---------- hub ---------- */
+function arcHubHTML(){
+ const A=arcEnsure(); let h='<div class="fsHero"><div class="tiny">Your arcade</div><h2>🕹️ Code Games</h2><div class="small">You program the player. Then you watch it play. '+arcStarsTotal()+' of 36 stars.</div></div>';
+ if(FSV.msg) h+='<div class="fsToast">'+fsEsc(FSV.msg)+'</div>';
+ h+='<div class="fsGrid">';
+ Object.keys(ARC_G).forEach(function(g){ const G=ARC_G[g]; const st=A.stars[g].reduce(function(a,b){return a+b;},0);
+  h+='<button class="fsTile arcTile" onclick="arcOpen(\''+g+'\')"><span class="arcBig">'+G.ic+'</span><b>'+G.name+'</b><span class="tiny">'+G.sub+'</span><span class="tiny">'+arcStarsHTML(Math.min(3,Math.round(st/3)))+' '+st+'/9</span></button>'; });
+ h+='</div><button class="fsTile" style="display:block;width:100%;margin:10px 0" onclick="FSV.view=\'qlearn\';fsQLNew();renderSkills()"><b>🤖 Teach the Robot</b><span class="tiny">A short AI game: reward a robot until it learns.</span></button>';
+ return h;
+}
+/* ---------- drawing ---------- */
+function arcRoadSVG(g,li,res,idx){
+ const L=ARC_G[g].levels[li]; const fr=res?res.frames[Math.min(idx,res.frames.length-1)]:{y:0,lane:1,n:false,crash:false,ry:0,t:0,act:'',tk:false};
+ const lx=[60,150,240]; const base=250, px=22; let s='<svg class="arcSvg" viewBox="0 0 300 320" role="img" aria-label="'+ARC_G[g].name+'">';
+ s+='<rect width="300" height="320" fill="#0b1220"/><rect x="15" y="26" width="270" height="294" fill="'+(g==='racer'?'#334155':'#166534')+'"/>';
+ for(let i=1;i<3;i++) s+='<line x1="'+(15+i*90)+'" y1="26" x2="'+(15+i*90)+'" y2="320" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="14 12" opacity=".55"/>';
+ const off=(fr.y%1)*px;
+ if(g==='runner'){ for(let k=-1;k<14;k++){ const yy=base-(k-0)*px*1+((fr.y%2)*px); } }
+ const sy=function(r){ return base-(r-fr.y)*px; };
+ // finish / end zone
+ const fy=sy(L.len); if(fy>-20&&fy<340){ s+='<rect x="15" y="'+(fy-14)+'" width="270" height="14" fill="'+(g==='racer'?'#fff':'#22c55e')+'" opacity="'+(g==='racer'?'.9':'.55')+'"/>'+'<text x="150" y="'+(fy-3)+'" font-size="11" text-anchor="middle" fill="#000" font-weight="700">'+(g==='racer'?'FINISH':'END ZONE')+'</text>'; }
+ // yard lines for the runner
+ if(g==='runner'){ for(let r=0;r<=L.len;r+=5){ const yy=sy(r); if(yy>26&&yy<320) s+='<line x1="15" y1="'+yy+'" x2="285" y2="'+yy+'" stroke="#fff" stroke-width="1" opacity=".25"/><text x="22" y="'+(yy-2)+'" font-size="9" fill="#fff" opacity=".5">'+r+'</text>'; } }
+ if(g==='racer'){
+  const hit={}; if(res){ for(let i=0;i<=Math.min(idx,res.frames.length-1);i++){ const f=res.frames[i]; if(f.hr>=0) hit[f.hr+','+f.hl]=1; } }
+  L.cones.forEach(function(c){ if(hit[c[0]+','+c[1]]) return; const yy=sy(c[0]); if(yy>20&&yy<310) s+='<text x="'+lx[c[1]]+'" y="'+(yy+8)+'" font-size="26" text-anchor="middle">🚧</text>'; });
+  L.boosts.forEach(function(b){ const yy=sy(b[0]); if(yy>20&&yy<310) s+='<rect x="'+(lx[b[1]]-26)+'" y="'+(yy-8)+'" width="52" height="16" rx="6" fill="#facc15" opacity=".85"/><text x="'+lx[b[1]]+'" y="'+(yy+5)+'" font-size="13" text-anchor="middle">⚡⚡</text>'; });
+  s+='<text x="'+lx[fr.lane]+'" y="'+(base+10)+'" font-size="34" text-anchor="middle">🏎️</text>'+(fr.n?'<text x="'+lx[fr.lane]+'" y="'+(base+36)+'" font-size="22" text-anchor="middle">🔥</text>':'')+(fr.crash?'<text x="'+lx[fr.lane]+'" y="'+(base-12)+'" font-size="30" text-anchor="middle">💥</text>':'');
+ } else {
+  const COL={low:['#f97316','L'],big:['#ef4444','B'],fast:['#a855f7','F']};
+  L.defs.forEach(function(d){ const yy=sy(d[0]); if(yy>20&&yy<310){ s+='<circle cx="'+lx[d[1]]+'" cy="'+yy+'" r="16" fill="'+COL[d[2]][0]+'" stroke="#000" stroke-width="2"/><text x="'+lx[d[1]]+'" y="'+(yy+5)+'" font-size="15" font-weight="800" text-anchor="middle" fill="#fff">'+COL[d[2]][1]+'</text>'; } });
+  s+='<circle cx="'+lx[fr.lane]+'" cy="'+base+'" r="17" fill="#facc15" stroke="#000" stroke-width="2"/><text x="'+lx[fr.lane]+'" y="'+(base+7)+'" font-size="20" text-anchor="middle">🏈</text>'+(fr.act==='spin'?'<text x="'+lx[fr.lane]+'" y="'+(base-22)+'" font-size="18" text-anchor="middle">🌀</text>':'')+(fr.act==='hurdle'?'<text x="'+lx[fr.lane]+'" y="'+(base-22)+'" font-size="18" text-anchor="middle">🦘</text>':'')+(fr.act==='sprint'?'<text x="'+lx[fr.lane]+'" y="'+(base+36)+'" font-size="16" text-anchor="middle">💨</text>':'')+(fr.tk?'<text x="'+lx[fr.lane]+'" y="'+(base-16)+'" font-size="30" text-anchor="middle">💥</text>':'');
+ }
+ // top progress
+ const pm=Math.min(1,fr.y/L.len);
+ s+='<rect x="15" y="8" width="270" height="10" rx="5" fill="#1e293b"/><rect x="15" y="8" width="'+(270*pm)+'" height="10" rx="5" fill="#22c55e"/><text x="'+(15+270*pm)+'" y="17" font-size="14" text-anchor="middle">'+(g==='racer'?'🏎️':'🏈')+'</text>';
+ if(g==='racer'){ const rm=Math.min(1,(fr.ry||0)/L.len); s+='<text x="'+(15+270*rm)+'" y="30" font-size="12" text-anchor="middle">🚙</text>'; }
+ return s+'</svg>';
+}
+function arcFightSVG(li,res,idx){
+ const L=ARC_FIGHT[li]; const fr=res?res.frames[Math.min(idx,res.frames.length-1)]:{d:6,me:10,bot:L.bot,ba:'idle',ma:'',ev:''};
+ const mx=40, bx=Math.min(260,mx+fr.d*30+30); let s='<svg class="arcSvg" viewBox="0 0 300 200" role="img" aria-label="Code Fighter">';
+ s+='<rect width="300" height="200" fill="#0b1220"/><rect y="150" width="300" height="50" fill="#334155"/><rect y="146" width="300" height="5" fill="#64748b"/>';
+ s+='<rect x="12" y="10" width="110" height="12" rx="6" fill="#1e293b"/><rect x="12" y="10" width="'+(110*Math.max(0,fr.me)/10)+'" height="12" rx="6" fill="#22c55e"/><text x="12" y="38" font-size="11" fill="#e2e8f0">You '+Math.max(0,fr.me)+'</text>';
+ s+='<rect x="178" y="10" width="110" height="12" rx="6" fill="#1e293b"/><rect x="'+(178+110*(1-Math.max(0,fr.bot)/L.bot))+'" y="10" width="'+(110*Math.max(0,fr.bot)/L.bot)+'" height="12" rx="6" fill="#ef4444"/><text x="288" y="38" font-size="11" fill="#e2e8f0" text-anchor="end">Bot '+Math.max(0,fr.bot)+'</text>';
+ const lab={windup:'⚠️ WIND-UP',attack:'💢 ATTACK',recover:'😮‍💨 RECOVER',idle:'',step:''}[fr.ba]||'';
+ s+='<text x="'+mx+'" y="140" font-size="48" text-anchor="middle">'+(fr.ma==='block'?'🛡️':(fr.ma==='dodge'?'💨':'🥊'))+'</text>';
+ s+='<text x="'+bx+'" y="140" font-size="48" text-anchor="middle">🤖</text><text x="'+bx+'" y="70" font-size="12" text-anchor="middle" fill="#fbbf24" font-weight="700">'+lab+'</text>';
+ if(fr.ev) s+='<text x="150" y="100" font-size="22" text-anchor="middle" fill="#facc15" font-weight="800">'+fsEsc(fr.ev)+'</text>';
+ return s+'</svg>';
+}
+function arcFortSVG(li,res,idx){
+ const L=ARC_FORT[li]; const fr=res?res.frames[Math.min(idx,res.frames.length-1)]:{x:0,cols:L.cols,ev:''}; const n=L.cols.length, w=300/n, u=30, gy=170;
+ let s='<svg class="arcSvg" viewBox="0 0 300 200" role="img" aria-label="Fort Builder"><rect width="300" height="200" fill="#1e1b4b"/><rect y="'+gy+'" width="300" height="30" fill="#4c1d95"/>';
+ fr.cols.forEach(function(h,i){ if(h>0){ for(let k=0;k<h;k++){ const orig=k<L.cols[i]; s+='<rect x="'+(i*w+1)+'" y="'+(gy-(k+1)*u+1)+'" width="'+(w-2)+'" height="'+(u-2)+'" rx="3" fill="'+(orig?'#78716c':'#38bdf8')+'" stroke="#0f172a"/>'; } } else s+='<text x="'+(i*w+w/2)+'" y="'+(gy+20)+'" font-size="18" text-anchor="middle">🌀</text>'; });
+ const hx=fr.cols[Math.min(fr.x,n-1)]; const ph=fr.fell?0:hx; s+='<text x="'+(fr.x*w+w/2)+'" y="'+(gy-ph*u-4)+'" font-size="26" text-anchor="middle">'+(fr.fell?'😵':'🏃')+'</text>';
+ s+='<text x="'+((n-1)*w+w/2)+'" y="'+(gy-L.cols[n-1]*u-28)+'" font-size="24" text-anchor="middle">🚩</text>';
+ if(fr.ev==='bump') s+='<text x="'+(fr.x*w+w/2+20)+'" y="'+(gy-hx*u-20)+'" font-size="14" fill="#fbbf24" text-anchor="middle">bump!</text>';
+ return s+'</svg>';
+}
+function arcDraw(){ const F=FSV.arc, g=F.g; if(g==='fighter') return arcFightSVG(F.li,F.res,F.idx); if(g==='fort') return arcFortSVG(F.li,F.res,F.idx); return arcRoadSVG(g,F.li,F.res,F.idx); }
+function arcStage(){ const el=document.getElementById('arcStage'); if(el) el.innerHTML=arcDraw(); }
+/* ---------- rules UI ---------- */
+function arcRules(){ return arcEnsure().rules[FSV.arc.g]; }
+function arcRuleText(g,r){ return r.w.map(function(w){return arcLabel(g,'w',w);}).join(' AND ')+'  →  '+arcLabel(g,'d',r.d); }
+function arcPickW(id){ const F=FSV.arc; if(id==='always'){ F.pickW=['always']; } else { F.pickW=F.pickW.filter(function(x){return x!=='always';}); const i=F.pickW.indexOf(id); if(i>=0) F.pickW.splice(i,1); else if(F.pickW.length<2) F.pickW.push(id); else F.pickW=[F.pickW[1],id]; } renderSkills(); }
+function arcPickD(id){ FSV.arc.pickD=id; renderSkills(); }
+function arcAddRule(){ const F=FSV.arc, A=arcEnsure(); if(!F.pickW.length||!F.pickD){ F.msg='Pick a WHEN and a DO first.'; renderSkills(); return; } A.rules[F.g].push({w:F.pickW.slice(),d:F.pickD}); F.pickW=[]; F.pickD=null; F.msg=''; F.res=null; save(); renderSkills(); }
+function arcDelRule(i){ arcRules().splice(i,1); FSV.arc.res=null; save(); renderSkills(); }
+function arcMoveRule(i,d){ const r=arcRules(); const j=i+d; if(j<0||j>=r.length) return; const t=r[i]; r[i]=r[j]; r[j]=t; FSV.arc.res=null; save(); renderSkills(); }
+function arcClearRules(){ arcEnsure().rules[FSV.arc.g]=[]; FSV.arc.res=null; save(); renderSkills(); }
+const ARC_STARTER={
+ racer:[{w:['cone','leftclear'],d:'left'},{w:['cone','rightclear'],d:'right'},{w:['always'],d:'nitro'},{w:['always'],d:'stay'}],
+ runner:[{w:['low'],d:'hurdle'},{w:['big'],d:'spin'},{w:['fast','leftopen'],d:'jukel'},{w:['fast','rightopen'],d:'juker'},{w:['always'],d:'sprint'}],
+ fighter:[{w:['windup'],d:'block'},{w:['recover','kickready'],d:'kick'},{w:['recover'],d:'punch'},{w:['far'],d:'step'},{w:['close'],d:'punch'}]
+};
+function arcStarter(){ const g=FSV.arc.g; arcEnsure().rules[g]=JSON.parse(JSON.stringify(ARC_STARTER[g])); FSV.arc.res=null; FSV.arc.msg='Starter brain loaded. Press Run, then change it and make it better.'; save(); renderSkills(); }
+function arcVoiceRule(){
+ const F=FSV.arc, g=F.g; if(!v40MicOK()){ F.msg='Voice is not available in this app on your phone. Tap the rule buttons, or use the 🎤 on your phone keyboard in the box below.'; renderSkills(); return; }
+ F.listening=true; F.msg='🎙️ Listening… say something like: "when the enemy is winding up, block"'; renderSkills();
+ v40Listen(function(t){ F.heard=t; if(g==='fort'){ const cards=arcFortParse(t); if(cards.length){ cards.forEach(function(c){ arcEnsure().prog.fort.push(c); }); F.msg='Heard: "'+t+'". Added '+cards.length+' card'+(cards.length===1?'':'s')+'.'; F.res=null; save(); } else F.msg='Heard: "'+t+'". I did not catch a card. Say Run, Jump or Build with a number.'; }
+  else { const r=arcParseVoice(g,t); if(r){ arcEnsure().rules[g].push(r); F.res=null; F.msg='Heard: "'+t+'". Rule added: '+arcRuleText(g,r); save(); } else F.msg='Heard: "'+t+'". I did not understand. Try: "when [something] then [action]".'; } },
+ function(st){ F.listening=false; if(st==='not-allowed'||st==='service-not-allowed') F.msg='The microphone is blocked. Allow it in your phone settings, or tap the rule buttons.'; else if(st==='empty'||st==='no-speech') F.msg='I did not hear anything. Tap 🎤 and try again.'; renderSkills(); });
+}
+function arcTypeRule(){ const el=document.getElementById('arcSay'); const t=el&&el.value; if(!t){ return; } const F=FSV.arc, g=F.g;
+ if(g==='fort'){ const c=arcFortParse(t); if(c.length){ c.forEach(function(x){ arcEnsure().prog.fort.push(x); }); F.res=null; F.msg='Added '+c.length+' card(s).'; save(); } else F.msg='Say Run, Jump or Build with a number.'; }
+ else { const r=arcParseVoice(g,t); if(r){ arcEnsure().rules[g].push(r); F.res=null; F.msg='Rule added: '+arcRuleText(g,r); save(); } else F.msg='I did not understand. Try: "when [something] then [action]".'; }
+ renderSkills(); }
+/* fort cards */
+function arcFortAdd(c){ arcEnsure().prog.fort.push({c:c,n:1}); FSV.arc.res=null; save(); renderSkills(); }
+function arcFortCycle(i){ const p=arcEnsure().prog.fort[i]; p.n=p.n>=5?1:p.n+1; FSV.arc.res=null; save(); renderSkills(); }
+function arcFortDel(i){ arcEnsure().prog.fort.splice(i,1); FSV.arc.res=null; save(); renderSkills(); }
+function arcFortMove(i,d){ const p=arcEnsure().prog.fort; const j=i+d; if(j<0||j>=p.length) return; const t=p[i]; p[i]=p[j]; p[j]=t; FSV.arc.res=null; save(); renderSkills(); }
+function arcFortClear(){ arcEnsure().prog.fort=[]; FSV.arc.res=null; save(); renderSkills(); }
+function arcLevel(li){ fsStop(); FSV.arc.li=li; FSV.arc.res=null; FSV.arc.idx=0; FSV.arc.msg=''; renderSkills(); }
+/* ---------- run + play back ---------- */
+function arcRun(){
+ const F=FSV.arc, g=F.g, A=arcEnsure(); fsStop();
+ if(g==='fort'){ if(!A.prog.fort.length){ F.msg='Add some cards first.'; renderSkills(); return; } F.res=arcFortSim(A.prog.fort,F.li); }
+ else { if(!A.rules[g].length){ F.msg='Add at least one rule first. Tap Starter brain if you want a head start.'; renderSkills(); return; } F.res=ARC_G[g].sim(A.rules[g],F.li); }
+ F.idx=0; F.playing=true; F.msg=''; renderSkills();
+ const n=F.res.frames.length; const tick=function(){ F.idx++; arcStage(); if(F.idx<n-1){ FSV.anim=setTimeout(tick,g==='fort'?340:(g==='fighter'?200:130)); } else { F.playing=false; FSV.anim=null; arcFinish(); } };
+ FSV.anim=setTimeout(tick,300);
+}
+function arcSkip(){ const F=FSV.arc; if(!F.res) return; fsStop(); F.idx=F.res.frames.length-1; F.playing=false; arcFinish(); }
+function arcFinish(){
+ const F=FSV.arc, A=arcEnsure(), g=F.g, r=F.res; if(!r) return;
+ const prev=A.stars[g][F.li]||0; let note='';
+ if(r.win){ if(r.stars>prev){ A.stars[g][F.li]=r.stars; if(prev===0){ fsXP(10+5*r.stars,'first win'); fsOnce('arc_'+g+F.li); } else fsXP(4,'more stars'); } else fsXP(1);
+  fsHit('arcade'); fsHit('game'); fsHit('code'); }
+ save(); renderSkills();
+}
+function arcResultHTML(){
+ const F=FSV.arc, g=F.g, r=F.res; if(!r||F.playing||F.idx<r.frames.length-1) return '';
+ let h='<div class="arcRes '+(r.win?'win':'lose')+'"><div style="font-size:22px;font-weight:800">'+(r.win?'🏆 YOU WIN':'Not yet, try again')+' '+(r.win?arcStarsHTML(r.stars):'')+'</div><p class="small">'+fsEsc(r.msg)+'</p>';
+ if(g!=='fort'){ const rules=arcRules(); h+='<div class="tiny">'+rules.map(function(x,i){ return 'Rule '+(i+1)+' fired '+r.fired[i]+'×'; }).join(' · ')+'</div>'; }
+ if(r.win&&F.li<2) h+='<button class="gold full" style="margin-top:8px" onclick="arcLevel('+(F.li+1)+')">Next level ▶</button>';
+ h+='<button class="chip full" style="margin-top:6px" onclick="arcSay(\''+fsEsc(r.msg).replace(/'/g,'')+'\',\'arcres\')">🔊 Read it to me</button></div>';
+ return h;
+}
+function arcGameHTML(){
+ const F=FSV.arc, g=F.g, G=ARC_G[g], A=arcEnsure(), L=G.levels[F.li];
+ let h='<h2>'+G.ic+' '+G.name+'</h2>';
+ h+='<div class="fsChips">'+G.levels.map(function(l,i){ return '<button class="fsChip'+(F.li===i?' on':'')+'" onclick="arcLevel('+i+')">'+(i+1)+'. '+fsEsc(l.name)+' '+(A.stars[g][i]?'⭐'.repeat(A.stars[g][i]):'')+'</button>'; }).join('')+'</div>';
+ h+='<details class="v40Det"><summary>📘 How to play <button class="fsRead" onclick="event.preventDefault();arcSay(ARC_G.'+g+'.intro,\'arcintro\')">🔊 Read it to me</button></summary><p class="small">'+fsEsc(G.intro)+'</p></details>';
+ if(F.msg) h+='<div class="fsToast">'+fsEsc(F.msg)+'</div>';
+ h+='<div id="arcStage" class="arcStage">'+arcDraw()+'</div>';
+ h+='<div class="tiny" style="margin:4px 0">💡 '+fsEsc(L.tip)+'</div>';
+ h+='<div class="fsRow" style="margin:6px 0"><button class="green" style="flex:2" '+(F.playing?'disabled':'')+' onclick="arcRun()">▶ Run it</button><button '+(F.playing?'':'disabled')+' onclick="arcSkip()">⏭ Skip</button></div>';
+ h+=arcResultHTML();
+ if(g==='fort') h+=arcFortBuilderHTML(); else h+=arcRulesHTML();
+ return h;
+}
+function arcRulesHTML(){
+ const F=FSV.arc, g=F.g, V=ARC_V[g], rules=arcRules(); let h='<div class="label" style="margin-top:10px">🧠 Your Rule Brain <span class="tiny">(top rule that fits wins)</span></div>';
+ h+=rules.length?rules.map(function(r,i){ return '<div class="arcRule"><span class="arcN">'+(i+1)+'</span><span class="arcT">'+fsEsc(arcRuleText(g,r))+'</span><span class="arcBtns"><button onclick="arcMoveRule('+i+',-1)">↑</button><button onclick="arcMoveRule('+i+',1)">↓</button><button onclick="arcDelRule('+i+')">✕</button></span></div>'; }).join(''):'<p class="tiny">No rules yet. Tap Starter brain, or build one below, or say it.</p>';
+ h+='<div class="fsRow" style="margin:6px 0"><button class="gold" onclick="arcVoiceRule()">'+(F.listening?'🎙️ Listening…':'🎤 Say a rule')+'</button><button onclick="arcStarter()">⚡ Starter brain</button><button onclick="arcClearRules()">🗑 Clear</button></div>';
+ h+='<div class="label">1. WHEN (pick up to 2)</div><div class="arcChips">'+V.w.map(function(o){ const on=F.pickW.indexOf(o[0])>=0; return '<button class="arcChip'+(on?' on':'')+'" onclick="arcPickW(\''+o[0]+'\')"><span>'+o[1]+'</span>'+fsEsc(o[2])+'</button>'; }).join('')+'</div>';
+ h+='<div class="label">2. DO</div><div class="arcChips">'+V.d.map(function(o){ const on=F.pickD===o[0]; return '<button class="arcChip'+(on?' on':'')+'" onclick="arcPickD(\''+o[0]+'\')"><span>'+o[1]+'</span>'+fsEsc(o[2])+'</button>'; }).join('')+'</div>';
+ h+='<button class="gold full" style="margin-top:8px" onclick="arcAddRule()">➕ Add this rule'+(F.pickW.length&&F.pickD?': '+fsEsc(arcRuleText(g,{w:F.pickW,d:F.pickD})):'')+'</button>';
+ h+=arcSayBoxHTML();
+ return h;
+}
+function arcSayBoxHTML(){ return '<details class="v40Det"><summary>⌨️ Type or dictate a rule</summary><div class="fsRow"><input id="arcSay" class="fsIn" placeholder="when the enemy is winding up, block"><button onclick="arcTypeRule()">Add</button></div><div class="tiny">On iPhone you can tap the 🎤 on your keyboard to talk instead of type.</div></details>'; }
+function arcFortBuilderHTML(){
+ const F=FSV.arc, p=arcEnsure().prog.fort, L=ARC_FORT[F.li]; const N={run:['🏃','Run'],jump:['🦘','Jump'],build:['🧱','Build']};
+ let h='<div class="label" style="margin-top:10px">🃏 Your cards <span class="tiny">(tap the number to repeat; max '+L.limit+' builds; par '+L.par+' moves)</span></div>';
+ h+=p.length?p.map(function(c,i){ return '<div class="arcRule"><span class="arcN">'+(i+1)+'</span><span class="arcT">'+N[c.c][0]+' '+N[c.c][1]+'</span><button class="arcRep" onclick="arcFortCycle('+i+')">×'+c.n+'</button><span class="arcBtns"><button onclick="arcFortMove('+i+',-1)">↑</button><button onclick="arcFortMove('+i+',1)">↓</button><button onclick="arcFortDel('+i+')">✕</button></span></div>'; }).join(''):'<p class="tiny">No cards yet. Tap a card below or say it.</p>';
+ h+='<div class="arcChips">'+['run','jump','build'].map(function(c){ return '<button class="arcChip" onclick="arcFortAdd(\''+c+'\')"><span>'+N[c][0]+'</span>'+N[c][1]+'</button>'; }).join('')+'</div>';
+ h+='<div class="fsRow" style="margin:6px 0"><button class="gold" onclick="arcVoiceRule()">'+(F.listening?'🎙️ Listening…':'🎤 Say your cards')+'</button><button onclick="arcFortClear()">🗑 Clear</button></div>'+arcSayBoxHTML();
+ return h;
+}
+/* ---------- wire into the Lab ---------- */
+(function(){
+ const css='.arcSvg{width:100%;max-height:44vh;display:block;border-radius:14px;margin:0 auto}.arcStage{background:#0b1220;border-radius:14px;overflow:hidden;border:1px solid #334155}.arcBig{font-size:34px;display:block}.arcTile{text-align:center}.arcRule{display:flex;align-items:center;gap:8px;background:rgba(148,163,184,.1);border-radius:12px;padding:8px;margin:5px 0}.arcN{background:#facc15;color:#000;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;flex:none}.arcT{flex:1;font-size:14px}.arcBtns{display:flex;gap:4px}.arcBtns button,.arcRep{padding:6px 10px;border-radius:10px;min-width:0}.arcChips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.arcChip{flex:1 1 44%;padding:10px 6px;border-radius:14px;font-size:13px;line-height:1.2;border:2px solid #334155}.arcChip span{display:block;font-size:26px}.arcChip.on{border-color:#facc15;background:rgba(250,204,21,.18)}.arcRes{border-radius:14px;padding:12px;margin:8px 0}.arcRes.win{background:rgba(34,197,94,.18);border:1px solid #22c55e}.arcRes.lose{background:rgba(239,68,68,.14);border:1px solid #ef4444}.v40Mic{padding:6px 10px;border-radius:10px;margin-left:6px}.fsRead{padding:6px 10px;border-radius:10px;font-size:13px}';
+ if(!document.getElementById('arcCss')){ const st=document.createElement('style'); st.id='arcCss'; st.textContent=css; document.head.appendChild(st); }
+})();
+function fsBack(){ fsStop(); const v=FSV.view; FSV.msg=''; if(FSV.arc) FSV.arc.msg='';
+ if(v==='hub'){ goBack(); return; }
+ if(v==='quiz'){ FSV.view=FSV.quiz&&FSV.quiz.id==='cr'?'code':'lesson'; }
+ else if(v==='lesson'){ FSV.view='tlist'; }
+ else if(v==='agame'){ FSV.view='arcade'; }
+ else if(v==='qlearn'){ FSV.view='arcade'; }
+ else if(v==='codeVis'||v==='codeTyp'){ FSV.view='code'; }
+ else FSV.view='hub';
+ renderSkills(); window.scrollTo(0,0);
+}
+
+
+/* =====================================================================
+   V40 LEARNING AS A GAME: swipe cards, football drive quiz, read-aloud,
+   new missions, Teach the Robot steps
+   ===================================================================== */
+function arcOpenHub(){ FSV.view='arcade'; FSV.msg=''; fsStop(); showScreen('skills'); }
+/* ---- missions use the Code Games now ---- */
+function fsGameMission(g){
+ if(g==='qlearn') return {track:'game',kind:'game',id:'qlearn',icon:'🤖',title:'AI Game: Teach the Robot',desc:'Train a robot with rewards and watch it learn.'};
+ const G=ARC_G[g]||ARC_G.racer; return {track:'arcade',kind:'arcade',id:ARC_G[g]?g:'racer',icon:G.ic,title:'Code Game: '+G.name,desc:'Program your player with a few taps (or your voice), press Run and beat a level.'};
+}
+function fsPickMission(key){
+ const S=fsEnsure(), D=fsD(), dow=keyToLocalDate(key).getDay();
+ const nextL=function(list){ return list.find(function(l){return !fsIsDone(l.id);}); };
+ const lessonM=function(L,track){ return {track:track,kind:'lesson',id:L.id,icon:L.icon,title:(track==='stocks'?'Stocks: ':'AI: ')+L.title,desc:'Swipe the short cards, play with the practice chart or examples, then score a drive with the check.'}; };
+ const order=['racer','runner','fighter','fort']; const wk=Math.abs(fsHash(key.slice(0,7)+Math.floor(keyToLocalDate(key).getDate()/7)));
+ const arcM=function(off){ const g=order[(wk+off)%4]; return fsGameMission(g); };
+ const stock=nextL(D.stocks), ai=nextL(D.ai);
+ if(dow===1) return stock?lessonM(stock,'stocks'):fsTradeMission();
+ if(dow===2) return ai?lessonM(ai,'ai'):arcM(1);
+ if(dow===3) return arcM(0);
+ if(dow===4) return fsCount(D.stocks)>=3?fsTradeMission():(stock?lessonM(stock,'stocks'):fsTradeMission());
+ if(dow===5) return (Math.abs(fsHash(key))%2===0)?fsGameMission('qlearn'):arcM(2);
+ return stock?lessonM(stock,'stocks'):(ai?lessonM(ai,'ai'):arcM(0));
+}
+function fsOpenMission(){
+ const M=fsDay().mission; if(!M) return fsOpenLab(); FSV.msg=''; fsStop();
+ if(M.kind==='lesson'){ FSV.track=M.track; FSV.lesson=M.id; FSV.view='lesson'; FSV.card=0; }
+ else if(M.kind==='level'){ fsCodeOpen(M.id); }
+ else if(M.kind==='read'){ fsStartQuiz('cr'); }
+ else if(M.kind==='round'){ FSV.view='trade'; }
+ else if(M.kind==='arcade'){ arcEnsure(); FSV.arc.g=ARC_G[M.id]?M.id:'racer'; FSV.arc.li=0; FSV.arc.res=null; FSV.arc.idx=0; FSV.view='agame'; }
+ else if(M.kind==='game'&&M.id==='qlearn'){ FSV.view='qlearn'; fsQLNew(); }
+ else { FSV.view='arcade'; }
+ showScreen('skills');
+}
+/* ---- lessons as swipe cards ---- */
+const FS_CARD_ICONS=['💡','🔍','⚙️','🎯','🚀','🧠'];
+function fsLessonCards(L){
+ const cards=[]; L.paras.forEach(function(p,i){ cards.push({ic:i===0?L.icon:FS_CARD_ICONS[(i)%FS_CARD_ICONS.length],t:p,kind:'text'}); });
+ const hasChart=/^st/.test(L.id)||(L.charts&&L.charts.length)||L.calc; if(hasChart) cards.push({ic:'📊',t:'Try it: play with the chart below.',kind:'chart'});
+ cards.push({ic:'⭐',t:L.remember,kind:'remember'});
+ return cards;
+}
+function fsCardGo(d){ const L=fsLessonById(FSV.lesson); if(!L) return; const n=fsLessonCards(L).length; FSV.card=Math.max(0,Math.min(n-1,(FSV.card||0)+d)); renderSkills(); window.scrollTo(0,0); }
+function fsLessonHTML(){
+ const L=fsLessonById(FSV.lesson); if(!L) return '<p>Lesson not found.</p>';
+ const cards=fsLessonCards(L); const ci=Math.max(0,Math.min(cards.length-1,FSV.card||0)); const c=cards[ci]; const last=ci===cards.length-1;
+ let h='<div class="inner lsHead"><div class="tiny">'+(FSV.track==='ai'?'AI Brain':'Stocks 101')+' · card '+(ci+1)+' of '+cards.length+'</div><h2 style="margin:2px 0">'+L.icon+' '+fsEsc(L.title)+'</h2>'
+  +'<div class="fsBar"><i style="width:'+Math.round((ci+1)/cards.length*100)+'%"></i></div></div>';
+ h+='<div class="inner fsCard'+(c.kind==='remember'?' rem':'')+'"><div class="fsCardIc">'+c.ic+'</div>'+(c.kind==='remember'?'<div class="tiny">REMEMBER THIS</div>':'')+'<p class="fsCardT">'+fsEsc(c.t)+'</p>'
+  +'<button class="fsRead" onclick="v38Say('+JSON.stringify(c.t).replace(/"/g,'&quot;')+',\'card\')">🔊 Read it to me</button></div>';
+ if(c.kind==='chart') h+='<div class="inner">'+fsLessonCharts(L)+(L.calc?fsCalcHTML():'')+'</div>';
+ h+='<div class="fsRow" style="margin-top:8px"><button '+(ci?'':'disabled')+' onclick="fsCardGo(-1)">← Back</button>'+(last?'<button class="green" style="flex:2" onclick="fsStartQuiz(\''+L.id+'\')">🏈 Start the drive</button>':'<button class="gold" style="flex:2" onclick="fsCardGo(1)">Next card →</button>')+'</div>';
+ if(/^st/.test(L.id)) h+='<p class="tiny">'+fsEsc(FS_STONE.disclaimer)+'</p>';
+ return h;
+}
+/* ---- the check is a football drive ---- */
+function fsDriveHTML(Q){
+ const n=Q.items.length; const right=Q.picks.filter(function(p,i){return p!=null&&p===Q.items[i].right;}).length;
+ const yard=Math.round(right/n*100); const down=Math.min(4,1+Q.picks.filter(function(p,i){return p!=null&&p!==Q.items[i].right;}).length);
+ let s='<div class="fsDrive"><div class="fsField"><span class="fsEZ">TD</span><span class="fsBall" style="left:calc('+(4+yard*0.82)+'% - 12px)">🏈</span></div><div class="tiny">'+(Q.fin?(Q.pass?'🏆 TOUCHDOWN drive':'Drive stalled'):'Drive: '+right+' of '+n+' first downs · '+(n-Q.i-(Q.picks[Q.i]!=null?1:0))+' plays left')+'</div></div>';
+ return s;
+}
+const _fsQuizHTMLBase=fsQuizHTML;
+fsQuizHTML=function(){
+ const Q=FSV.quiz; if(!Q) return '';
+ let h=_fsQuizHTMLBase();
+ try{ h=fsDriveHTML(Q)+h; if(!Q.fin){ const it=Q.items[Q.i]; h=h.replace('<h3 style="margin:4px 0">','<button class="fsRead" style="float:right" onclick="v38Say('+JSON.stringify(it.q+' '+it.opts.join('. ')).replace(/"/g,'&quot;')+',\'q\')">🔊</button><h3 style="margin:4px 0">'); } }catch(e){}
+ return h;
+};
+/* ---- Teach the Robot: 3 clear steps ---- */
+const _fsQLHTMLBase=fsQLHTML;
+fsQLHTML=function(){
+ const Q=FSV.ql||(fsQLNew(),FSV.ql); const s1=Q.episodes>=20, s2=!!(Q.res||Q.watched);
+ const steps='<div class="fsSteps"><div class="'+(s1?'ok':'now')+'"><b>1</b> Tap <i>Practice 20 rounds</i></div><div class="'+(s1?(s2?'ok':'now'):'')+'"><b>2</b> Tap <i>Watch it play</i></div><div class="'+(s2?'now':'')+'"><b>3</b> Switch to <i>Hurry up</i> and compare</div></div>';
+ return _fsQLHTMLBase().replace(/(<\/p>)/,'$1'+steps);
+};
+/* ---- parent box text ---- */
+(function(){ const css='.fsCard{text-align:center;padding:18px 14px}.fsCardIc{font-size:56px}.fsCardT{font-size:19px;line-height:1.45;margin:10px 0}.fsCard.rem{background:linear-gradient(135deg,rgba(250,204,21,.18),rgba(34,197,94,.12));border:1px solid #facc15}.fsDrive{margin:6px 0}.fsField{position:relative;height:34px;border-radius:10px;background:repeating-linear-gradient(90deg,#166534 0 9.8%,#15803d 9.8% 10%);border:2px solid #fff;overflow:hidden}.fsEZ{position:absolute;right:0;top:0;bottom:0;width:12%;background:#facc15;color:#000;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:12px}.fsBall{position:absolute;top:3px;font-size:24px;transition:left .4s}.fsSteps{display:flex;gap:6px;margin:8px 0}.fsSteps div{flex:1;background:rgba(148,163,184,.12);border-radius:10px;padding:6px;font-size:12px;opacity:.6}.fsSteps div.now{opacity:1;border:1px solid #facc15}.fsSteps div.ok{opacity:1;background:rgba(34,197,94,.2)}.fsSteps b{background:#facc15;color:#000;border-radius:50%;padding:0 6px;margin-right:4px}';
+ if(!document.getElementById('v40Css2')){ const st=document.createElement('style'); st.id='v40Css2'; st.textContent=css; document.head.appendChild(st); } })();
+
+
 try{ v35Ensure(); }catch(e){ console.error(e); }
 /* ==V35-END== */
 
@@ -13923,6 +14619,15 @@ if(!looksConfigured){
           onChange({ id: change.doc.id, ...data });
         });
       }, (err) => console.error('JrSync listen error', err));
+    };
+
+    JrSync.listenVideos = function(householdId, onVideo){
+      return onSnapshot(query(collection(db, 'households', householdId, 'approvals'), where('status', '==', 'video')), (snap) => {
+        snap.docChanges().forEach((change) => {
+          if(change.type === 'removed') return;
+          onVideo({ id: change.doc.id, ...change.doc.data() });
+        });
+      }, (err) => console.error('JrSync video listen error', err));
     };
 
     JrSync.registerPush = async function(householdId, role){

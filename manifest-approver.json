@@ -6,6 +6,7 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
+  "share_target": { "action": "./approver.html", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } },
   "background_color": "#050507",
   "theme_color": "#050507",
   "icons": [

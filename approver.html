@@ -64,6 +64,17 @@ details.day{border:1px solid var(--line);border-radius:12px;margin:8px 0;backgro
     <button class="orange" onclick="disconnect()">Disconnect</button>
   </div>
 
+  <div id="videoSection" class="card hidden">
+    <h3>📹 Send Jr a video</h3>
+    <p class="tiny" style="margin:0 0 8px">Copy a YouTube link (or any video link), then tap the button. It lands in Jr's Locked In tab. On Android you can also use Share, then pick Approvals.</p>
+    <button class="gold" onclick="pasteSendVideo()">📋 Paste link and send</button>
+    <input id="vidUrl" placeholder="or paste a link here" style="width:100%;margin-top:8px;padding:12px;border-radius:12px;font-size:16px;background:#111;color:#fff;border:1px solid #333;box-sizing:border-box">
+    <input id="vidTitle" placeholder="Title (optional)" style="width:100%;margin-top:6px;padding:12px;border-radius:12px;font-size:16px;background:#111;color:#fff;border:1px solid #333;box-sizing:border-box">
+    <button onclick="sendVideoManual()" style="margin-top:6px">Send to Jr</button>
+    <p class="tiny" id="vidMsg" style="color:var(--orange)"></p>
+    <div id="vidSent"></div>
+  </div>
+
   <div id="queue"></div>
 
   <div id="reportsSection" class="card hidden">
@@ -112,6 +123,7 @@ function renderConnectionUI(){
   const paired = !!myState.householdId;
   document.getElementById('pairSection').classList.toggle('hidden', paired);
   document.getElementById('connectedSection').classList.toggle('hidden', !paired);
+  const vs=document.getElementById('videoSection'); if(vs) vs.classList.toggle('hidden', !paired);
   const notifBtn = document.getElementById('notifBtn');
   const rs=document.getElementById('roleSel'); if(rs) rs.value = myState.role || 'mom';
   const hh=document.getElementById('hhLine'); if(hh) hh.textContent = paired ? ('Household '+String(myState.householdId).slice(0,8)) : '';
@@ -258,6 +270,35 @@ function resolve(id, status){
 }
 
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- send Jr a video (appears in his Locked In tab) ---------- */
+function vidFirstUrl(t){ const m=String(t||'').match(/https?:\/\/[^\s"'<>]+/); return m?m[0]:''; }
+function vidSentList(){ try{ return JSON.parse(localStorage.getItem('sentVideos')||'[]'); }catch(e){ return []; } }
+function vidRenderSent(){ const el=document.getElementById('vidSent'); if(!el) return; const L=vidSentList().slice(0,5); el.innerHTML=L.length?'<div class="tiny" style="margin-top:6px">Sent recently:</div>'+L.map(v=>'<div class="tiny">✅ '+escapeHtml(v.title)+'</div>').join(''):''; }
+function vidMsg(t,good){ const el=document.getElementById('vidMsg'); if(el){ el.style.color=good?'#4ade80':'var(--orange)'; el.textContent=t; } }
+function sendVideo(url,title){
+  url=vidFirstUrl(url);
+  if(!url){ vidMsg('That is not a link. Copy the full link (it starts with https://) and try again.'); return; }
+  if(!window.JrSync||!window.JrSync.sendVideo||!myState.householdId){ vidMsg('Not connected yet. Wait a few seconds and try again.'); return; }
+  title=String(title||'').trim()||'Video from '+(myState.role==='dad'?'Dad':'Mom');
+  window.JrSync.sendVideo(myState.householdId,url,title,myState.role||'mom').then(()=>{
+    const L=vidSentList(); L.unshift({title:title,url:url,at:Date.now()}); try{ localStorage.setItem('sentVideos',JSON.stringify(L.slice(0,20))); }catch(e){}
+    document.getElementById('vidUrl').value=''; document.getElementById('vidTitle').value=''; vidMsg('Sent. It will show up in Jr\'s Locked In tab the next time his app opens.',true); vidRenderSent();
+  }).catch(err=>{ console.error(err); vidMsg('Could not send. Check your connection and try again.'); });
+}
+function sendVideoManual(){ sendVideo(document.getElementById('vidUrl').value,document.getElementById('vidTitle').value); }
+async function pasteSendVideo(){
+  try{ const t=await navigator.clipboard.readText(); const u=vidFirstUrl(t); if(!u){ vidMsg('Nothing that looks like a link on your clipboard. Copy the video link first.'); return; } document.getElementById('vidUrl').value=u; sendVideo(u,document.getElementById('vidTitle').value); }
+  catch(e){ vidMsg('Your phone did not allow pasting. Long-press the box below, tap Paste, then tap Send to Jr.'); document.getElementById('vidUrl').focus(); }
+}
+(function shareTarget(){
+  try{ const q=new URLSearchParams(location.search); const u=vidFirstUrl(q.get('url')||q.get('text')||''); if(!u) return;
+    const vu=document.getElementById('vidUrl'); const vt=document.getElementById('vidTitle'); if(vu) vu.value=u; if(vt&&q.get('title')) vt.value=q.get('title').slice(0,80);
+    history.replaceState(null,'',location.pathname);
+    let tries=0; const t=setInterval(()=>{ tries++; if(window.JrSync&&window.JrSync.sendVideo&&myState.householdId){ clearInterval(t); sendVideo(u,q.get('title')||''); } else if(tries>40){ clearInterval(t); vidMsg('Link filled in. Tap Send to Jr.'); } },500);
+  }catch(e){}
+})();
+document.addEventListener('DOMContentLoaded',vidRenderSent);
 
 window.onJrSyncReady = function(){
   if(myState.householdId) startListening();
@@ -460,6 +501,14 @@ if(!looksConfigured){
     JrSync.getPhoto = async function(householdId, docId){
       const snap = await getDoc(doc(db, 'households', householdId, 'approvals', docId));
       return snap.exists() ? (snap.data().data || null) : null;
+    };
+
+    // A video link for Jr's Locked In tab. Stored in the same approvals collection
+    // (status 'video') so no new Firestore rule is needed.
+    JrSync.sendVideo = async function(householdId, url, title, role){
+      const id = 'vid_' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+      await setDoc(doc(db, 'households', householdId, 'approvals', id), { kind: 'video', status: 'video', url: String(url).slice(0,500), title: String(title).slice(0,90), by: role || 'mom', sentAt: Date.now() }, { merge: true });
+      return id;
     };
 
     JrSync.resolveApproval = async function(householdId, approvalId, role, status, note){
