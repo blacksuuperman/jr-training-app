@@ -500,7 +500,7 @@ const DAYS_TOTAL=30;
 // must survive every future update instead of getting wiped. Any new state
 // field a future round adds gets backfilled by an explicit migration line
 // below (state.x = state.x || ...) instead of relying on a full reset.
-const BUILD_VERSION='v40-hustle-rewards';
+const BUILD_VERSION='v41-trading-xp';
 const FORCE_RESET_ON_UPDATE=false;
 const baseWeight=0;
 
@@ -5852,6 +5852,7 @@ function renderToday(){
   </div>`;
  }
  document.getElementById('screen_today').innerHTML=body;
+ try{ honorMaybeShow(); }catch(e){}
  ensureTodayLiveTimer();
  ensureTodayResizeSync();
  compartmentalizeCards();
@@ -8652,6 +8653,7 @@ function renderGrades(){
   +grBox('gr_week','📅 This week',ws.nights+' of 5 nights graded',tonight+weekChartHTML(),false)
   +grBox('gr_extra','🚀 Extra Mile',exTier().icon+' '+exTier().tier+(exPendingCount()?' · '+exPendingCount()+' waiting for Dad':' · jobs, goals, levels'),extraBoxHTML(),false)
   +grBox('gr_pts','⭐ My Bonus Points',fmtPts(pointsBalance(sched))+' points · shop & cash in',ptsBoxHTML(),false)
+  +grBox('gr_xp','📊 My XP','averages by subject',xpBoxHTML(),false)
   +grBox('gr_film','🎬 Film Study score','today '+evoPctLabel(filmDayStats(todayKey,sched).pct)+' · week '+evoPctLabel(ov.film.pct),filmBoxHTML(ov,sched),false)
   +grBox('gr_nut','🍽️ Nutrition logging','today '+evoPctLabel(nutriDayStats(todayKey,sched).pct)+' · week '+evoPctLabel(ov.nutri.pct),nutriBoxHTML(ov,sched),false)
   +grBox('gr_train','⚡ Footwork','today '+(function(){ const t=trainDayStats(todayKey,sched); return t.done?'done ✅':(t.pending?'waiting':(t.required?'missed':'no session')); })()+' · week '+evoPctLabel(ov.train.pct),trainBoxHTML(ov,sched),false)
@@ -8933,6 +8935,8 @@ function renderParent(){
    ['lessons','📚','Daily lessons',(function(){ const p=histPlan(localDateKey()); return p?p.fig.name+' · day '+(p.di+1)+' of 5':'weekend, no lessons'; })()],
    ['extra','🚀','Extra Mile & jobs',exPendingCount()?exPendingCount()+' waiting for you':'jobs, awards, levels'],
    ['integ','🛡','Integrity',(function(){ const c=intFlags7(); const t=c.fast+c.skip+c.reopen+c.daytype+c.clock; return v34ClockBad()?'clock is off':(t+' flag'+(t===1?'':'s')+' this week'); })()],
+   ['v41mkt','📈','Live market data',(function(){ try{ return mktEnsure().key?(mktLiveOK()?'live':'key saved'):'practice prices'; }catch(e){ return ''; } })()],
+   ['v41xp','📊','XP & averages',(function(){ try{ var S=xpStats(14); return S.total.days?('avg '+xpFmt(S.avgDay)+' XP a day'):'none yet'; }catch(e){ return ''; } })()],
    ['v40','🏆','Rewards & points',(function(){ try{ return Math.round(ecoBalance())+' saved'+((ecoEnsure().orders.filter(function(o){return o.status==='open';}).length)?' · orders waiting':''); }catch(e){ return ''; } })()],
    ['answers','📝','Answers & training log',state.answerLog.length+' answers saved'],
    ['locked','📹','Locked In videos',state.lockedIn.videos.length+' video'+(state.lockedIn.videos.length===1?'':'s')+' on his tab'],
@@ -8973,6 +8977,8 @@ function renderParent(){
  else if(parentBox==='hype') body=hypeBoxHTML();
  else if(parentBox==='supp') body=suppBoxHTML();
  else if(parentBox==='lessons') body=lessonsBoxHTML();
+ else if(parentBox==='v41mkt') body=mktParentHTML();
+ else if(parentBox==='v41xp') body=xpParentHTML();
  else if(parentBox==='v40') body=ecoParentHTML();
  else if(parentBox==='answers') body=answersBoxHTML();
  else if(parentBox==='locked') body=lockedBoxHTML();
@@ -9102,7 +9108,8 @@ function tutSteps(){
   ,{icon:'🏆',title:'Daily points and your bank',html:
    '<p>New: <b>🕹️ Games</b> on Today opens four coding games: Racer, Runner, Fighter and Fort Builder. You tap or say the rules, press Run and watch your player play.</p>'
    +'<p>Every day you can earn up to <b>100 daily points</b> for school, Footwork, hips, training, history and heritage. You need <b>90</b> to play games that day, and they start over every morning.</p>'
-   +'<p>Points over 90, extra jobs, projects and the Friday tests go in your <b>saved bank</b>. Spend it in <b>🏆 Rewards</b> on extra hours, Fortnite and PS5 credit, snacks and day-off passes. Missed points can only be collected until <b>10 AM the next day</b>.</p>'}
+   +'<p>Points over 90, extra jobs, projects and the Friday tests go in your <b>saved bank</b>. Spend it in <b>🏆 Rewards</b> on extra hours, Fortnite and PS5 credit, snacks and day-off passes. Missed points can only be collected until <b>10 AM the next day</b>.</p>'
+   +'<p><b>You police yourself now.</b> Nobody chases you. If you do not follow the schedule and do things the right way, you do not get rewarded. Read your Code of Honor in Rewards.</p>'}
  ];
 }
 function tutorialOpen(i){ tutIdx=Math.max(0,Math.min(tutSteps().length-1,i||0)); tutorialRender(); }
@@ -13235,6 +13242,8 @@ function renderSkills(){
    case 'trade': h+=fsTradeHTML(); break;
    case 'tradeRes': h+=fsTradeResHTML(); break;
    case 'arcade': h+=arcHubHTML(); break;
+   case 'market': h+=mktHTML(); break;
+   case 'glossary': h+=glossaryHTML(); break;
    case 'agame': h+=arcGameHTML(); break;
    case 'qlearn': h+=fsQLHTML(); break;
    case 'code': h+=fsCodeHubHTML(); break;
@@ -13254,7 +13263,7 @@ function fsHubHTML(){
  if(M) h+='<div class="fsMission'+(day.done?' done':'')+'"><div class="tiny">Today\'s mission '+(day.done?'· complete ✅':'')+'</div><b>'+fsEsc(M.icon)+' '+fsEsc(M.title)+'</b><div class="small">'+fsEsc(M.desc)+'</div>'+(day.done?'':'<button class="gold full" style="margin-top:8px" onclick="fsOpenMission()">Start today\'s mission</button>')+'</div>';
  h+='<div class="fsGrid">'
   +'<button class="fsTile" onclick="FSV.track=\'stocks\';FSV.view=\'tlist\';renderSkills()"><b>📈 Stocks 101</b><span class="tiny">'+fsCount(D.stocks)+' of '+D.stocks.length+' lessons</span></button>'
-  +'<button class="fsTile" onclick="FSV.view=\'trade\';renderSkills()"><b>📊 Paper Trading</b><span class="tiny">'+S.rounds.length+' rounds played</span></button>'
+  +'<button class="fsTile" onclick="FSV.view=\'market\';renderSkills()"><b>📈 Trading Floor</b><span class="tiny">Ticker, live prices, pretend money</span></button>'
   +'<button class="fsTile" onclick="FSV.track=\'ai\';FSV.view=\'tlist\';renderSkills()"><b>🧠 AI Brain</b><span class="tiny">'+fsCount(D.ai)+' of '+D.ai.length+' lessons</span></button>'
   +'<button class="fsTile" onclick="FSV.view=\'arcade\';renderSkills()"><b>🕹️ Code Games</b><span class="tiny">Racer, Runner, Fighter, Fort · '+arcStarsTotal()+'/36 ⭐</span></button>'
   +'<button class="fsTile" onclick="FSV.view=\'code\';renderSkills()"><b>🧩 Code Lab</b><span class="tiny">'+Object.keys(S.code).length+' of '+(D.codeVisual.length+D.codeTyped.length)+' puzzles</span></button>'
@@ -13923,12 +13932,13 @@ function ecoJrHTML(compact){
  h+='<details class="v40Det"><summary>🏅 Hustle badges</summary><div class="fsChips">'+ECO_TIERS.map(function(t){ const on=T.total>=t[0]; return '<span class="fsChip'+(on?' lit':'')+'" style="'+(on?'':'opacity:.45')+'">'+t[1]+' '+t[2]+' · '+t[0]+'</span>'; }).join('')+'</div><p class="tiny">Badges are for total points earned since the fresh start, even after you spend them.</p></details>';
  return h;
 }
-function ecoHowText(){ const E=ecoEnsure(); return 'Every day you can earn up to 100 daily points for doing your school, Footwork, hips and training. You need '+E.target+' to play games that day. Daily points start over every morning. Points above '+E.target+' go in your saved bank. You also earn saved points for extras like jobs, projects, the dog yard, the Friday tests and Future Skills. Saved points buy weekend hours, Fortnite credit, snacks, and day-off passes. Missed points can only be collected until '+E.deadlineHour+' AM the next day.'; }
+function ecoHowText(){ const E=ecoEnsure(); return 'Every day you can earn up to 100 daily points for doing your school, Footwork, hips and training. You need '+E.target+' to play games that day. Daily points start over every morning. Points above '+E.target+' go in your saved bank. You also earn saved points for extras like jobs, projects, the dog yard, the Friday tests and Future Skills. Saved points buy weekend hours, Fortnite credit, snacks, and day-off passes. Missed points can only be collected until '+E.deadlineHour+' AM the next day. Nobody chases you. It is up to you to police yourself. If you do not follow the schedule and do things the right way, you do not get rewarded.'; }
 function ecoHowHTML(){ const E=ecoEnsure();
  return '<div class="v40How"><div><b>1. Daily points</b><br>Up to 100 a day. Need <b>'+E.target+'</b> to play games. They reset every morning. Finish school, Footwork, hips, training, history and heritage, at '+state.dailyGames.minPct+'% or better, with nothing skipped.</div>'
   +'<div><b>2. Games</b><br>Hit '+E.target+' on a school day: <b>'+v40HM(E.weekdayMin)+'</b> of games and phone. Weekends: <b>'+v40HM(E.weekendMin)+'</b> a day when your week is at '+E.weekendPct+'% or better.</div>'
   +'<div><b>3. Saved points</b><br>Extras, projects and anything above '+E.target+' daily points go in your bank. Spend them: an extra hour is <b>'+E.hourCost+'</b> points (up to '+E.maxExtraHr+' a day), $10 of Fortnite or PS5 credit is <b>'+E.giftPer10+'</b>.</div>'
-  +'<div><b>4. Deadline</b><br>Missed points can be collected until <b>'+E.deadlineHour+' AM</b> the next day. After that they are gone.</div></div>'; }
+  +'<div><b>4. Deadline</b><br>Missed points can be collected until <b>'+E.deadlineHour+' AM</b> the next day. After that they are gone.</div>'
+  +'<div><b>5. You police yourself</b><br>Nobody chases you. If you do not follow the schedule and do things the way they are supposed to be done, you do not get rewarded. <button class="chip" onclick="honorReview()">📜 My Code of Honor</button></div></div>'; }
 function ecoHoursHTML(){
  const E=ecoEnsure(); let h='<p class="tiny">Each extra hour costs '+E.hourCost+' points, up to '+E.maxExtraHr+' extra hours a day. Pick a day and tap the hours you want.</p>';
  ecoWeekendDays().forEach(function(k){ const x=ecoDayHours(k); const left=E.maxExtraHr-(E.hours[k]||0);
@@ -14220,7 +14230,7 @@ function arcEnsure(){
  return A;
 }
 function arcStarsTotal(){ const A=arcEnsure(); let n=0; Object.keys(A.stars).forEach(function(g){ A.stars[g].forEach(function(x){ n+=x; }); }); return n; }
-function arcOpen(g){ const F=arcEnsure&&arcEnsure(); FSV.view=g?'agame':'arcade'; if(g){ FSV.arc.g=g; FSV.arc.li=0; FSV.arc.res=null; FSV.arc.idx=0; FSV.arc.pickW=[]; FSV.arc.pickD=null; FSV.arc.msg=''; } fsStop(); showScreen('skills'); renderSkills(); window.scrollTo(0,0); }
+function arcOpen(g){ const F=arcEnsure&&arcEnsure(); FSV.view=g?'agame':'arcade'; if(g){ FSV.arc.g=g; FSV.arc.li=0; FSV.arc.res=null; FSV.arc.idx=0; FSV.arc.pickW=[]; FSV.arc.pickD=null; FSV.arc.msg=''; FSV.arc.codeText=null; FSV.arc.codeErr=null; } fsStop(); showScreen('skills'); renderSkills(); window.scrollTo(0,0); }
 function arcSay(text,key){ try{ v38Say(text,key); }catch(e){} }
 function arcStarsHTML(n){ return '⭐'.repeat(n)+'<span style="opacity:.3">'+'⭐'.repeat(3-n)+'</span>'; }
 /* ---------- hub ---------- */
@@ -14321,6 +14331,7 @@ function arcLevel(li){ fsStop(); FSV.arc.li=li; FSV.arc.res=null; FSV.arc.idx=0;
 /* ---------- run + play back ---------- */
 function arcRun(){
  const F=FSV.arc, g=F.g, A=arcEnsure(); fsStop();
+ if(F.mode==='code'){ if(!arcCodeApply(true)){ renderSkills(); return; } }
  if(g==='fort'){ if(!A.prog.fort.length){ F.msg='Add some cards first.'; renderSkills(); return; } F.res=arcFortSim(A.prog.fort,F.li); }
  else { if(!A.rules[g].length){ F.msg='Add at least one rule first. Tap Starter brain if you want a head start.'; renderSkills(); return; } F.res=ARC_G[g].sim(A.rules[g],F.li); }
  F.idx=0; F.playing=true; F.msg=''; renderSkills();
@@ -14332,7 +14343,7 @@ function arcFinish(){
  const F=FSV.arc, A=arcEnsure(), g=F.g, r=F.res; if(!r) return;
  const prev=A.stars[g][F.li]||0; let note='';
  if(r.win){ if(r.stars>prev){ A.stars[g][F.li]=r.stars; if(prev===0){ fsXP(10+5*r.stars,'first win'); fsOnce('arc_'+g+F.li); } else fsXP(4,'more stars'); } else fsXP(1);
-  fsHit('arcade'); fsHit('game'); fsHit('code'); }
+  const M0=fsDay().mission; if(M0&&M0.codeMode&&F.mode!=='code'){ FSV.msg='Today\'s mission is to write the rules as code. Tap ⌨️ Code it and win again.'; } else { fsHit('arcade'); fsHit('game'); fsHit('code'); } }
  save(); renderSkills();
 }
 function arcResultHTML(){
@@ -14353,7 +14364,9 @@ function arcGameHTML(){
  h+='<div class="tiny" style="margin:4px 0">💡 '+fsEsc(L.tip)+'</div>';
  h+='<div class="fsRow" style="margin:6px 0"><button class="green" style="flex:2" '+(F.playing?'disabled':'')+' onclick="arcRun()">▶ Run it</button><button '+(F.playing?'':'disabled')+' onclick="arcSkip()">⏭ Skip</button></div>';
  h+=arcResultHTML();
- if(g==='fort') h+=arcFortBuilderHTML(); else h+=arcRulesHTML();
+ h+='<div class="fsRow" style="margin-top:10px"><button class="fsChip'+(F.mode!=='code'?' on':'')+'" style="flex:1" onclick="arcMode(\'tap\')">🧩 Tap it</button><button class="fsChip'+(F.mode==='code'?' on':'')+'" style="flex:1" onclick="arcMode(\'code\')">⌨️ Code it</button></div>';
+ if(F.mode==='code') h+=arcCodeHTML();
+ else if(g==='fort') h+=arcFortBuilderHTML(); else h+=arcRulesHTML();
  return h;
 }
 function arcRulesHTML(){
@@ -14385,6 +14398,7 @@ function fsBack(){ fsStop(); const v=FSV.view; FSV.msg=''; if(FSV.arc) FSV.arc.m
  if(v==='quiz'){ FSV.view=FSV.quiz&&FSV.quiz.id==='cr'?'code':'lesson'; }
  else if(v==='lesson'){ FSV.view='tlist'; }
  else if(v==='agame'){ FSV.view='arcade'; }
+ else if(v==='glossary'){ FSV.view='market'; }
  else if(v==='qlearn'){ FSV.view='arcade'; }
  else if(v==='codeVis'||v==='codeTyp'){ FSV.view='code'; }
  else FSV.view='hub';
@@ -14411,7 +14425,9 @@ function fsPickMission(key){
  const stock=nextL(D.stocks), ai=nextL(D.ai);
  if(dow===1) return stock?lessonM(stock,'stocks'):fsTradeMission();
  if(dow===2) return ai?lessonM(ai,'ai'):arcM(1);
- if(dow===3) return arcM(0);
+ if(dow===3){ const wkn=Math.floor(keyToLocalDate(key).getDate()/7);
+  if(wkn%2===1){ const v=D.codeVisual.find(function(l){return !S.code[l.id];}), ty=D.codeTyped.find(function(l){return !S.code[l.id];}), nx=v||ty; if(nx) return {track:'code',kind:'level',id:nx.id,icon:v?'🧩':'⌨️',title:'Code Lab: '+nx.t,desc:v?'Solve the next block puzzle. Tap blocks to program the robot to the football.':'Type real JavaScript to solve the next challenge.'}; }
+  const m=arcM(0); m.codeMode=true; m.desc='Tap ⌨️ Code it and write your rules as real code lines, press Run and beat a level.'; return m; }
  if(dow===4) return fsCount(D.stocks)>=3?fsTradeMission():(stock?lessonM(stock,'stocks'):fsTradeMission());
  if(dow===5) return (Math.abs(fsHash(key))%2===0)?fsGameMission('qlearn'):arcM(2);
  return stock?lessonM(stock,'stocks'):(ai?lessonM(ai,'ai'):arcM(0));
@@ -14422,7 +14438,7 @@ function fsOpenMission(){
  else if(M.kind==='level'){ fsCodeOpen(M.id); }
  else if(M.kind==='read'){ fsStartQuiz('cr'); }
  else if(M.kind==='round'){ FSV.view='trade'; }
- else if(M.kind==='arcade'){ arcEnsure(); FSV.arc.g=ARC_G[M.id]?M.id:'racer'; FSV.arc.li=0; FSV.arc.res=null; FSV.arc.idx=0; FSV.view='agame'; }
+ else if(M.kind==='arcade'){ arcEnsure(); FSV.arc.g=ARC_G[M.id]?M.id:'racer'; FSV.arc.mode=M.codeMode?'code':'tap'; FSV.arc.codeText=null; FSV.arc.li=0; FSV.arc.res=null; FSV.arc.idx=0; FSV.view='agame'; }
  else if(M.kind==='game'&&M.id==='qlearn'){ FSV.view='qlearn'; fsQLNew(); }
  else { FSV.view='arcade'; }
  showScreen('skills');
@@ -14472,6 +14488,453 @@ fsQLHTML=function(){
 /* ---- parent box text ---- */
 (function(){ const css='.fsCard{text-align:center;padding:18px 14px}.fsCardIc{font-size:56px}.fsCardT{font-size:19px;line-height:1.45;margin:10px 0}.fsCard.rem{background:linear-gradient(135deg,rgba(250,204,21,.18),rgba(34,197,94,.12));border:1px solid #facc15}.fsDrive{margin:6px 0}.fsField{position:relative;height:34px;border-radius:10px;background:repeating-linear-gradient(90deg,#166534 0 9.8%,#15803d 9.8% 10%);border:2px solid #fff;overflow:hidden}.fsEZ{position:absolute;right:0;top:0;bottom:0;width:12%;background:#facc15;color:#000;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:12px}.fsBall{position:absolute;top:3px;font-size:24px;transition:left .4s}.fsSteps{display:flex;gap:6px;margin:8px 0}.fsSteps div{flex:1;background:rgba(148,163,184,.12);border-radius:10px;padding:6px;font-size:12px;opacity:.6}.fsSteps div.now{opacity:1;border:1px solid #facc15}.fsSteps div.ok{opacity:1;background:rgba(34,197,94,.2)}.fsSteps b{background:#facc15;color:#000;border-radius:50%;padding:0 6px;margin-right:4px}';
  if(!document.getElementById('v40Css2')){ const st=document.createElement('style'); st.id='v40Css2'; st.textContent=css; document.head.appendChild(st); } })();
+
+
+/* =====================================================================
+   V41: beginning XP before each subject, daily XP averages, Code of Honor
+   ===================================================================== */
+function xpEnsure(){
+ if(!state.xpLog||typeof state.xpLog!=='object'||Array.isArray(state.xpLog)) state.xpLog={};
+ if(typeof state.evo.xpBegin!=='boolean') state.evo.xpBegin=true;
+ return state.xpLog;
+}
+function xpFmt(n){ n=Math.round(Number(n)||0); return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','); }
+function xpBeginOn(t){ try{ return !!t&&state.evo.xpBegin!==false&&evoCfg().xpTarget&&evoTrackedTask(t)&&evoNeedsXP(t); }catch(e){ return false; } }
+function xpSaveBegin(taskId){
+ const e=scheduleEntry(taskId); const inp=document.getElementById('xpBegin_'+taskId); const raw=inp&&inp.value; const n=Math.round(Number(raw));
+ if(raw===''||raw==null||!(n>=0&&n<=10000000)){ alert('Type the XP number you see right now, before you start.'); return; }
+ if(e.xpBegin!=null&&e.actualStart!=null){ return; }
+ e.xpBegin=n; e.xpBeginAt=nowMinutes(); e.xpBeginBeforeStart=(e.actualStart==null); save(); render();
+}
+const _v34SeqBlockBase=v34SeqBlock;
+v34SeqBlock=function(taskId){
+ const b=_v34SeqBlockBase(taskId); if(b) return b;
+ try{ const t=evoTaskObj(taskId); if(xpBeginOn(t)){ const e=scheduleEntry(taskId); if(e.xpBegin==null&&e.actualStart==null) return 'Before you start, type the XP you have right now (your beginning XP) and tap Save beginning XP. Then tap Start.'; } }catch(err){}
+ return b;
+};
+function xpLogRecord(taskId,e){
+ try{ const L=xpEnsure(), k=localDateKey(); const t=evoTaskObj(taskId)||{}; L[k]=L[k]||{};
+  L[k][taskId]={name:t.name||taskId,sub:t.sub||taskId,begin:e.xpBegin!=null?e.xpBegin:null,end:e.xpEnd!=null?e.xpEnd:null,earned:e.xpGot!=null?e.xpGot:null,need:e.xpNeed||null,mins:e.dur||t.duration||null,at:Date.now()};
+  const ks=Object.keys(L).sort(); if(ks.length>120) ks.slice(0,ks.length-100).forEach(function(x){ delete L[x]; });
+ }catch(err){ console.error('xpLog',err); }
+}
+function xpSaveGot(taskId){
+ const e=scheduleEntry(taskId); const inp=document.getElementById('xpGot_'+taskId); const raw=inp&&inp.value; const n=Math.round(Number(raw));
+ if(raw===''||raw==null||!(n>=0&&n<=10000000)){ alert(e.xpBegin!=null?'Type the XP number you see right now (your ending XP).':'Type the XP you earned in this block.'); return; }
+ if(e.xpBegin!=null){
+  if(n<e.xpBegin){ alert('Your ending XP ('+xpFmt(n)+') is lower than your beginning XP ('+xpFmt(e.xpBegin)+'). Check the number and try again.'); return; }
+  e.xpEnd=n; e.xpGot=n-e.xpBegin;
+ } else { e.xpGot=n; }
+ xpLogRecord(taskId,e); save(); evoPartCache={at:0,wk:null,ov:null}; render();
+}
+const _xpPlanHTMLBase=xpPlanHTML;
+xpPlanHTML=function(t,e,i){
+ const cfg=state.evo; if(!cfg.xpTarget||!i.xp) return _xpPlanHTMLBase(t,e,i);
+ const id=t.id; let pre='';
+ if(state.evo.xpBegin!==false){
+  if(e.xpBegin!=null) pre='<div class="evoList">'+evoRowHTML(true,'Beginning XP — <b>'+xpFmt(e.xpBegin)+'</b>','')+'</div>';
+  else pre='<div class="exRow" style="border:1px solid #facc15"><b>Step 1: your beginning XP</b><div class="tiny">Look at the XP total on your school site right now and type that number. Do it before you tap Start. We use it to see how much XP you earn each day.</div>'
+   +'<div class="row" style="gap:6px;margin:6px 0"><input type="number" inputmode="numeric" id="xpBegin_'+id+'" placeholder="XP I have now" style="width:150px">'+v40MicBtn('xpBegin_'+id)+'<button class="gold" onclick="xpSaveBegin(\''+id+'\')">Save beginning XP</button></div></div>';
+ }
+ let base=_xpPlanHTMLBase(t,e,i);
+ if(e.xpBegin!=null){
+  base=base.replace('XP earned (type it when you are done)','Ending XP (type the number you see when you are done)')
+   .replace('placeholder="XP I earned"','placeholder="XP I have now (ending)"')
+   .replace('Save XP earned','Save ending XP')
+   .replace('value="'+(e.xpGot!=null?e.xpGot:'')+'"','value="'+(e.xpEnd!=null?e.xpEnd:'')+'"');
+  if(e.xpEnd!=null) base=base.replace('XP earned — <b>'+e.xpGot+'</b>','XP earned — <b>'+xpFmt(e.xpGot)+'</b> <span class="tiny">('+xpFmt(e.xpBegin)+' to '+xpFmt(e.xpEnd)+')</span>');
+ }
+ return pre+base;
+};
+/* ---- averages ---- */
+function xpStats(days){
+ days=days||14; const L=xpEnsure(); const out={subs:{},total:{days:0,earned:0},daily:[]}; const keys=[]; for(let i=0;i<days;i++) keys.push(dkAgo(i));
+ keys.forEach(function(k){ const D=L[k]; let dayTot=0,has=false; if(!D) { out.daily.push({k:k,xp:null}); return; }
+  Object.keys(D).forEach(function(id){ const r=D[id]; if(r.earned==null) return; has=true; dayTot+=r.earned; const S=out.subs[id]=out.subs[id]||{name:r.name,days:0,earned:0,mins:0,hit:0,need:0,last:null,first:null,lastBegin:null};
+   S.days++; S.earned+=r.earned; if(r.mins) S.mins+=r.mins; if(r.need){ S.need++; if(r.earned>=r.need) S.hit++; } S.last=r.end!=null?r.end:S.last; if(r.begin!=null&&S.lastBegin==null) S.lastBegin=r.begin; });
+  out.daily.push({k:k,xp:has?dayTot:null}); if(has){ out.total.days++; out.total.earned+=dayTot; } });
+ out.avgDay=out.total.days?out.total.earned/out.total.days:0;
+ const last7=out.daily.slice(0,7).filter(function(d){return d.xp!=null;}), prev7=out.daily.slice(7,14).filter(function(d){return d.xp!=null;});
+ out.a7=last7.length?last7.reduce(function(s,d){return s+d.xp;},0)/last7.length:null; out.p7=prev7.length?prev7.reduce(function(s,d){return s+d.xp;},0)/prev7.length:null;
+ return out;
+}
+function xpBoxHTML(){
+ const S=xpStats(14); const ids=Object.keys(S.subs);
+ if(!ids.length) return '<p class="small">No XP recorded yet. Each subject asks for your beginning XP before you start, and your ending XP when you finish. Your averages will show up here.</p>';
+ let h='<div class="fsHero"><div class="tiny">Average XP per school day (last 14 days)</div><h2 style="margin:0">'+xpFmt(S.avgDay)+'</h2><div class="tiny">'+S.total.days+' day'+(S.total.days===1?'':'s')+' recorded'+(S.a7!=null&&S.p7!=null?' · this week '+xpFmt(S.a7)+' vs last week '+xpFmt(S.p7)+(S.a7>S.p7?' ⬆️':(S.a7<S.p7?' ⬇️':'')):'')+'</div></div>';
+ h+='<div class="label" style="margin-top:8px">By subject</div>'+ids.map(function(id){ const s=S.subs[id]; const per=s.mins?s.earned/s.mins:null; return '<div class="exRow"><b>'+escapeHTML(s.name)+'</b><div class="tiny">Average '+xpFmt(s.earned/s.days)+' XP a day over '+s.days+' day'+(s.days===1?'':'s')+(per!=null?' · '+per.toFixed(1)+' XP a minute':'')+(s.need?' · hit his target '+s.hit+' of '+s.need+' times':'')+'</div></div>'; }).join('');
+ h+='<div class="label" style="margin-top:8px">Last 7 days</div><div class="tiny">'+S.daily.slice(0,7).map(function(d){ return dkLabel(d.k)+': '+(d.xp==null?'—':xpFmt(d.xp)+' XP'); }).join('<br>')+'</div>';
+ return h;
+}
+function xpParentHTML(){
+ return '<p class="small">Before he starts each school subject he types the XP total he sees on his school site. When he finishes he types the new total. The difference is the XP he earned. This builds the averages below.</p>'
+  +'<button class="full '+(state.evo.xpBegin!==false?'green':'')+'" onclick="state.evo.xpBegin=state.evo.xpBegin===false;save();render()">'+(state.evo.xpBegin!==false?'Beginning XP is REQUIRED before Start, tap to turn off':'Beginning XP is off, tap to require it')+'</button>'
+  +'<div style="margin-top:10px">'+xpBoxHTML()+'</div>';
+}
+/* ---- Code of Honor ---- */
+const HONOR_RULES=[
+ ['🧭','Nobody chases you.','You run your own day, like a pro who trains hard when nobody is watching. Mom and Dad check your work. They do not have to push you.'],
+ ['📅','The schedule is your contract.','Start when it says start. Finish when it says finish. If you do not follow the schedule and do things the way they are supposed to be done, you do not get rewarded. No games, no points, no extras.'],
+ ['🔍','Be honest, always.','Real XP numbers. Real pictures. Real effort. A skipped, rushed or faked card costs points and trust, and trust is worth more than points.'],
+ ['🎯','Demand near-perfection of yourself.','90 out of 100 is the line, and champions set their own bar higher than anyone sets for them. Hungry and ambitious means you do more than the minimum.'],
+ ['🏆','You earn it, you keep it.','Everything you earn is yours: points, game hours, Fortnite credit, snacks, days off from chores. Nothing is handed out. Everything is earned.'],
+ ['✊🏾','Carry yourself with pride.','You are a young Black man from a proud line, from Haiti and French Guiana, and a long line of people who built something from nothing. Your standard is your signature.']
+];
+function honorState(){ if(!state.honor||typeof state.honor!=='object') state.honor={}; return state.honor; }
+function honorRulesHTML(){ return HONOR_RULES.map(function(r){ return '<div class="v40Item" style="align-items:flex-start"><div style="font-size:26px">'+r[0]+'</div><div style="flex:1"><b>'+escapeHTML(r[1])+'</b><div class="small">'+escapeHTML(r[2])+'</div></div></div>'; }).join(''); }
+function honorText(){ return 'My code of honor. '+HONOR_RULES.map(function(r){return r[1]+' '+r[2];}).join(' '); }
+function honorSign(){ const H=honorState(); const el=document.getElementById('honorName'); const n=(el&&el.value||'').trim(); if(n.length<2){ alert('Type your name to sign.'); return; } H.agreedAt=Date.now(); H.name=n.slice(0,30); H.ver=1; save(); const g=document.getElementById('honorGate'); if(g) g.remove(); render(); }
+function honorMaybeShow(){
+ try{ const H=honorState(); if(H.agreedAt||document.getElementById('honorGate')) return; if(!state.onboarded) return;
+  const d=document.createElement('div'); d.id='honorGate'; d.style.cssText='position:fixed;inset:0;z-index:99998;background:#0b1220;overflow:auto;padding:18px 16px 40px;color:#f1f5f9';
+  d.innerHTML='<div style="max-width:560px;margin:0 auto"><div style="font-size:44px;text-align:center">📜</div><h2 style="text-align:center;margin:4px 0">My Code of Honor</h2><p class="small" style="text-align:center">You are 13, an athlete, and a young man who is building his future. From now on it is up to you to police yourself.</p>'+honorRulesHTML()
+   +'<div class="inner" style="margin-top:12px"><div class="tiny">Type your name to sign. This is your word.</div><input id="honorName" class="fsIn" placeholder="Your name" style="width:100%;margin:6px 0"><button class="gold full" onclick="honorSign()">✍️ I give my word</button><button class="chip full" style="margin-top:8px" onclick="v38Say(honorText(),\'honor\')">🔊 Read it to me</button></div></div>';
+  document.body.appendChild(d);
+ }catch(e){ console.error('honor',e); }
+}
+function honorBoxHTML(){ const H=honorState(); return (H.agreedAt?'<p class="small">Signed by <b>'+escapeHTML(H.name||'Jr')+'</b> on '+new Date(H.agreedAt).toLocaleDateString()+'.</p>':'<p class="small">Not signed yet.</p>')+honorRulesHTML(); }
+
+function honorReview(){ const o=document.getElementById('honorView'); if(o) o.remove(); const d=document.createElement('div'); d.id='honorView'; d.style.cssText='position:fixed;inset:0;z-index:99997;background:#0b1220;overflow:auto;padding:18px 16px 40px;color:#f1f5f9'; d.innerHTML='<div style="max-width:560px;margin:0 auto"><h2 style="text-align:center">📜 My Code of Honor</h2>'+honorBoxHTML()+'<button class="chip full" style="margin-top:8px" onclick="v38Say(honorText(),\'honor\')">🔊 Read it to me</button><button class="gold full" style="margin-top:8px" onclick="document.getElementById(\'honorView\').remove()">Close</button></div>'; document.body.appendChild(d); }
+
+
+/* =====================================================================
+   V41 TYPED CODING for the games: write the Rule Brain as real code lines
+   if (cone && leftclear) left();      run(2); jump(); build();
+   ===================================================================== */
+function arcMode(m){ const F=FSV.arc; if(F.mode===m) return; if(F.mode==='code') arcCodeApply(false); F.mode=m; F.codeErr=null; F.codeText=null; renderSkills(); }
+function arcCodeFrom(g){
+ const A=arcEnsure();
+ if(g==='fort') return '// Fort Builder program\n// commands: run(n); jump(n); build(n);   n is how many times\n'+(A.prog.fort.length?A.prog.fort.map(function(c){ return c.c+'('+c.n+');'; }).join('\n'):'run(2);\njump();');
+ const rules=A.rules[g]; const head='// Rule Brain. The first line that fits wins.\n// Format: if (condition && condition) action();\n';
+ return head+(rules.length?rules.map(function(r){ return 'if ('+r.w.join(' && ')+') '+r.d+'();'; }).join('\n'):'if (always) '+ARC_V[g].d[0][0]+'();');
+}
+function arcCodeParse(g,text){
+ const errs=[]; const lines=String(text||'').split('\n');
+ if(g==='fort'){ const prog=[];
+  lines.forEach(function(raw,i){ let l=raw.replace(/\/\/.*$/,'').trim(); if(!l) return;
+   const m=l.match(/^(run|jump|build)\s*\(\s*(\d*)\s*\)\s*;?$/);
+   if(!m){ errs.push({line:i+1,msg:'I did not understand "'+l.slice(0,30)+'". Use run(2); jump(); or build();'}); return; }
+   const n=m[2]===''?1:parseInt(m[2],10); if(n<1||n>5){ errs.push({line:i+1,msg:'The number must be 1 to 5.'}); return; }
+   prog.push({c:m[1],n:n}); });
+  if(!errs.length&&!prog.length) errs.push({line:1,msg:'Write at least one command, like run(2);'});
+  return {prog:prog,errs:errs}; }
+ const V=ARC_V[g]; const wOK=V.w.map(function(o){return o[0];}), dOK=V.d.map(function(o){return o[0];}); const rules=[];
+ lines.forEach(function(raw,i){ let l=raw.replace(/\/\/.*$/,'').trim(); if(!l) return;
+  const m=l.match(/^if\s*\(([^)]*)\)\s*([a-zA-Z]+)\s*\(\s*\)\s*;?$/);
+  if(!m){ errs.push({line:i+1,msg:'Use this shape: if (condition && condition) action();   Example: if ('+V.w[0][0]+') '+V.d[0][0]+'();'}); return; }
+  const conds=m[1].split('&&').map(function(x){return x.trim();}).filter(Boolean);
+  if(!conds.length||conds.length>2){ errs.push({line:i+1,msg:'Use 1 or 2 conditions joined with &&.'}); return; }
+  const bad=conds.filter(function(c){return wOK.indexOf(c)<0;}); if(bad.length){ errs.push({line:i+1,msg:'"'+bad[0]+'" is not a condition here. You can use: '+wOK.join(', ')+'.'}); return; }
+  if(dOK.indexOf(m[2])<0){ errs.push({line:i+1,msg:'"'+m[2]+'()" is not an action here. You can use: '+dOK.map(function(x){return x+'()';}).join(', ')+'.'}); return; }
+  if(conds.indexOf('always')>=0&&conds.length>1){ errs.push({line:i+1,msg:'always cannot be combined with another condition.'}); return; }
+  rules.push({w:conds,d:m[2]}); });
+ if(!errs.length&&!rules.length) errs.push({line:1,msg:'Write at least one rule.'});
+ return {rules:rules,errs:errs};
+}
+function arcCodeApply(strict){
+ const F=FSV.arc, g=F.g, el=document.getElementById('arcCode'); if(el) F.codeText=el.value; const text=F.codeText!=null?F.codeText:arcCodeFrom(g);
+ const r=arcCodeParse(g,text); F.codeErr=r.errs.length?r.errs:null;
+ if(r.errs.length){ if(strict) F.msg='Fix the code first: line '+r.errs[0].line+'. '+r.errs[0].msg; return false; }
+ const A=arcEnsure(); if(g==='fort') A.prog.fort=r.prog; else A.rules[g]=r.rules; F.res=null; save(); return true;
+}
+function arcCodeCheck(){ if(arcCodeApply(false)){ FSV.arc.msg='✅ Your code is valid. '+(FSV.arc.g==='fort'?arcEnsure().prog.fort.length+' command(s)':arcEnsure().rules[FSV.arc.g].length+' rule(s)')+'. Press Run.'; } else FSV.arc.msg=''; renderSkills(); }
+function arcCodeSnip(t){ const ta=document.getElementById('arcCode'); if(!ta) return; const a=ta.selectionStart==null?ta.value.length:ta.selectionStart; ta.value=ta.value.slice(0,a)+t+ta.value.slice(a); ta.focus(); FSV.arc.codeText=ta.value; }
+function arcCodeReset(){ FSV.arc.codeText=null; FSV.arc.codeErr=null; const A=arcEnsure(); if(FSV.arc.g==='fort') A.prog.fort=[]; else A.rules[FSV.arc.g]=[]; FSV.arc.res=null; save(); renderSkills(); }
+function arcCodeHTML(){
+ const F=FSV.arc, g=F.g; const text=F.codeText!=null?F.codeText:arcCodeFrom(g);
+ let h='<div class="label" style="margin-top:10px">⌨️ Your code <span class="tiny">(this is real programming: conditions, &&, and function calls)</span></div>';
+ h+='<textarea id="arcCode" class="fsCode" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" style="min-height:150px" oninput="FSV.arc.codeText=this.value">'+fsEsc(text)+'</textarea>';
+ if(F.codeErr) h+='<div class="fsWarn">'+F.codeErr.map(function(e){ return 'Line '+e.line+': '+fsEsc(e.msg); }).join('<br>')+'</div>';
+ const V=ARC_V[g];
+ if(g==='fort') h+='<div class="fsChips">'+['run(1);\n','jump();\n','build();\n','run(3);\n'].map(function(t){ return '<button class="fsChip" onclick="arcCodeSnip(\''+t.replace(/\n/,'\\n')+'\')">'+t.trim()+'</button>'; }).join('')+'</div>';
+ else h+='<div class="tiny">Conditions: '+V.w.map(function(o){return '<code>'+o[0]+'</code>';}).join(' ')+'</div><div class="tiny">Actions: '+V.d.map(function(o){return '<code>'+o[0]+'()</code>';}).join(' ')+'</div>'
+  +'<div class="fsChips">'+V.w.slice(0,4).map(function(o){ return '<button class="fsChip" onclick="arcCodeSnip(\''+o[0]+'\')">'+o[0]+'</button>'; }).join('')+'<button class="fsChip" onclick="arcCodeSnip(\' && \')">&amp;&amp;</button><button class="fsChip" onclick="arcCodeSnip(\'if () '+V.d[0][0]+'();\\n\')">if ()</button></div>';
+ h+='<div class="fsRow" style="margin:6px 0"><button onclick="arcCodeCheck()">✔ Check code</button><button onclick="arcCodeReset()">🗑 Clear</button><button onclick="FSV.arc.codeText=null;arcMode(\'tap\')">🧩 Back to taps</button></div><div class="tiny">Tip: in Tap mode, press ⚡ Starter brain, then switch to Code to see it written as code.</div>';
+ return h;
+}
+
+
+/* =====================================================================
+   V41 TRADING FLOOR: ticker, live or practice prices, paper portfolio,
+   tap-to-explain words. Pretend money only.
+   ===================================================================== */
+const MKT_SYMS={
+ SPY:['S&P 500 fund','One fund that holds the 500 biggest US companies. When people say "the market", they often mean this.',620],
+ QQQ:['Nasdaq-100 fund','A fund of 100 big Nasdaq companies, mostly tech.',540],
+ DIA:['Dow Jones fund','A fund that follows 30 famous big companies.',450],
+ AAPL:['Apple','Makes the iPhone in your pocket.',230],
+ MSFT:['Microsoft','Makes Xbox, Windows and Office.',460],
+ SONY:['Sony','Makes the PS5 you play on.',24],
+ NVDA:['Nvidia','Makes the graphics chips inside gaming computers and AI.',140],
+ NKE:['Nike','Shoes and gear for athletes.',75],
+ UAA:['Under Armour','Athletic clothing and cleats.',7],
+ DKS:['Dick\'s Sporting Goods','Where families buy sports gear.',210],
+ EA:['Electronic Arts','Makes Madden and EA Sports FC.',150],
+ TTWO:['Take-Two','Makes NBA 2K and Grand Theft Auto.',210],
+ DIS:['Disney','Movies, parks and ESPN.',110],
+ AMZN:['Amazon','Online shopping and cloud computing.',200],
+ GOOGL:['Google (Alphabet)','Search and YouTube.',175],
+ META:['Meta','Instagram and Facebook.',600],
+ TSLA:['Tesla','Electric cars.',260],
+ NFLX:['Netflix','Streaming shows and movies.',850],
+ WMT:['Walmart','The biggest store chain in the US.',90],
+ MCD:['McDonald\'s','Burgers and fries all over the world.',300],
+ KO:['Coca-Cola','Drinks you see everywhere.',65],
+ PEP:['PepsiCo','Pepsi, Gatorade and Doritos.',150],
+ CMG:['Chipotle','Burrito bowls.',55]
+};
+const MKT_TICKER=['SPY','QQQ','DIA','AAPL','MSFT','SONY','NVDA','NKE','EA','DIS','AMZN','TSLA'];
+const MKT_REASONS=[['trend','📈','The trend is going up',true],['pullback','↩️','It pulled back to a support line',true],['know','🧠','I know the company and the news',true],['spread','🧺','I am spreading my money out',true],['hunch','🎲','Just a feeling or it is going up fast',false]];
+const MKT_STOPS=[[3,'3%'],[5,'5%'],[8,'8%'],[0,'No stop']];
+/* ---------- glossary: tap a dotted word to hear what it means ---------- */
+const GL={
+ 'stock':['A tiny piece of ownership in a company.','If you own one share of Nike, you own a very small slice of Nike.'],
+ 'share':['One piece of a company. Buying shares means buying pieces.','10 shares of a $50 stock cost $500.'],
+ 'ticker':['The short code a stock trades under. Also the moving strip of prices.','Apple is AAPL. Nike is NKE.'],
+ 'price':['What one share costs right now.','If Nike is $75, one share costs $75.'],
+ 'market cap':['The price of the whole company: share price times all the shares.','A $100 stock with 1 billion shares is a $100 billion company.'],
+ 'index':['A scoreboard that follows a group of stocks.','The S&P 500 follows 500 big US companies.'],
+ 'S&P 500':['An index of 500 of the biggest US companies. Many people use it to measure how the whole market is doing.','If the S&P 500 is up 1% today, big US companies were up about 1% on average.'],
+ 'Nasdaq':['A stock exchange where many tech companies trade. The Nasdaq-100 is an index of 100 big ones.','Apple, Microsoft and Nvidia trade on the Nasdaq.'],
+ 'Dow':['An index of 30 famous big companies.','It is one of the oldest ways to follow the market.'],
+ 'ETF':['A fund you can buy like a stock. It holds many stocks inside, so you spread your risk.','SPY is an ETF that holds the S&P 500.'],
+ 'bull market':['A time when prices are mostly going up.','Think of a bull thrusting its horns up.'],
+ 'bear market':['A time when prices are falling a lot.','Think of a bear swiping down with its paw.'],
+ 'volume':['How many shares were bought and sold. High volume means lots of people are trading it.','A stock jumping on big volume is a stronger signal than one jumping on tiny volume.'],
+ 'previous close':['The price at the end of the last trading day. Today\'s change is measured from it.','If it closed at $100 and now trades at $102, it is up 2%.'],
+ 'candle':['One bar on a chart. It shows the open, high, low and close for a time period.','A green candle closed higher than it opened. A red candle closed lower.'],
+ 'EMA':['Exponential moving average. A smooth line of recent prices that reacts quickly to new prices.','When the price is above the 21 EMA, the short trend is usually up.'],
+ 'trend':['The direction price has been moving: up, down or sideways.','Higher highs and higher lows make an uptrend.'],
+ 'support':['A price level where buyers have stepped in before, so the price tends to bounce.','Like a floor under the price.'],
+ 'resistance':['A price level where sellers have stepped in before, so the price tends to stall.','Like a ceiling over the price.'],
+ 'stop-loss':['A price you pick before you buy. If the price falls to it, you sell to keep a loss small.','Buy at $100 with a 5% stop and you sell if it drops to $95.'],
+ 'risk':['How much you could lose on a trade.','Risking 1% of $10,000 means you accept losing up to $100 on that idea.'],
+ 'position':['A stock you currently own.','If you hold 5 shares of Nike, you have a Nike position.'],
+ 'portfolio':['Everything you own: your stocks and your cash.','Like your whole roster, not just one player.'],
+ 'P/L':['Profit and loss. How much you are up or down.','Bought at $100, now $104 with 5 shares: P/L is +$20.'],
+ 'profit':['Money you made because you sold higher than you bought.','Bought at $50, sold at $60 is a $10 profit per share.'],
+ 'loss':['Money you lost because you sold lower than you bought.','A small loss is part of trading. A huge loss is what a stop-loss prevents.'],
+ 'dividend':['A payment some companies make to shareholders from their profits.','Owning Coca-Cola can pay you a little every few months.'],
+ 'volatility':['How wildly the price jumps around.','A calm stock moves 1% a day. A volatile one can move 8%.'],
+ 'diversify':['Do not put all your money in one stock. Spread it out.','Like having a whole team, not one player.'],
+ 'market order':['An order to buy or sell right now at the current price.','It is fast. The price you get can be a little different from the screen.'],
+ 'limit order':['An order to buy or sell only at a price you choose or better.','Set a limit to buy at $50 and it waits until the price gets there.'],
+ 'earnings':['A report where a company shows how much money it made. Prices often jump after it.','Big moves around earnings are normal, so be careful.'],
+ 'IPO':['The first day a company sells shares to the public.','Before an IPO, you cannot buy the stock.'],
+ 'FOMO':['Fear of missing out. Buying because it is shooting up and you do not want to be left out.','FOMO buys are usually bought near the top.'],
+ 'paper trading':['Practicing with pretend money so mistakes cost nothing.','A scrimmage before the real game.'],
+ 'equity':['The total value of your account: cash plus the value of your stocks.','Cash $5,000 plus stocks worth $5,200 is $10,200 equity.'],
+ 'pullback':['A small dip in an uptrend.','Many traders wait for a pullback instead of chasing a jump.'],
+ 'delayed':['The price on screen is a little old, by up to about 15 minutes on many free feeds.','Never use delayed prices for real trading decisions.']
+};
+const GL_ALIAS={'shares':'share','stocks':'stock','stop':'stop-loss','stop loss':'stop-loss','stop-loss':'stop-loss','candles':'candle','candlestick':'candle','candlesticks':'candle','emas':'EMA','prices':'price','tickers':'ticker','positions':'position','etfs':'ETF','dividends':'dividend','volatile':'volatility','diversification':'diversify','diversified':'diversify','bull':'bull market','bear':'bear market','profits':'profit','losses':'loss','risks':'risk','indexes':'index','indices':'index','p&l':'P/L','pnl':'P/L','delay':'delayed','pulled back':'pullback'};
+function glCanon(w){ const l=String(w).toLowerCase(); if(GL_ALIAS[l]) return GL_ALIAS[l]; for(const k in GL){ if(k.toLowerCase()===l) return k; } return null; }
+let GL_RE=null;
+function glRegex(){ if(GL_RE) return GL_RE; const words=Object.keys(GL).concat(Object.keys(GL_ALIAS)).sort(function(a,b){return b.length-a.length;}).map(function(w){return w.replace(/[.*+?^${}()|[\]\\\/&-]/g,'\\$&');}); GL_RE=new RegExp('(^|[^A-Za-z0-9&])('+words.join('|')+')(?![A-Za-z0-9])','gi'); return GL_RE; }
+/* wrap known words inside ALREADY-ESCAPED text; each word once */
+function glWrap(escaped,limit){
+ const seen={}; let n=0; limit=limit||6;
+ return String(escaped).replace(glRegex(),function(m,pre,word){ const c=glCanon(word.replace(/&amp;/g,'&')); if(!c||seen[c]||n>=limit) return m; seen[c]=1; n++; return pre+'<span class="gl" onclick="glOpen(\''+c.replace(/'/g,'\\\'')+'\')">'+word+'</span>'; });
+}
+function glOpen(term){
+ const d=GL[term]; if(!d) return; let s=document.getElementById('glSheet'); if(s) s.remove();
+ s=document.createElement('div'); s.id='glSheet'; s.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99990;background:#111c33;border-top:3px solid #facc15;border-radius:18px 18px 0 0;padding:16px 16px 26px;color:#f1f5f9;box-shadow:0 -8px 30px rgba(0,0,0,.5)';
+ s.innerHTML='<div style="max-width:560px;margin:0 auto"><div style="font-size:12px;opacity:.7">WHAT DOES THIS MEAN?</div><div style="font-size:24px;font-weight:800;margin:2px 0">'+escapeHTML(term)+'</div><p style="font-size:17px;line-height:1.45;margin:6px 0">'+escapeHTML(d[0])+'</p><p class="small" style="opacity:.85">Example: '+escapeHTML(d[1])+'</p><div class="fsRow" style="margin-top:10px"><button class="chip" style="flex:1" onclick="v38Say('+JSON.stringify(term+'. '+d[0]+' Example. '+d[1]).replace(/"/g,'&quot;')+',\'gl\')">🔊 Read it</button><button class="gold" style="flex:1" onclick="glClose()">Got it</button></div></div>';
+ document.body.appendChild(s);
+}
+function glClose(){ const s=document.getElementById('glSheet'); if(s) s.remove(); try{ v38Stop(); }catch(e){} }
+function glossaryHTML(){
+ let h='<h2>📖 Money words</h2><p class="small">Tap a word to open what it means. Tap 🔊 to hear it.</p>';
+ Object.keys(GL).sort(function(a,b){return a.toLowerCase()<b.toLowerCase()?-1:1;}).forEach(function(k){ h+='<button class="fsTile" style="display:block;width:100%;margin:5px 0;text-align:left" onclick="glOpen(\''+k.replace(/'/g,'\\\'')+'\')"><b>'+escapeHTML(k)+'</b><span class="tiny">'+escapeHTML(GL[k][0])+'</span></button>'; });
+ return h;
+}
+/* ---------- state ---------- */
+function mktEnsure(){
+ const S=fsEnsure(); if(!S.mkt||typeof S.mkt!=='object') S.mkt={};
+ const M=S.mkt; if(!M.prov) M.prov='finnhub'; if(typeof M.key!=='string') M.key=''; if(!M.sym) M.sym='SPY';
+ if(!Array.isArray(M.watch)||!M.watch.length) M.watch=MKT_TICKER.slice();
+ if(!M.books) M.books={}; ['live','practice'].forEach(function(b){ if(!M.books[b]) M.books[b]={cash:10000,pos:{},log:[]}; });
+ if(!M.cache) M.cache={}; if(!M.hist) M.hist={}; if(!M.mode) M.mode='auto'; if(!M.calls) M.calls={day:'',n:0};
+ if(!M.ui) M.ui={sh:1,reason:null,stop:null};
+ return M;
+}
+function mktUSD(n){ n=Number(n)||0; const neg=n<0; const s=Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d)\.)/g,',').replace(/\B(?=(\d{3})+(?!\d))/g,','); return (neg?'-':'')+'$'+s; }
+function mktPct(n){ n=Number(n)||0; return (n>=0?'+':'')+n.toFixed(2)+'%'; }
+/* ---------- market clock (US Eastern) ---------- */
+function mktET(){ try{ const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}); const p={}; f.formatToParts(new Date()).forEach(function(x){ p[x.type]=x.value; }); const h=parseInt(p.hour,10)%24, m=parseInt(p.minute,10); return {wd:p.weekday,min:h*60+m}; }catch(e){ return {wd:'Mon',min:600}; } }
+function mktOpenNow(){ const t=mktET(); if(t.wd==='Sat'||t.wd==='Sun') return false; return t.min>=570&&t.min<960; }
+/* ---------- practice prices (pretend, clearly labeled) ---------- */
+function mktPracticeSeries(sym){
+ const info=MKT_SYMS[sym]; const base=info?info[2]:100; const day=localDateKey(); const r=fsRng(fsHash(sym+day)); const pr=fsRng(fsHash(sym+dkAgo(1)));
+ let pc=base; for(let i=0;i<390;i++){ pc*=1+(pr()-0.5)*0.0035; }
+ const out=[]; let p=pc*(1+(r()-0.5)*0.01); const drift=(r()-0.5)*0.00008;
+ for(let i=0;i<390;i++){ p*=1+drift+(r()-0.5)*0.0032; out.push(p); }
+ return {series:out,pc:pc};
+}
+function mktPracticeQuote(sym){
+ const t=mktET(); let idx=Math.max(0,Math.min(389,t.min-570)); if(t.wd==='Sat'||t.wd==='Sun'||t.min>=960) idx=389; if(t.min<570&&!(t.wd==='Sat'||t.wd==='Sun')) idx=0;
+ const S=mktPracticeSeries(sym); const p=S.series[idx]; return {p:p,pc:S.pc,chg:p-S.pc,pct:(p-S.pc)/S.pc*100,at:Date.now(),src:'practice',hi:Math.max.apply(null,S.series.slice(0,idx+1)),lo:Math.min.apply(null,S.series.slice(0,idx+1))};
+}
+function mktPracticeCandles(sym){
+ const t=mktET(); let idx=Math.max(5,Math.min(389,t.min-570)); if(t.wd==='Sat'||t.wd==='Sun'||t.min>=960) idx=389; const S=mktPracticeSeries(sym).series.slice(0,idx+1); const out=[];
+ for(let i=0;i<S.length;i+=5){ const seg=S.slice(i,i+5); out.push({o:seg[0],h:Math.max.apply(null,seg),l:Math.min.apply(null,seg),c:seg[seg.length-1],v:0}); } return out;
+}
+/* ---------- live prices (needs a free key in Parent) ---------- */
+function mktHasKey(){ return !!mktEnsure().key; }
+async function mktFetchLive(sym){
+ const M=mktEnsure(); const ctl=(typeof AbortController!=='undefined')?new AbortController():null; const to=setTimeout(function(){ try{ ctl&&ctl.abort(); }catch(e){} },9000);
+ try{
+  let url; if(M.prov==='twelve') url='https://api.twelvedata.com/quote?symbol='+encodeURIComponent(sym)+'&apikey='+encodeURIComponent(M.key); else url='https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(sym)+'&token='+encodeURIComponent(M.key);
+  const res=await fetch(url,ctl?{signal:ctl.signal}:{}); const j=await res.json();
+  if(M.prov==='twelve'){ if(j.status==='error'||j.code>=400) throw new Error(j.message||'The data service said no'); const p=parseFloat(j.close), pc=parseFloat(j.previous_close); if(!(p>0)) throw new Error('No price for '+sym); return {p:p,pc:pc,chg:parseFloat(j.change),pct:parseFloat(j.percent_change),at:Date.now(),src:'live',hi:parseFloat(j.high),lo:parseFloat(j.low),name:j.name,open:j.is_market_open}; }
+  if(j.error) throw new Error(j.error); if(!(j.c>0)) throw new Error('No price for '+sym+'. Check the letters.');
+  return {p:j.c,pc:j.pc,chg:j.d!=null?j.d:j.c-j.pc,pct:j.dp!=null?j.dp:(j.c-j.pc)/j.pc*100,at:Date.now(),src:'live',hi:j.h,lo:j.l};
+ } finally { clearTimeout(to); }
+}
+function mktCallBudget(){ const M=mktEnsure(); const d=localDateKey(); if(M.calls.day!==d){ M.calls={day:d,n:0}; } const cap=M.prov==='twelve'?700:5000; return M.calls.n<cap; }
+function mktLiveOK(){ const M=mktEnsure(); return !!(M.key&&M.lastOK&&Date.now()-M.lastOK<20*60000); }
+function mktMode(){ const M=mktEnsure(); if(M.mode==='practice') return 'practice'; if(M.mode==='live') return M.key?'live':'practice'; return mktLiveOK()?'live':'practice'; }
+function mktQuote(sym){
+ const M=mktEnsure(); if(mktMode()==='live'){ const c=M.cache[sym]; return c&&c.src==='live'?c:null; }
+ return mktPracticeQuote(sym);
+}
+let MKT_BUSY=false;
+async function mktRefresh(force){
+ const M=mktEnsure(); if(MKT_BUSY) return; if(!M.key){ mktRender(); return; }
+ if(!force&&!mktOpenNow()&&M.lastOK&&Date.now()-M.lastOK<6*3600000) return;
+ MKT_BUSY=true; M.err='';
+ try{
+  const book=M.books.live; const want=[M.sym].concat(Object.keys(book.pos)).concat(M.watch); const seen={}, list=[]; want.forEach(function(s){ if(!seen[s]){ seen[s]=1; list.push(s); } });
+  const per=M.prov==='twelve'?(force?4:3):(force?14:8); const due=list.filter(function(s){ const c=M.cache[s]; return !c||c.src!=='live'||Date.now()-c.at>(M.prov==='twelve'?90000:45000)||force; }).slice(0,per);
+  for(let i=0;i<due.length;i++){ if(!mktCallBudget()){ M.err='Today\'s data limit was reached. Practice prices are showing.'; break; }
+   try{ M.calls.n++; const q=await mktFetchLive(due[i]); M.cache[due[i]]=q; M.lastOK=Date.now(); mktPush(due[i],q.p); }catch(e){ if(due[i]===M.sym||!M.lastOK){ M.err=(e&&e.name==='AbortError')?'The market data service is too slow right now.':String(e&&e.message||'Could not reach the market data service.'); } if(!M.lastOK) break; } }
+  mktStops();
+ }finally{ MKT_BUSY=false; save(); mktRender(); }
+}
+function mktPush(sym,p){ const M=mktEnsure(); const h=M.hist[sym]=M.hist[sym]||[]; const t=Date.now(); if(h.length&&t-h[h.length-1].t<20000){ h[h.length-1].p=p; return; } h.push({t:t,p:p}); if(h.length>400) h.splice(0,h.length-400); }
+function mktLiveCandles(sym){ const h=mktEnsure().hist[sym]||[]; const out=[]; let cur=null; h.forEach(function(x){ const b=Math.floor(x.t/300000); if(!cur||cur.b!==b){ cur={b:b,o:x.p,h:x.p,l:x.p,c:x.p,v:0}; out.push(cur); } else { cur.h=Math.max(cur.h,x.p); cur.l=Math.min(cur.l,x.p); cur.c=x.p; } }); return out; }
+/* ---------- trading ---------- */
+function mktBook(){ return mktEnsure().books[mktMode()]; }
+function mktEquity(book,mode){ const M=mktEnsure(); let e=book.cash; Object.keys(book.pos).forEach(function(s){ const q=(mode==='live')?M.cache[s]:mktPracticeQuote(s); const p=q?q.p:book.pos[s].avg; e+=book.pos[s].sh*p; }); return e; }
+function mktSel(k,v){ const M=mktEnsure(); M.ui[k]=v; mktRender(); }
+function mktPick(sym){ const M=mktEnsure(); M.sym=sym; M.ui={sh:1,reason:null,stop:null}; save(); mktRender(); if(mktMode()==='live') mktRefresh(true); }
+function mktBuy(){
+ const M=mktEnsure(), mode=mktMode(), book=M.books[mode], sym=M.sym, q=mktQuote(sym), U=M.ui;
+ if(!q){ M.msg='No price yet for '+sym+'. Tap Refresh.'; mktRender(); return; }
+ const sh=Math.max(1,Math.floor(Number(U.sh)||1)), cost=sh*q.p;
+ if(!U.reason){ M.msg='Pick why you are buying first.'; mktRender(); return; }
+ if(U.stop==null){ M.msg='Pick a stop-loss first (or No stop, but that costs discipline points).'; mktRender(); return; }
+ if(cost>book.cash+0.001){ M.msg='Not enough cash. You have '+mktUSD(book.cash)+'. Try fewer shares.'; mktRender(); return; }
+ const equity=mktEquity(book,mode); const stopPrice=U.stop>0?q.p*(1-U.stop/100):0; const riskPct=U.stop>0?(sh*(q.p-stopPrice))/equity*100:100;
+ const r=MKT_REASONS.find(function(x){return x[0]===U.reason;});
+ book.cash-=cost; const cur=book.pos[sym]; if(cur){ const tot=cur.sh+sh; cur.avg=(cur.avg*cur.sh+cost)/tot; cur.sh=tot; if(U.stop>0) cur.stop=Math.max(cur.stop||0,stopPrice); else if(!cur.stop) cur.stop=0; } else book.pos[sym]={sh:sh,avg:q.p,stop:stopPrice,reason:U.reason,at:Date.now()};
+ book.log.unshift({id:'t'+Date.now().toString(36),at:Date.now(),side:'buy',sym:sym,sh:sh,price:q.p,reason:U.reason,reasonOK:r?r[3]:false,stopPct:U.stop,riskPct:riskPct,mode:mode});
+ if(book.log.length>200) book.log.length=200;
+ M.msg='✅ Bought '+sh+' share'+(sh===1?'':'s')+' of '+sym+' at '+mktUSD(q.p)+(U.stop>0?'. Stop at '+mktUSD(stopPrice)+'.':'. No stop, so be careful.')+(riskPct>2?' ⚠️ That risks '+riskPct.toFixed(1)+'% of your account. Smart traders keep it at 2% or less.':'');
+ M.ui={sh:1,reason:null,stop:null}; if(r&&r[3]&&U.stop>0){ fsHit('trade'); fsXP(3,'paper trade'); }
+ save(); mktRender();
+}
+function mktSell(sym,why){
+ const M=mktEnsure(), mode=mktMode(), book=M.books[mode], pos=book.pos[sym]; if(!pos) return; const q=mktQuote(sym); if(!q){ M.msg='No price yet. Tap Refresh.'; mktRender(); return; }
+ const price=(why==='stop'&&pos.stop>0)?Math.min(q.p,pos.stop):q.p; book.cash+=pos.sh*price; const pl=(price-pos.avg)*pos.sh;
+ book.log.unshift({id:'t'+Date.now().toString(36),at:Date.now(),side:'sell',sym:sym,sh:pos.sh,price:price,pl:pl,why:why||'sell',mode:mode}); delete book.pos[sym];
+ M.msg=(why==='stop'?'🛑 Your stop-loss sold '+sym+' at '+mktUSD(price)+'. That is the stop doing its job.':'Sold '+sym+' at '+mktUSD(price))+'. '+(pl>=0?'Profit ':'Loss ')+mktUSD(Math.abs(pl))+'.';
+ save(); mktRender();
+}
+function mktStops(){ const M=mktEnsure(), mode=mktMode(), book=M.books[mode]; Object.keys(book.pos).forEach(function(s){ const p=book.pos[s]; const q=mktQuote(s); if(p.stop>0&&q&&q.p<=p.stop) mktSell(s,'stop'); }); }
+function mktDiscipline(book){
+ const buys=book.log.filter(function(x){return x.side==='buy';}).slice(0,20); if(!buys.length) return null; const n=buys.length;
+ const stops=buys.filter(function(b){return b.stopPct>0;}).length, risk=buys.filter(function(b){return b.stopPct>0&&b.riskPct<=2;}).length, good=buys.filter(function(b){return b.reasonOK;}).length;
+ return {score:Math.round(40*stops/n+30*risk/n+30*good/n),stops:stops,risk:risk,good:good,n:n};
+}
+/* ---------- screen ---------- */
+function mktRender(){ if(state.screen==='skills'&&FSV.view==='market'&&!FSV.arcBusy) renderSkills(); }
+function mktTickerHTML(){
+ const M=mktEnsure(); return '<div class="mktTick">'+M.watch.map(function(s){ const q=mktQuote(s); const up=q&&q.pct>=0; return '<button class="mktChip'+(s===M.sym?' on':'')+'" onclick="mktPick(\''+s+'\')"><b>'+s+'</b><span>'+(q?mktUSD(q.p):'…')+'</span><i class="'+(q?(up?'up':'dn'):'')+'">'+(q?mktPct(q.pct):'')+'</i></button>'; }).join('')+'</div>';
+}
+function mktChartHTML(sym){
+ const M=mktEnsure(); const live=mktMode()==='live'; const c=live?mktLiveCandles(sym):mktPracticeCandles(sym); const ck='mkt_'+sym+(live?'L':'P');
+ if(c.length<6) return '<div class="tiny">The chart fills in as prices come in. Keep this screen open for a few minutes.</div>';
+ if(FSV.emaOn[ck]===undefined) FSV.emaOn[ck]=[9];
+ const cl=c.map(function(k){return k.c;}); const emas=(FSV.emaOn[ck]||[]).map(function(p){ return {p:p,v:fsEMA(cl,p)}; });
+ return fsChart(c.slice(-70),{emas:emas.map(function(e){ return {p:e.p,v:e.v.slice(-Math.min(70,c.length))}; }),lines:[],label:sym+(live?' (5-minute candles from prices you collected)':' (practice candles)'),vol:false,h:170})+fsEmaChips(ck,[9,21]);
+}
+function mktHTML(){
+ const M=mktEnsure(), mode=mktMode(), book=M.books[mode], q=mktQuote(M.sym), info=MKT_SYMS[M.sym]||[M.sym,'A stock you added.',100]; let h='';
+ const open=mktOpenNow();
+ h+='<h2>📈 Trading Floor</h2>';
+ h+='<div class="mktStat '+(mode==='live'?'live':'prac')+'">'+(mode==='live'?'🟢 LIVE data':'🎲 PRACTICE prices (pretend, not the real market)')+' · '+(open?'Market is open':'Market is closed')+'<div class="tiny">'+(mode==='live'?glWrap('Prices may be delayed by up to 15 minutes. '+(M.lastOK?'Updated '+new Date(M.lastOK).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.':''),2):(M.key?'The live service did not answer, so practice prices are showing. '+escapeHTML(M.err||''):'Ask Dad to add a free data key in Parent to see real prices. Until then everything works with practice prices.'))+'</div>'
+  +'<div class="fsRow" style="margin-top:6px">'+(M.key?'<button onclick="mktRefresh(true)">🔄 Refresh</button>':'')+(M.key?'<button onclick="mktMode2()">'+(mode==='live'?'Switch to practice':'Try live')+'</button>':'')+'<button onclick="FSV.view=\'glossary\';renderSkills()">📖 Money words</button></div></div>';
+ if(M.msg){ h+='<div class="fsToast">'+glWrap(escapeHTML(M.msg),3)+'</div>'; }
+ h+=mktTickerHTML();
+ h+='<div class="inner"><div class="tiny">'+escapeHTML(info[0])+'</div><h3 style="margin:0">'+M.sym+' '+(q?'<span class="mktPx">'+mktUSD(q.p)+'</span> <span class="'+(q.pct>=0?'up':'dn')+'">'+mktPct(q.pct)+' ('+(q.chg>=0?'+':'')+mktUSD(q.chg).replace('-','−')+')</span>':'<span class="tiny">no price yet</span>')+'</h3><p class="small">'+glWrap(escapeHTML(info[1]),2)+'</p>'+(q?'<div class="tiny">'+glWrap('Previous close '+mktUSD(q.pc)+(q.hi?' · High '+mktUSD(q.hi):'')+(q.lo?' · Low '+mktUSD(q.lo):''),3)+'</div>':'')+mktChartHTML(M.sym)+'</div>';
+ // trade panel
+ const U=M.ui; const sh=Math.max(1,Math.floor(Number(U.sh)||1)); const eq=mktEquity(book,mode); const cost=q?sh*q.p:0;
+ const stopP=(q&&U.stop>0)?q.p*(1-U.stop/100):0, riskPct=(q&&U.stop>0)?sh*(q.p-stopP)/eq*100:null;
+ h+='<div class="inner" style="margin-top:8px"><h3 style="margin:0">🛒 Make a paper trade</h3><div class="tiny">'+glWrap('Pretend money only. You can lose it all and it costs nothing, so learn the habits now.',2)+'</div>';
+ h+='<div class="label" style="margin-top:8px">1. How many shares?</div><div class="fsChips">'+[1,2,5,10,25].map(function(n){ return '<button class="fsChip'+(sh===n?' on':'')+'" onclick="mktSel(\'sh\','+n+')">'+n+'</button>'; }).join('')+'<input id="mktSh" type="number" inputmode="numeric" min="1" class="fsIn" style="width:80px" value="'+sh+'" onchange="mktSel(\'sh\',this.value)"></div><div class="tiny">Cost '+mktUSD(cost)+' · cash '+mktUSD(book.cash)+'</div>';
+ h+='<div class="label" style="margin-top:8px">2. Why are you buying?</div>'+MKT_REASONS.map(function(r){ return '<button class="arcChip'+(U.reason===r[0]?' on':'')+'" style="display:block;width:100%;text-align:left;margin:4px 0" onclick="mktSel(\'reason\',\''+r[0]+'\')"><span style="display:inline;font-size:20px">'+r[1]+'</span> '+escapeHTML(r[2])+'</button>'; }).join('');
+ h+='<div class="label" style="margin-top:8px">3. Your stop-loss (where you get out)</div><div class="fsChips">'+MKT_STOPS.map(function(s){ return '<button class="fsChip'+(U.stop===s[0]?' on':'')+'" onclick="mktSel(\'stop\','+s[0]+')">'+s[1]+'</button>'; }).join('')+'</div>'+(U.stop>0&&q?'<div class="tiny">'+glWrap('You would sell if the price falls to '+mktUSD(stopP)+'. That risks '+riskPct.toFixed(2)+'% of your account'+(riskPct>2?'. Too big. Smart traders keep risk at 2% or less. Try fewer shares or a tighter stop.':'. Nice and small.'),2)+'</div>':'');
+ h+='<button class="green full" style="margin-top:8px" '+(q?'':'disabled')+' onclick="mktBuy()">Buy '+sh+' '+M.sym+'</button></div>';
+ // portfolio
+ const posKeys=Object.keys(book.pos); const total=eq-10000;
+ h+='<div class="inner" style="margin-top:8px"><h3 style="margin:0">💼 My portfolio ('+(mode==='live'?'live':'practice')+')</h3><div class="small">'+glWrap('Cash '+mktUSD(book.cash)+' · Equity '+mktUSD(eq),2)+' · <span class="'+(total>=0?'up':'dn')+'">'+(total>=0?'+':'')+mktUSD(total).replace('-','−')+' overall</span></div>';
+ h+=posKeys.length?posKeys.map(function(s){ const p=book.pos[s]; const qq=mktQuote(s); const pr=qq?qq.p:p.avg; const pl=(pr-p.avg)*p.sh; return '<div class="v40Item" style="display:block"><div class="fsRow" style="justify-content:space-between"><b>'+s+'</b><span>'+p.sh+' @ '+mktUSD(p.avg)+'</span><span class="'+(pl>=0?'up':'dn')+'">'+(pl>=0?'+':'')+mktUSD(pl).replace('-','−')+' ('+mktPct((pr-p.avg)/p.avg*100)+')</span></div><div class="tiny">Now '+mktUSD(pr)+' · '+(p.stop>0?'stop at '+mktUSD(p.stop):'no stop')+'</div><button class="chip" onclick="mktSell(\''+s+'\')">Sell all</button></div>'; }).join(''):'<p class="tiny">No stocks yet. Make your first paper trade above.</p>';
+ h+='</div>';
+ const D=mktDiscipline(book);
+ if(D) h+='<div class="inner" style="margin-top:8px"><h3 style="margin:0">🎯 Discipline score: '+D.score+' / 100</h3><div class="tiny">Stop on '+D.stops+' of '+D.n+' buys · small risk on '+D.risk+' · good reason on '+D.good+'. Pros care about this more than profit.</div></div>';
+ if(book.log.length) h+='<details class="v40Det"><summary>🧾 My trades ('+book.log.length+')</summary>'+book.log.slice(0,15).map(function(x){ return '<div class="exRow"><b>'+(x.side==='buy'?'BUY':'SELL')+' '+x.sh+' '+x.sym+'</b> at '+mktUSD(x.price)+(x.side==='sell'?' · '+(x.pl>=0?'profit ':'loss ')+mktUSD(Math.abs(x.pl))+(x.why==='stop'?' (stop-loss)':''):'')+'<div class="tiny">'+new Date(x.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</div></div>'; }).join('')+'</details>';
+ h+='<div class="fsRow" style="margin-top:10px"><button onclick="FSV.view=\'trade\';renderSkills()">🎲 Practice charts</button><button onclick="mktAddSym()">➕ Add a ticker</button></div><p class="tiny">'+escapeHTML(FS_STONE.disclaimer)+'</p>';
+ return h;
+}
+function mktMode2(){ const M=mktEnsure(); M.mode=mktMode()==='live'?'practice':'live'; save(); if(M.mode==='live') mktRefresh(true); else mktRender(); }
+function mktAddSym(){
+ const M=mktEnsure(); const t=prompt('Type a stock ticker, like NKE or AAPL:'); if(!t) return; const s=t.trim().toUpperCase().replace(/[^A-Z.]/g,'').slice(0,6); if(!s) return;
+ if(mktMode()==='practice'&&!MKT_SYMS[s]){ alert('In practice mode you can add: '+Object.keys(MKT_SYMS).join(', ')+'. Real prices for any ticker need live data.'); return; }
+ if(M.watch.indexOf(s)<0){ if(M.watch.length>=30){ alert('Your ticker list is full (30). Remove one first.'); return; } M.watch.push(s); }
+ M.sym=s; save(); mktPick(s);
+}
+function mktTimer(){ if(FSV.mktT) return; FSV.mktT=setInterval(function(){ try{ if(state.screen!=='skills'||FSV.view!=='market'){ clearInterval(FSV.mktT); FSV.mktT=null; return; } if(mktEnsure().key) mktRefresh(false); else mktRender(); }catch(e){} },30000); }
+/* ---------- hook into the Lab ---------- */
+function mktAfterRender(){
+ if(FSV.view==='market'){ if(FSV._mv!=='market'){ mktEnsure().msg=''; } mktTimer(); if(mktEnsure().key&&!FSV._mk){ FSV._mk=1; setTimeout(function(){ FSV._mk=0; mktRefresh(false); },200); } }
+ FSV._mv=FSV.view;
+}
+function mktOpen(){ FSV.view='market'; FSV.msg=''; fsStop(); showScreen('skills'); }
+function fsTradeMission(){ return {track:'trade',kind:'market',id:'market',icon:'📈',title:'Trading Floor: make a paper trade',desc:'Pick a stock you know, say why you want it, set a stop-loss, and buy with pretend money.'}; }
+const _fsOpenMissionBase=fsOpenMission;
+fsOpenMission=function(){ const M=fsDay().mission; if(M&&M.kind==='market'){ FSV.msg=''; fsStop(); FSV.view='market'; showScreen('skills'); return; } return _fsOpenMissionBase(); };
+/* lessons: words you can tap, and a way to try it */
+const _fsLessonHTMLBase=fsLessonHTML;
+fsLessonHTML=function(){
+ let h=_fsLessonHTMLBase();
+ try{ h=h.replace(/<p class="fsCardT">([\s\S]*?)<\/p>/,function(m,t){ return '<p class="fsCardT">'+glWrap(t,5)+'</p>'; });
+  if(FSV.track==='stocks') h+='<button class="gold full" style="margin-top:8px" onclick="mktOpen()">📈 Try it on the Trading Floor (pretend money)</button>';
+ }catch(e){}
+ return h;
+};
+/* parent: live data key */
+function mktParentHTML(){
+ const M=mktEnsure(); const live=mktLiveOK();
+ return '<p class="small">Jr\'s Trading Floor shows practice prices by default. Add a free data key to see real prices for the ticker and any stock he adds. Prices on free plans can be delayed. Everything is pretend money.</p>'
+  +'<div class="label">Data service</div><div class="fsRow"><button class="fsChip'+(M.prov==='finnhub'?' on':'')+'" onclick="state.skills.mkt.prov=\'finnhub\';save();render()">Finnhub</button><button class="fsChip'+(M.prov==='twelve'?' on':'')+'" onclick="state.skills.mkt.prov=\'twelve\';save();render()">Twelve Data</button></div>'
+  +'<div class="tiny">Get a free key by signing up at '+(M.prov==='twelve'?'twelvedata.com':'finnhub.io')+'. Finnhub is the easier choice. The key is stored only on Jr\'s phone. Do not share it.</div>'
+  +'<input id="mktKey" type="password" class="fsIn" style="width:100%;margin:8px 0" placeholder="Paste the API key" autocomplete="off" value="'+escapeHTML(M.key)+'">'
+  +'<div class="fsRow"><button class="gold" onclick="mktSaveKey()">Save and test</button><button onclick="state.skills.mkt.key=\'\';state.skills.mkt.lastOK=0;save();render()">Remove key</button></div>'
+  +'<div id="mktKeyMsg" class="tiny" style="margin-top:6px">'+(M.key?(live?'🟢 Working. Last price '+new Date(M.lastOK).toLocaleTimeString()+'.':'Key saved. Tap Save and test.'):'No key yet. Practice prices only.')+'</div>'
+  +'<p class="tiny">Honest note: I could not confirm from the services\' own pages whether prices are real-time or delayed, or that they allow requests straight from a web page, so use Save and test. If it fails, Jr stays on practice prices and nothing else breaks.</p>';
+}
+async function mktSaveKey(){
+ const M=mktEnsure(); const el=document.getElementById('mktKey'); M.key=((el&&el.value)||'').trim(); M.lastOK=0; M.err=''; save(); const out=document.getElementById('mktKeyMsg');
+ if(!M.key){ if(out) out.textContent='Key removed.'; return; }
+ if(out) out.textContent='Testing… (this fetches SPY)';
+ try{ const q=await mktFetchLive('SPY'); M.cache.SPY=q; M.lastOK=Date.now(); M.calls.n++; save(); if(out) out.textContent='🟢 It works. SPY is '+mktUSD(q.p)+' ('+mktPct(q.pct)+'). Prices may be delayed.'; }
+ catch(e){ M.err=String(e&&e.message||e); save(); if(out) out.textContent='⚠️ Did not work: '+M.err+'. Check the key and the service, or stay on practice prices.'; }
+}
+(function(){ const css='.gl{border-bottom:2px dotted #facc15;cursor:pointer}.mktTick{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;margin:6px -2px}.mktChip{flex:0 0 auto;min-width:92px;text-align:center;border:1px solid #334155;border-radius:12px;padding:6px 8px;background:#0f172a;color:#e2e8f0}.mktChip.on{border-color:#facc15}.mktChip b{display:block;font-size:13px}.mktChip span{display:block;font-size:13px}.mktChip i{font-style:normal;font-size:12px}.up{color:#4ade80}.dn{color:#f87171}.mktPx{font-size:26px;font-weight:800}.mktStat{border-radius:12px;padding:8px 10px;margin:6px 0;font-size:14px}.mktStat.live{background:rgba(34,197,94,.15);border:1px solid #22c55e}.mktStat.prac{background:rgba(250,204,21,.12);border:1px solid #facc15}';
+ if(!document.getElementById('mktCss')){ const st=document.createElement('style'); st.id='mktCss'; st.textContent=css; document.head.appendChild(st); } })();
+
+function fsAfter(){ try{ mktAfterRender(); }catch(e){ console.error(e); } }
 
 
 try{ v35Ensure(); }catch(e){ console.error(e); }
