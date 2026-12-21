@@ -469,7 +469,7 @@ a.frLink{text-decoration:none;color:#fff;display:inline-flex;align-items:center;
   <button class="nvB" id="navFilmRoom" onclick="showScreen('filmRoom')"><span class="nvI">🎥</span><span class="nvT">Film Room</span></button>
   <button class="nvB" id="navNutrition" onclick="showScreen('nutrition')"><span class="nvI">🍽️</span><span class="nvT">Nutrition</span></button>
   <button class="nvB" id="navGrades" onclick="showScreen('grades')"><span class="nvI">⭐</span><span class="nvT">Grades</span></button>
-  <button class="nvB" id="navLockedIn" onclick="showScreen('lockedIn')"><span class="nvI">📹</span><span class="nvT">Locked In</span></button>
+  <button class="nvB" id="navLockedIn" style="display:none" onclick="showScreen('lockedIn')"><span class="nvI">📹</span><span class="nvT">Locked In</span></button>
   <button class="nvB" id="navParent" onclick="showScreen('parent')"><span class="nvI">🔐</span><span class="nvT">Parent</span></button>
 </div>
 
@@ -500,7 +500,7 @@ const DAYS_TOTAL=30;
 // must survive every future update instead of getting wiped. Any new state
 // field a future round adds gets backfilled by an explicit migration line
 // below (state.x = state.x || ...) instead of relying on a full reset.
-const BUILD_VERSION='v41-trading-xp';
+const BUILD_VERSION='v42-independence';
 const FORCE_RESET_ON_UPDATE=false;
 const baseWeight=0;
 
@@ -2617,7 +2617,7 @@ function supplementStackHTML(){
   <div class="coachBubble"><strong>The real ranking</strong><p>Food, sleep, and consistency beat every supplement combined. These numbers scale with the Athlete Age saved in Settings (currently ${d.age}) — update it there if that changes. Always confirm anything new with the athlete's doctor first, since the athlete is still growing.</p></div>
  </div></details>`;
 }
-function renderNutrition(){
+function renderNutritionOld(){
  const l=logFor(), nt=nutritionTargets();
  if(!nt){
    document.getElementById('screen_nutrition').innerHTML=`<div class="row" style="justify-content:space-between"><div><div class="small">Required setup</div><h2>Enter Athlete Weight</h2></div><span class="badge bad">Locked</span></div>
@@ -5425,6 +5425,7 @@ function taskDetailHTML(t){
  }
  if(t.completionType==='gym') return v35GymTaskHTML(t);
  if(t.completionType==='mobility') return v36MobTaskHTML(t);
+ if(t.completionType==='project') return v42ProjTaskHTML(t);
  if(t.completionType==='skills') return fsTaskHTML(t);
  if(t.completionType==='heritageLesson') return herTaskHTML(t);
  if(t.completionType==='fridayReview') return frTaskHTML(t);
@@ -7984,7 +7985,7 @@ function evoPre(taskId,opts){
  const pe0=peekScheduleEntry(taskId);
  const pw=peekScheduleEntry(taskId).win; let lateStartMin=0;
  if(pw && pw.ready!=null){ const st=(peekScheduleEntry(taskId).actualStart!=null)?peekScheduleEntry(taskId).actualStart:pw.s; lateStartMin=Math.round(st-pw.ready); }
- const lateStart=lateStartMin>FLOAT_GRACE;
+ const lateStart=lateStartMin>FLOAT_GRACE+(function(){ try{ return Math.ceil(v42PauseMins()); }catch(e){ return 0; } })();
  if(miss.length||late||lateStart){
   const lines=[];
   if(miss.length) lines.push('Still missing: '+miss.join(', ')+'.');
@@ -8661,7 +8662,7 @@ function renderGrades(){
   +grBox('gr_cmt','💬 Comments from Mom & Dad','last 30 days',grCommentsHTML(),false)
   +grBox('gr_trend','📈 Last 30 days','trends & habits',grTrendHTML(),false)
   +grBox('gr_set','⚙️ App settings','color, position, training…','<p class="small">Everything else (app color, training environment, position, sync) lives in Settings.</p><button class="gold full" onclick="openSettingsFrom(\'grades\')">Open Settings</button>',false);
- document.getElementById('screen_grades').innerHTML=html;
+ document.getElementById('screen_grades').innerHTML=v42GradesWrap(html);
 }
 
 function gradeBuildHTML(ov){
@@ -8935,11 +8936,12 @@ function renderParent(){
    ['lessons','📚','Daily lessons',(function(){ const p=histPlan(localDateKey()); return p?p.fig.name+' · day '+(p.di+1)+' of 5':'weekend, no lessons'; })()],
    ['extra','🚀','Extra Mile & jobs',exPendingCount()?exPendingCount()+' waiting for you':'jobs, awards, levels'],
    ['integ','🛡','Integrity',(function(){ const c=intFlags7(); const t=c.fast+c.skip+c.reopen+c.daytype+c.clock; return v34ClockBad()?'clock is off':(t+' flag'+(t===1?'':'s')+' this week'); })()],
+   ['v42','🔒','Lockdown & independence',(function(){ try{ return v42Tile(); }catch(e){ return ''; } })()],
    ['v41mkt','📈','Live market data',(function(){ try{ return mktEnsure().key?(mktLiveOK()?'live':'key saved'):'practice prices'; }catch(e){ return ''; } })()],
    ['v41xp','📊','XP & averages',(function(){ try{ var S=xpStats(14); return S.total.days?('avg '+xpFmt(S.avgDay)+' XP a day'):'none yet'; }catch(e){ return ''; } })()],
    ['v40','🏆','Rewards & points',(function(){ try{ return Math.round(ecoBalance())+' saved'+((ecoEnsure().orders.filter(function(o){return o.status==='open';}).length)?' · orders waiting':''); }catch(e){ return ''; } })()],
    ['answers','📝','Answers & training log',state.answerLog.length+' answers saved'],
-   ['locked','📹','Locked In videos',state.lockedIn.videos.length+' video'+(state.lockedIn.videos.length===1?'':'s')+' on his tab'],
+   ['locked','📹','Saved videos',state.lockedIn.videos.length+' saved (Locked In is off Jr\u2019s menu)'],
    ['pcterms','📋','Play-call terms',Object.keys(state.pcTerms).length?Object.keys(state.pcTerms).length+' edited':'cheat-sheet wording'],
    ['hype','🔥','Game Day Mode',seasonOn()?((state.hype.on?'on':'off')+' · hype, drive, highlights'):'off-season (greyed out)'],
    ['season','🏈','Season & training time',(seasonOn()?'football season ON':'off-season')+' · training question '+(state.trainAsk.on?'on':'off')],
@@ -8977,6 +8979,7 @@ function renderParent(){
  else if(parentBox==='hype') body=hypeBoxHTML();
  else if(parentBox==='supp') body=suppBoxHTML();
  else if(parentBox==='lessons') body=lessonsBoxHTML();
+ else if(parentBox==='v42') body=v42ParentHTML();
  else if(parentBox==='v41mkt') body=mktParentHTML();
  else if(parentBox==='v41xp') body=xpParentHTML();
  else if(parentBox==='v40') body=ecoParentHTML();
@@ -9110,6 +9113,11 @@ function tutSteps(){
    +'<p>Every day you can earn up to <b>100 daily points</b> for school, Footwork, hips, training, history and heritage. You need <b>90</b> to play games that day, and they start over every morning.</p>'
    +'<p>Points over 90, extra jobs, projects and the Friday tests go in your <b>saved bank</b>. Spend it in <b>🏆 Rewards</b> on extra hours, Fortnite and PS5 credit, snacks and day-off passes. Missed points can only be collected until <b>10 AM the next day</b>.</p>'
    +'<p><b>You police yourself now.</b> Nobody chases you. If you do not follow the schedule and do things the right way, you do not get rewarded. Read your Code of Honor in Rewards.</p>'}
+  ,{icon:'🔒',title:'Be independent: checkpoint, breaks, laundry',html:
+   '<p>At <b>3 PM</b> the app checks your morning Footwork and every card that was due. Miss something and you are <b>locked</b>: no games, no TV, no phone for fun. A code goes to Dad. You work on a real coding project instead.</p>'
+   +'<p>Need the bathroom? Tap <b>Pause my clock</b> on Today. It gives you 10 minutes, 3 times a day, and it is logged.</p>'
+   +'<p>Laundry is yours: start the wash, then dry, fold and put it away. <b>Football Touches</b> with your football and tennis ball are required every day too.</p>'
+   +'<p>The goal: by freshman year you do it all before anyone tells you.</p>'}
  ];
 }
 function tutorialOpen(i){ tutIdx=Math.max(0,Math.min(tutSteps().length-1,i||0)); tutorialRender(); }
@@ -9124,7 +9132,7 @@ function tutorialRender(){
   +'<div class="tutBtns">'+(tutIdx>0?'<button class="tutBack" onclick="tutorialOpen('+(tutIdx-1)+')">Back</button>':'<span></span>')
   +(tutIdx<n-1?'<button class="gold" onclick="tutorialOpen('+(tutIdx+1)+')">Next</button>':'<button class="green" onclick="tutorialClose()">Got it</button>')+'</div></div></div>';
 }
-const TUT_VER=40, TUT_NEW_FROM=25; // v26 added steps 7+, v28 added the vitamin/flexible-day step
+const TUT_VER=42, TUT_NEW_FROM=26; // v26 added steps 7+, v28 added the vitamin/flexible-day step
 function tutorialClose(){ tutIdx=-1; tutorialRender(); if(!state.tutorialSeen||state.tutorialVer<TUT_VER){ state.tutorialSeen=true; state.tutorialVer=TUT_VER; save(); } }
 function tutorialMaybeAuto(){
  if(tutIdx>=0||!appEntered||!state.onboarded) return;
@@ -13237,6 +13245,8 @@ function renderSkills(){
  try{
   switch(FSV.view){
    case 'tlist': h+=fsTrackListHTML(); break;
+   case 'projList': h+=v42ProjListHTML(); break;
+   case 'proj': h+=v42ProjHTML(); break;
    case 'lesson': h+=fsLessonHTML(); break;
    case 'quiz': h+=fsQuizHTML(); break;
    case 'trade': h+=fsTradeHTML(); break;
@@ -14357,7 +14367,7 @@ function arcResultHTML(){
 function arcGameHTML(){
  const F=FSV.arc, g=F.g, G=ARC_G[g], A=arcEnsure(), L=G.levels[F.li];
  let h='<h2>'+G.ic+' '+G.name+'</h2>';
- h+='<div class="fsChips">'+G.levels.map(function(l,i){ return '<button class="fsChip'+(F.li===i?' on':'')+'" onclick="arcLevel('+i+')">'+(i+1)+'. '+fsEsc(l.name)+' '+(A.stars[g][i]?'⭐'.repeat(A.stars[g][i]):'')+'</button>'; }).join('')+'</div>';
+ h+='<div class="fsChips v42Lv">'+G.levels.map(function(l,i){ return '<button class="fsChip'+(F.li===i?' on':'')+'" onclick="arcLevel('+i+')">'+(i+1)+'. '+fsEsc(l.name)+' '+(A.stars[g][i]?'⭐'.repeat(A.stars[g][i]):'')+'</button>'; }).join('')+'</div>';
  h+='<details class="v40Det"><summary>📘 How to play <button class="fsRead" onclick="event.preventDefault();arcSay(ARC_G.'+g+'.intro,\'arcintro\')">🔊 Read it to me</button></summary><p class="small">'+fsEsc(G.intro)+'</p></details>';
  if(F.msg) h+='<div class="fsToast">'+fsEsc(F.msg)+'</div>';
  h+='<div id="arcStage" class="arcStage">'+arcDraw()+'</div>';
@@ -14399,6 +14409,8 @@ function fsBack(){ fsStop(); const v=FSV.view; FSV.msg=''; if(FSV.arc) FSV.arc.m
  else if(v==='lesson'){ FSV.view='tlist'; }
  else if(v==='agame'){ FSV.view='arcade'; }
  else if(v==='glossary'){ FSV.view='market'; }
+ else if(v==='proj'){ FSV.view='projList'; }
+ else if(v==='projList'){ FSV.view='hub'; }
  else if(v==='qlearn'){ FSV.view='arcade'; }
  else if(v==='codeVis'||v==='codeTyp'){ FSV.view='code'; }
  else FSV.view='hub';
@@ -14935,6 +14947,606 @@ async function mktSaveKey(){
  if(!document.getElementById('mktCss')){ const st=document.createElement('style'); st.id='mktCss'; st.textContent=css; document.head.appendChild(st); } })();
 
 function fsAfter(){ try{ mktAfterRender(); }catch(e){ console.error(e); } }
+
+
+/* =====================================================================
+   V42: independence. Bathroom pause, laundry, mandatory Football Touches,
+   3 PM checkpoint lockdown with a code sent to the parent.
+   ===================================================================== */
+function v42(){
+ if(!state.v42||typeof state.v42!=='object') state.v42={};
+ const V=state.v42;
+ if(!V.pause||typeof V.pause!=='object') V.pause={};
+ if(!V.pause.log||typeof V.pause.log!=='object') V.pause.log={};
+ if(typeof V.pause.max!=='number') V.pause.max=3;
+ if(typeof V.pause.capMin!=='number') V.pause.capMin=10;
+ if(typeof V.pause.on!=='boolean') V.pause.on=true;
+ if(!Array.isArray(V.laundryDays)) V.laundryDays=[2,6];
+ if(typeof V.laundryOn!=='boolean') V.laundryOn=true;
+ if(typeof V.touchesOn!=='boolean') V.touchesOn=true;
+ if(!V.lock||typeof V.lock!=='object') V.lock={};
+ if(typeof V.lock.on!=='boolean') V.lock.on=true;
+ if(typeof V.lock.hour!=='number') V.lock.hour=15;
+ if(!V.lock.days||typeof V.lock.days!=='object') V.lock.days={};
+ if(!V.proj||typeof V.proj!=='object') V.proj={sel:'',items:{},mins:{}};
+ if(!V.proj.items||typeof V.proj.items!=='object') V.proj.items={};
+ if(!V.proj.mins||typeof V.proj.mins!=='object') V.proj.mins={};
+ return V;
+}
+const V42_DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function v42Types(type){ return type==='normalHome'||type==='homeDevelopment'||type==='trainerDay'; }
+function v42LaundryDay(d){ const V=v42(); if(!V.laundryOn) return false; d=d||new Date(); return V.laundryDays.indexOf(d.getDay())>=0; }
+
+/* ---------- points and daily-game requirements ---------- */
+try{ ECO_W.touches=8; ECO_W.laundry=6; }catch(e){}
+try{ DG_NAMES.touches='Football Touches'; DG_NAMES.laundry='Laundry'; }catch(e){}
+const _v42DgReq=dgRequiredIds;
+dgRequiredIds=function(type,d,key){
+ const ids=_v42DgReq(type,d,key); if(!ids) return ids;
+ try{ const V=v42(); if(V.touchesOn&&ids.indexOf('gym')<0&&ids.indexOf('touches')<0&&(type==='normalHome'||type==='homeDevelopment'||type==='trainerDay')) ids.push('touches'); if(v42LaundryDay(d)&&ids.indexOf('laundry')<0) ids.push('laundry'); }catch(e){}
+ return ids;
+};
+
+/* ---------- Football Touches, laundry and lockdown blocks in the schedule ---------- */
+const V42_TOUCH_STEPS=[
+ 'Get your football and your tennis ball. Find a wall or a net and a clear spot, indoors or in the garage is fine.',
+ 'Football, 5 minutes: ball security carries. Tuck it high and tight with five points of pressure, cut left and right, switch arms every 10 steps, and keep your eyes up.',
+ 'Football, 3 minutes: catching. Toss it to yourself and catch it at the highest point with your hands, not your chest. Add a one-hand catch each side.',
+ 'Tennis ball, 4 minutes: wall catches. Throw it against the wall and catch with the right hand, then the left, then both after a clap. Move back one step when it gets easy.',
+ 'Tennis ball, 3 minutes: reaction. Drop it, let it bounce once, and catch it before the second bounce. Then throw it behind your back and catch it in front.',
+ 'Finish with 10 clean catches in a row with the football, no drops. Tap Submit when you are done.'
+];
+const V42_LAUNDRY_A=['Carry your hamper to the laundry room and sort: darks, lights, and anything that needs a special wash.','Put one load in, add the right amount of detergent, pick the cycle and start it.','Set a timer on your phone for when it will finish. Wash your hands.'];
+const V42_LAUNDRY_B=['Move the clean clothes to the dryer (clean the lint trap first) and start it. Wet clothes left too long smell, so do not wait.','When it is dry: fold everything. Shirts, shorts, socks in pairs.','Put every piece away in your drawers and closet, and put your uniform and practice gear where you can find it.','Check: hamper empty, laundry room clean, machine off. Take a picture of your folded stack or your closed drawers and submit.'];
+function v42InsertAfter(L,ids,t){ for(let i=0;i<ids.length;i++){ const k=L.findIndex(function(x){return x.id===ids[i];}); if(k>=0){ L.splice(k+1,0,t); return true; } } return false; }
+function v42InsertBefore(L,ids,t){ for(let i=0;i<ids.length;i++){ const k=L.findIndex(function(x){return x.id===ids[i];}); if(k>=0){ L.splice(k,0,t); return true; } } return false; }
+const _v42FsInsert=fsInsert;
+fsInsert=function(type,L,d){
+ L=_v42FsInsert(type,L,d);
+ try{
+  if(!Array.isArray(L)||!L.length) return L;
+  const V=v42(); const home=(type==='normalHome'||type==='homeDevelopment'), trainer=(type==='trainerDay'), sat=(type==='saturday'), sun=(type==='sunday');
+  if(!(home||trainer||sat||sun)) return L;
+  L=L.slice(); let changed=false; d=d||new Date();
+  // laundry
+  if((home||trainer||sat||sun)&&v42LaundryDay(d)&&!L.some(function(x){return x.id==='laundry';})){
+   const a=task('laundryStart','Laundry: Sort And Start The Wash','Responsibility','6:00',10,{priority:2,instructions:V42_LAUNDRY_A});
+   const b=task('laundry','Laundry: Dry, Fold, Put Away','Responsibility','6:00',30,{priority:1,instructions:V42_LAUNDRY_B});
+   v42InsertAfter(L,['breakfast','wake'],a)||L.push(a);
+   (v42InsertBefore(L,['dinner','tomorrowPrep','nightRoutine'],b))||L.push(b);
+   changed=true;
+  }
+  // mandatory football touches
+  if((home||trainer)&&V.touchesOn&&!L.some(function(x){return x.id==='touches'||x.id==='gym';})){
+   const tt=task('touches','Football Touches (Football + Tennis Ball)','Training','6:00',15,{priority:1,instructions:V42_TOUCH_STEPS});
+   const tr=L.find(function(x){return x.id==='training';});
+   if(tr&&/Workout & Football Touches/.test(tr.name)){ tr.name='Workout'; tr.duration=Math.max(45,tr.duration-15); }
+   if(home) (v42InsertAfter(L,['lunch'],tt)||v42InsertBefore(L,['dinner','tomorrowPrep'],tt));
+   else (v42InsertAfter(L,['lunch'],tt)||v42InsertBefore(L,['dinner','tomorrowPrep'],tt));
+   changed=true;
+  }
+  // lockdown: no games, no TV, build a project instead
+  const key=localDateKey(d);
+  if((home||trainer)&&key===localDateKey()&&v42Locked(key)){
+   const si=L.findIndex(function(x){return x.id==='screenTime'||x.id==='videoGames'||x.id==='dailyGames';});
+   L=L.filter(function(x){ return x.id!=='videoGames'&&x.id!=='dailyGames'&&x.id!=='screenTime'; });
+   if(!L.some(function(x){return x.id==='project';})){
+    const pr=task('project','Build Project (Lockdown): '+v42ProjName(),'Skills','6:00',30,{priority:2,completionType:'project',instructions:['No games, no TV and no phone fun today. Open your build project and work on it for at least 30 minutes.']});
+    if(si>=0&&si<=L.length) L.splice(Math.min(si,L.length),0,pr); else if(!(v42InsertBefore(L,['nightRoutine','tomorrowPrep'],pr))) L.push(pr);
+   }
+   changed=true;
+  }
+  if(changed) L=flow(L,'6:00');
+ }catch(e){ console.error('v42 insert',e); }
+ return L;
+};
+function v42ProjName(){ try{ const P=v42ProjGet(); return P?P.name:'Your project'; }catch(e){ return 'Your project'; } }
+
+/* ---------- bathroom pause ---------- */
+function v42PauseMins(key){ const V=v42(); const a=V.pause.log[key||localDateKey()]||[]; return a.reduce(function(s,x){return s+(Number(x.mins)||0);},0); }
+function v42PauseCount(key){ return (v42().pause.log[key||localDateKey()]||[]).length; }
+function v42PauseActive(){ const A=v42().pause.active; if(!A) return null; if(A.key!==localDateKey()){ v42().pause.active=null; return null; } return A; }
+function v42PauseStart(){
+ const V=v42(), P=V.pause; if(!P.on||P.active) return;
+ const key=localDateKey();
+ if(v42PauseCount(key)>=P.max){ alert('You used all '+P.max+' bathroom breaks for today.'); return; }
+ let tid=null; try{ const s=computeTodaySchedule(); const a=s.tasks.find(function(x){ return x.status==='inProgress'; }); if(a) tid=a.id; }catch(e){}
+ P.active={key:key,at:Date.now(),task:tid};
+ auditLog('pause',tid,'Bathroom break started'); save(); render(); v42PauseTick();
+}
+function v42PauseEnd(auto){
+ const V=v42(), P=V.pause, A=P.active; if(!A) return;
+ const cap=P.capMin*60000, el=Math.min(Date.now()-A.at,cap); const mins=Math.max(0.5,Math.round(el/6000)/10);
+ // freeze the running card by sliding its window forward by the time he was away
+ try{ if(A.task){ const e=scheduleEntry(A.task); if(e.win&&e.status==='inProgress'){ e.win.s+=mins; e.win.e+=mins; if(e.win.ready!=null) e.win.ready+=mins; } e.pausedMin=(e.pausedMin||0)+mins; } }catch(er){}
+ (P.log[A.key]=P.log[A.key]||[]).push({at:A.at,mins:mins,auto:!!auto,task:A.task||''});
+ P.active=null; auditLog('pause',A.task,'Bathroom break ended after '+mins+' min'+(auto?' (auto)':''));
+ save(); render();
+}
+let V42_PT=null;
+function v42PauseTick(){
+ if(V42_PT) return;
+ V42_PT=setInterval(function(){
+  try{
+   const A=v42PauseActive(); if(!A){ clearInterval(V42_PT); V42_PT=null; return; }
+   const left=v42().pause.capMin*60000-(Date.now()-A.at);
+   if(left<=0){ clearInterval(V42_PT); V42_PT=null; v42PauseEnd(true); return; }
+   const el=document.getElementById('v42PauseT'); if(el){ const s=Math.ceil(left/1000); el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+  }catch(e){}
+ },1000);
+}
+function v42PauseHTML(){
+ const V=v42(), P=V.pause; if(!P.on) return '';
+ const A=v42PauseActive();
+ if(A){ v42PauseTick(); const left=Math.max(0,P.capMin*60000-(Date.now()-A.at)); const s=Math.ceil(left/1000); return '<div class="v42Pause on"><span>⏸ On a break. Your clock is paused.</span><b id="v42PauseT">'+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+'</b><button class="green" onclick="v42PauseEnd(false)">I am back</button></div>'; }
+ const n=P.max-v42PauseCount();
+ return '<div class="v42Pause"><span>🚽 Need the bathroom?</span><button '+(n>0?'':'disabled')+' onclick="v42PauseStart()">Pause my clock ('+Math.max(0,n)+' left)</button></div>';
+}
+
+/* ---------- 3 PM checkpoint ---------- */
+function v42Today(){ return localDateKey(); }
+function v42Applies(key){ try{ return v42Types(resolvedDayType(keyToLocalDate(key||localDateKey()))); }catch(e){ return false; } }
+function v42Rec(key){ return v42().lock.days[key||localDateKey()]||null; }
+function v42Locked(key){ const r=v42Rec(key); return !!(r&&r.status==='locked'); }
+function v42Eval(key){
+ key=key||localDateKey(); const d=keyToLocalDate(key); const type=resolvedDayType(d); const ids=dgRequiredIds(type,d,key)||[];
+ const cp=v42().lock.hour*60; const lg=state.scheduleLogs[key]||{}; const miss=[];
+ let sched=null; try{ sched=computeTodaySchedule(); }catch(e){}
+ ids.forEach(function(id){
+  const it=sched&&sched.tasks.find(function(x){return x.id===id;}); if(!it||it.status==='skipped'||it.autoCut){ if(id!=='movement') return; }
+  const e=lg[id]||{}; let endMin=null; try{ const bt=tasksForDayType(type,d).find(function(x){return x.id===id;}); if(bt) endMin=parseClock(bt.start)+bt.duration; }catch(er){} if(endMin==null&&it) endMin=it.schedEnd;
+  const mustBeDone=(id==='movement')||(endMin!=null&&endMin<=cp);
+  if(!mustBeDone) return;
+  let done=e.status==='completed'; if(id==='movement'&&state.trainDays&&state.trainDays[key]) done=true;
+  const counted=!(e.evo&&!(e.evoOverride==='count'||e.evo.counted));
+  if(!(done&&counted)){ miss.push((DG_NAMES[id]||id)+(done?' (did not count)':'')); }
+ });
+ try{ const S=v35GameStatus(key,d); const flags=S.checks.find(function(c){return c.id==='integ';}); if(flags&&!flags.ok) miss.push('skipped or rushed cards'); }catch(e){}
+ return miss;
+}
+function v42NewCode(){ return String(1000+Math.floor(Math.random()*9000)); }
+function v42Send(key){
+ const r=v42Rec(key); if(!r||r.sent||!r.code) return;
+ try{
+  if(!syncConnected()||!window.JrSync||!window.JrSync.submitApproval) return;
+  if(r.sending) return; r.sending=true;
+  const name=('🔒 Jr is LOCKED OUT. Code '+r.code+'. Missed: '+r.reasons.join(', ')).slice(0,140);
+  window.JrSync.submitApproval(state.sync.householdId,state.sync.role,'lockCode_'+key,name,key,[])
+   .then(function(id){ r.sending=false; if(id){ r.sent=true; r.sentAt=Date.now(); save(); } })
+   .catch(function(err){ r.sending=false; console.error('lock code send failed',err); });
+ }catch(e){ r.sending=false; }
+}
+function v42Tick(){
+ try{
+  const V=v42(); if(!V.lock.on) return;
+  const key=localDateKey(); if(!v42Applies(key)) return;
+  let r=v42Rec(key);
+  if(!r){
+   if(nowMinutes()<V.lock.hour*60) return;
+   const began=state.v38&&state.v38.begin&&state.v38.begin[key]; // a day that was never begun still gets checked
+   const miss=v42Eval(key);
+   if(miss.length){ r=V.lock.days[key]={status:'locked',code:v42NewCode(),reasons:miss,at:Date.now(),sent:false}; auditLog('lockdown',null,'Locked out at the checkpoint. Missed: '+miss.join(', ')); }
+   else { r=V.lock.days[key]={status:'ok',at:Date.now()}; }
+   const ks=Object.keys(V.lock.days).sort(); if(ks.length>45) ks.slice(0,ks.length-30).forEach(function(k){ delete V.lock.days[k]; });
+   save(); render();
+  }
+  if(r&&r.status==='locked'&&!r.sent) v42Send(key);
+ }catch(e){ console.error('v42Tick',e); }
+}
+function v42Unlock(src){
+ const key=localDateKey(); const r=v42Rec(key); if(!r||r.status!=='locked') return;
+ if(src==='code'){ const el=document.getElementById('v42CodeIn'); const v=el?String(el.value||'').trim():''; if(v!==String(r.code)){ alert('That is not the code. Ask Dad.'); return; } }
+ else if(!v34Guard('lift today\u2019s lock')) return;
+ r.status='lifted'; r.liftedAt=Date.now(); r.liftedBy=src==='code'?'code':'parent'; auditLog('lockdown',null,'Lock lifted ('+r.liftedBy+')'); save(); render();
+}
+function v42ForceLock(){
+ if(!v34Guard('lock today')) return; const key=localDateKey();
+ v42().lock.days[key]={status:'locked',code:v42NewCode(),reasons:['Parent started the lock'],at:Date.now(),sent:false}; auditLog('lockdown',null,'Parent started the lock'); save(); render();
+}
+function v42LockHTML(){
+ const key=localDateKey(); const r=v42Rec(key); if(!r) return '';
+ if(r.status==='locked'){
+  return '<div class="v42Lock"><div class="v42LockH">🔒 Locked today</div><p class="small">No games, no TV, and no phone for fun. You missed: <b>'+escapeHTML(r.reasons.join(', '))+'</b>.</p><p class="small">Do your build project instead. It is how you earn your way back.</p>'
+   +'<div class="fsRow"><button class="gold" onclick="v42ProjOpen()">🛠️ Open my project</button></div>'
+   +'<details class="v40Det"><summary>I have the code from Dad</summary><div class="fsRow"><input id="v42CodeIn" class="fsIn" inputmode="numeric" maxlength="4" placeholder="4-digit code"><button onclick="v42Unlock(\'code\')">Unlock</button></div></details></div>';
+ }
+ if(r.status==='lifted') return '<div class="v42Note">🔓 Lock lifted by '+(r.liftedBy==='code'?'Dad\u2019s code':'a parent')+'.</div>';
+ return '';
+}
+const _v42StatusBase=v40StatusHTML;
+v40StatusHTML=function(sched){
+ let h=''; try{ h+=v42LockHTML(); }catch(e){}
+ h+=_v42StatusBase(sched);
+ try{ if(v42Applies(localDateKey())) h+=v42PauseHTML(); }catch(e){}
+ return h;
+};
+const _v42GameStatusBase=v35GameStatus;
+v35GameStatus=function(key,d){
+ const o=_v42GameStatusBase(key,d);
+ try{ if(o&&o.applies&&v42Locked(key||localDateKey())){ o.earned=false; o.minutes=0; o.locked=true; o.checks.push({id:'lock',label:'Lockdown day',ok:false,detail:'locked until Dad lifts it'}); } }catch(e){}
+ return o;
+};
+
+/* ---------- parent panel ---------- */
+function v42ParentHTML(){
+ const V=v42(), key=localDateKey(), r=v42Rec(key);
+ let h='<p class="small">At '+(V.lock.hour>12?(V.lock.hour-12)+' PM':V.lock.hour+' AM')+' the app checks the morning training and every card that was due by then. If something was missed, games, TV and phone fun are locked for the rest of the day, Jr works on a build project instead, and a 4-digit code is sent to your phone. Give him the code only if you decide to lift it. The app cannot lock the iPhone or PS5 for you, so keep Screen Time and the PlayStation limits on.</p>';
+ h+='<div class="inner"><b>Today</b><div class="small">'+(r?(r.status==='locked'?'🔒 Locked. Code <b style="font-size:22px;letter-spacing:3px">'+escapeHTML(r.code)+'</b><br>Missed: '+escapeHTML(r.reasons.join(', '))+'<br>'+(r.sent?'Sent to the parent phones.':'Not sent to the parent phones yet (needs sync).')+'<div class="fsRow" style="margin-top:8px"><button class="gold" onclick="v42Unlock(\'parent\')">Lift the lock now</button></div>':(r.status==='lifted'?'🔓 Lifted':'✅ Passed the checkpoint')):'Not checked yet.')+'</div>'+(r&&r.status!=='locked'?'':'')+'<div class="fsRow" style="margin-top:8px"><button onclick="v42ForceLock()">Start a lock for today</button></div></div>';
+ h+='<div class="label" style="margin-top:10px">Settings</div><div class="fsRow"><button class="fsChip'+(V.lock.on?' on':'')+'" onclick="v42().lock.on=!v42().lock.on;save();render()">Checkpoint '+(V.lock.on?'ON':'OFF')+'</button>'+[14,15,16].map(function(hh){ return '<button class="fsChip'+(V.lock.hour===hh?' on':'')+'" onclick="v42().lock.hour='+hh+';save();render()">'+(hh-12)+' PM</button>'; }).join('')+'</div>';
+ h+='<div class="label" style="margin-top:10px">Bathroom breaks</div><div class="fsRow"><button class="fsChip'+(V.pause.on?' on':'')+'" onclick="v42().pause.on=!v42().pause.on;save();render()">Pause button '+(V.pause.on?'ON':'OFF')+'</button><button class="fsChip" onclick="v42Stepper(\'max\')">'+V.pause.max+' a day</button><button class="fsChip" onclick="v42Stepper(\'capMin\')">'+V.pause.capMin+' min each</button></div>';
+ const days=Object.keys(V.pause.log).sort().reverse().slice(0,7);
+ h+=days.length?days.map(function(k){ const a=V.pause.log[k]; return '<div class="tiny">'+k+': '+a.length+' break'+(a.length===1?'':'s')+', '+Math.round(a.reduce(function(s,x){return s+x.mins;},0))+' min</div>'; }).join(''):'<div class="tiny">No breaks yet.</div>';
+ h+='<div class="label" style="margin-top:10px">Laundry days</div><div class="fsRow">'+V42_DAYS.map(function(n,i){ const on=V.laundryDays.indexOf(i)>=0; return '<button class="fsChip'+(on?' on':'')+'" onclick="v42LaundryToggle('+i+')">'+n.slice(0,3)+'</button>'; }).join('')+'<button class="fsChip'+(V.laundryOn?' on':'')+'" onclick="v42().laundryOn=!v42().laundryOn;save();render()">'+(V.laundryOn?'Laundry ON':'Laundry OFF')+'</button></div>';
+ h+='<div class="label" style="margin-top:10px">Football Touches</div><div class="fsRow"><button class="fsChip'+(V.touchesOn?' on':'')+'" onclick="v42().touchesOn=!v42().touchesOn;save();render()">Required daily '+(V.touchesOn?'ON':'OFF')+'</button></div>';
+ return h+v42ProjParentHTML();
+}
+function v42Stepper(k){ const P=v42().pause; if(k==='max') P.max=P.max>=6?1:P.max+1; else P.capMin=P.capMin>=20?5:P.capMin+5; save(); render(); }
+function v42LaundryToggle(i){ const V=v42(); const k=V.laundryDays.indexOf(i); if(k>=0) V.laundryDays.splice(k,1); else V.laundryDays.push(i); save(); render(); }
+function v42Tile(){ const r=v42Rec(); return r&&r.status==='locked'?'🔒 locked today':(v42().lock.on?'checks at '+(v42().lock.hour-12)+' PM':'off'); }
+setInterval(function(){ try{ if(document.hidden) return; v42Tick(); }catch(e){} },30000);
+setTimeout(function(){ try{ v42Tick(); }catch(e){} },1500);
+
+
+/* =====================================================================
+   V42 BUILD PROJECTS: five real coding projects, four stages each.
+   Opened only on lockdown days (or by a parent). A parent approves stages.
+   ===================================================================== */
+const V42_PROJECTS=[
+ {id:'playbook',icon:'🏈',name:'My Football Playbook Page',blurb:'A web page with your plays, styled in team colors, with a Play of the Day button.',parts:[
+  {title:'Build the page',goal:'Make the skeleton: a big title and three plays, each with a name and a short description inside a card.',steps:['Use one <h1> for the title.','Make three cards. Each card is a <div class="card"> with an <h2> for the play name and a <p> for what happens.','Press Run preview to see it.'],
+   html:'<h1>🏈 My Playbook</h1>\n<div class="card"><h2>Power Run</h2><p>Hand off up the middle behind the guard.</p></div>\n<div class="card"><h2>Counter Trey</h2><p>Fake one way, hit it the other.</p></div>\n<div class="card"><h2>Play Action Pass</h2><p>Sell the run, then throw over the top.</p></div>',
+   needs:[['<h1[\\s>]',1,'a title with <h1>'],['<h2[\\s>]',3,'three play names with <h2>'],['<p[\\s>]',3,'three descriptions with <p>']]},
+  {title:'Style it',goal:'Give it your team colors, a font and rounded cards.',steps:['Inside <style>, set a background color and a text color on body.','Style the .card class with a different background, padding and border-radius.','Change colors until it looks like your team.'],
+   css:'body{font-family:Arial,sans-serif;background:#0b1b3a;color:#fff;margin:0;padding:16px}\nh1{color:#facc15}\n.card{background:#16306b;border-radius:12px;padding:12px;margin:10px 0}',
+   needs:[['background',2,'background colors'],['\\.card',1,'a .card style'],['border-radius',1,'rounded corners'],['padding',1,'padding']]},
+  {title:'Play of the Day',goal:'Add a button that picks a random play and shows it on the page.',steps:['Add a <button id="pick"> and a <p id="out"></p>.','In <script>, make an array of play names.','When the button is clicked, pick a random one with Math.random() and show it with textContent.'],
+   html:'<button id="pick">Play of the Day</button>\n<p id="out"></p>',
+   js:"const plays=['Power Run','Counter Trey','Play Action Pass','Toss Sweep'];\ndocument.getElementById('pick').addEventListener('click',function(){\n  const p=plays[Math.floor(Math.random()*plays.length)];\n  document.getElementById('out').textContent='Call it: '+p;\n});",
+   needs:[['<button',1,'a <button>'],['addEventListener|onclick',1,'a click handler'],['Math\\.random',1,'Math.random()'],['textContent|innerText|innerHTML',1,'showing text on the page']]},
+  {title:'Tap to open a play',goal:'Hide each description until the card is tapped.',steps:['In CSS hide ".card p" with display:none and show ".card.open p".','In JavaScript loop over all .card elements with querySelectorAll.','On click, toggle the "open" class with classList.toggle.'],
+   css:'.card p{display:none}\n.card.open p{display:block}',
+   js:"const plays=['Power Run','Counter Trey','Play Action Pass','Toss Sweep'];\ndocument.getElementById('pick').addEventListener('click',function(){\n  const p=plays[Math.floor(Math.random()*plays.length)];\n  document.getElementById('out').textContent='Call it: '+p;\n});\ndocument.querySelectorAll('.card').forEach(function(c){\n  c.addEventListener('click',function(){ c.classList.toggle('open'); });\n});",
+   needs:[['display\\s*:\\s*none',1,'display:none in CSS'],['querySelectorAll',1,'querySelectorAll'],['classList',1,'classList'],['toggle',1,'toggle']]}]},
+ {id:'tracker',icon:'📈',name:'My Stock Tracker',blurb:'A tracker that colors winners green and losers red, lets you add stocks, and sorts by biggest mover.',parts:[
+  {title:'List your stocks',goal:'Make an array of stock objects and show them on the page.',steps:['Make const stocks = [ ... ] with at least 4 objects. Each has sym, price and prev (yesterday close).','Write a function show() that loops with forEach and adds a line for each stock.','Call show() once at the bottom.'],
+   html:'<h1>📈 My Tracker</h1>\n<div id="list"></div>',
+   js:"const stocks=[\n  {sym:'AAPL',price:230,prev:228},\n  {sym:'NKE',price:75,prev:77},\n  {sym:'EA',price:160,prev:158},\n  {sym:'SONY',price:24,prev:24.5}\n];\nconst list=document.getElementById('list');\nfunction show(){\n  list.innerHTML='';\n  stocks.forEach(function(s){\n    const row=document.createElement('div');\n    row.textContent=s.sym+'  $'+s.price;\n    list.appendChild(row);\n  });\n}\nshow();",
+   needs:[['\\[\\s*\\{',1,'an array of objects: [ { ... } ]'],['price',2,'a price on each stock'],['prev',1,'a prev (yesterday) price'],['forEach|for\\s*\\(',1,'a loop'],['createElement|innerHTML',1,'adding lines to the page']]},
+  {title:'Green and red',goal:'Show the % change and color gainers green and losers red.',steps:['Write function pct(s) that returns (price - prev) / prev * 100.','Show pct(s).toFixed(2) + "%" next to each stock.','Give each row the class "up" when pct is 0 or more, else "down". Add .up and .down colors in <style>.'],
+   css:'body{font-family:Arial,sans-serif;background:#0f172a;color:#fff;padding:16px}\n.up{color:#22c55e}\n.down{color:#ef4444}',
+   js:"const stocks=[\n  {sym:'AAPL',price:230,prev:228},\n  {sym:'NKE',price:75,prev:77},\n  {sym:'EA',price:160,prev:158},\n  {sym:'SONY',price:24,prev:24.5}\n];\nconst list=document.getElementById('list');\nfunction pct(s){ return (s.price-s.prev)/s.prev*100; }\nfunction show(){\n  list.innerHTML='';\n  stocks.forEach(function(s){\n    const row=document.createElement('div');\n    row.className=pct(s)>=0?'up':'down';\n    row.textContent=s.sym+'  $'+s.price+'  '+pct(s).toFixed(2)+'%';\n    list.appendChild(row);\n  });\n}\nshow();",
+   needs:[['function\\s+\\w+',2,'two functions'],['toFixed',1,'toFixed to round'],['className|classList|style\\.color',1,'changing the class or color'],['<style',1,'a <style> block']]},
+  {title:'Add a stock',goal:'Let the user type a symbol and prices and add them to the list.',steps:['Add two <input> boxes and a <button id="add">.','On click, build an object from the inputs (use Number(...) for prices) and push it into stocks.','Call show() again.'],
+   html:'<h1>📈 My Tracker</h1>\n<input id="sym" placeholder="Symbol">\n<input id="px" type="number" placeholder="Price">\n<input id="pv" type="number" placeholder="Yesterday">\n<button id="add">Add</button>\n<div id="list"></div>',
+   js:"const stocks=[\n  {sym:'AAPL',price:230,prev:228},\n  {sym:'NKE',price:75,prev:77},\n  {sym:'EA',price:160,prev:158},\n  {sym:'SONY',price:24,prev:24.5}\n];\nconst list=document.getElementById('list');\nfunction pct(s){ return (s.price-s.prev)/s.prev*100; }\nfunction show(){\n  list.innerHTML='';\n  stocks.forEach(function(s){\n    const row=document.createElement('div');\n    row.className=pct(s)>=0?'up':'down';\n    row.textContent=s.sym+'  $'+s.price+'  '+pct(s).toFixed(2)+'%';\n    list.appendChild(row);\n  });\n}\ndocument.getElementById('add').addEventListener('click',function(){\n  stocks.push({sym:document.getElementById('sym').value.toUpperCase(),price:Number(document.getElementById('px').value),prev:Number(document.getElementById('pv').value)});\n  show();\n});\nshow();",
+   needs:[['<input',2,'at least two <input> boxes'],['push\\(',1,'push() to add to the array'],['addEventListener|onclick',1,'a click handler'],['Number\\(|parseFloat',1,'Number() for the prices']]},
+  {title:'Biggest mover and total',goal:'Sort by biggest mover and show the total value of one share of each.',steps:['Before showing, sort with stocks.sort(function(a,b){ return pct(b)-pct(a); }).','Add <p id="total"></p> and fill it with the sum of prices using reduce or a loop.'],
+   html:'<h1>📈 My Tracker</h1>\n<input id="sym" placeholder="Symbol">\n<input id="px" type="number" placeholder="Price">\n<input id="pv" type="number" placeholder="Yesterday">\n<button id="add">Add</button>\n<div id="list"></div>\n<p id="total"></p>',
+   js:"const stocks=[\n  {sym:'AAPL',price:230,prev:228},\n  {sym:'NKE',price:75,prev:77},\n  {sym:'EA',price:160,prev:158},\n  {sym:'SONY',price:24,prev:24.5}\n];\nconst list=document.getElementById('list');\nfunction pct(s){ return (s.price-s.prev)/s.prev*100; }\nfunction show(){\n  stocks.sort(function(a,b){ return pct(b)-pct(a); });\n  list.innerHTML='';\n  stocks.forEach(function(s){\n    const row=document.createElement('div');\n    row.className=pct(s)>=0?'up':'down';\n    row.textContent=s.sym+'  $'+s.price+'  '+pct(s).toFixed(2)+'%';\n    list.appendChild(row);\n  });\n  const total=stocks.reduce(function(sum,s){ return sum+s.price; },0);\n  document.getElementById('total').textContent='One share of each: $'+total.toFixed(2);\n}\ndocument.getElementById('add').addEventListener('click',function(){\n  stocks.push({sym:document.getElementById('sym').value.toUpperCase(),price:Number(document.getElementById('px').value),prev:Number(document.getElementById('pv').value)});\n  show();\n});\nshow();",
+   needs:[['\\.sort\\(',1,'sort()'],['reduce\\(|total',1,'a total (reduce or a loop)'],['id="total"',1,'a <p id="total">']]}]},
+ {id:'lifts',icon:'💪',name:'My Workout Log',blurb:'A log that tracks your lifts, totals your weight and highlights your personal record.',parts:[
+  {title:'Log a lift',goal:'Make a form that adds each lift to a list on the page.',steps:['Add two <input> boxes (exercise and weight), a <button id="save"> and a <ul id="log">.','Keep an array called entries. On click, push {lift, wt} into it.','Write render() that shows each entry as a <li>.'],
+   html:'<h1>💪 My Lifts</h1>\n<input id="lift" placeholder="Exercise">\n<input id="wt" type="number" placeholder="Weight">\n<button id="save">Log it</button>\n<ul id="log"></ul>',
+   js:"const entries=[];\nconst logEl=document.getElementById('log');\nfunction render(){\n  logEl.innerHTML='';\n  entries.forEach(function(e){\n    const li=document.createElement('li');\n    li.textContent=e.lift+': '+e.wt+' lb';\n    logEl.appendChild(li);\n  });\n}\ndocument.getElementById('save').addEventListener('click',function(){\n  entries.push({lift:document.getElementById('lift').value,wt:Number(document.getElementById('wt').value)});\n  render();\n});\nrender();",
+   needs:[['<input',2,'two <input> boxes'],['<button',1,'a <button>'],['push\\(',1,'push() into entries'],['addEventListener|onclick',1,'a click handler'],['createElement|innerHTML',1,'building the list']]},
+  {title:'Totals and PR',goal:'Show the total weight lifted and your best lift (personal record).',steps:['Add <p id="stats"></p>.','In render(), total the weights with reduce or a loop.','Find the best with Math.max and show both.'],
+   html:'<h1>💪 My Lifts</h1>\n<input id="lift" placeholder="Exercise">\n<input id="wt" type="number" placeholder="Weight">\n<button id="save">Log it</button>\n<p id="stats"></p>\n<ul id="log"></ul>',
+   js:"const entries=[];\nconst logEl=document.getElementById('log');\nfunction render(){\n  logEl.innerHTML='';\n  entries.forEach(function(e){\n    const li=document.createElement('li');\n    li.textContent=e.lift+': '+e.wt+' lb';\n    logEl.appendChild(li);\n  });\n  const total=entries.reduce(function(s,e){ return s+e.wt; },0);\n  const best=entries.length?Math.max.apply(null,entries.map(function(e){ return e.wt; })):0;\n  document.getElementById('stats').textContent='Total: '+total+' lb   Best (PR): '+best+' lb';\n}\ndocument.getElementById('save').addEventListener('click',function(){\n  entries.push({lift:document.getElementById('lift').value,wt:Number(document.getElementById('wt').value)});\n  render();\n});\nrender();",
+   needs:[['Math\\.max',1,'Math.max for the best lift'],['reduce\\(|total',1,'a total'],['id="stats"',1,'a <p id="stats">']]},
+  {title:'Make it yours',goal:'Style the page and highlight the personal record in gold.',steps:['Add a <style> with a dark background and white text.','Add a .pr class with a gold color.','In render(), give the li of the best lift className "pr".'],
+   css:'body{font-family:Arial,sans-serif;background:#111827;color:#fff;padding:16px}\n.pr{color:#facc15;font-weight:bold}',
+   js:"const entries=[];\nconst logEl=document.getElementById('log');\nfunction render(){\n  logEl.innerHTML='';\n  const best=entries.length?Math.max.apply(null,entries.map(function(e){ return e.wt; })):0;\n  entries.forEach(function(e){\n    const li=document.createElement('li');\n    li.textContent=e.lift+': '+e.wt+' lb';\n    if(e.wt===best) li.className='pr';\n    logEl.appendChild(li);\n  });\n  const total=entries.reduce(function(s,e){ return s+e.wt; },0);\n  document.getElementById('stats').textContent='Total: '+total+' lb   Best (PR): '+best+' lb';\n}\ndocument.getElementById('save').addEventListener('click',function(){\n  entries.push({lift:document.getElementById('lift').value,wt:Number(document.getElementById('wt').value)});\n  render();\n});\nrender();",
+   needs:[['<style',1,'a <style> block'],['\\.pr',1,'a .pr style'],['className|classList',1,'setting the class in JavaScript']]},
+  {title:'Delete and count',goal:'Add a delete button on each lift and a counter of how many lifts you logged.',steps:['Inside render(), make a button for each entry.','On click, remove it with entries.splice(index, 1) and call render().','Show how many entries there are.'],
+   js:"const entries=[];\nconst logEl=document.getElementById('log');\nfunction render(){\n  logEl.innerHTML='';\n  const best=entries.length?Math.max.apply(null,entries.map(function(e){ return e.wt; })):0;\n  entries.forEach(function(e,i){\n    const li=document.createElement('li');\n    li.textContent=e.lift+': '+e.wt+' lb ';\n    if(e.wt===best) li.className='pr';\n    const x=document.createElement('button');\n    x.textContent='delete';\n    x.addEventListener('click',function(){ entries.splice(i,1); render(); });\n    li.appendChild(x);\n    logEl.appendChild(li);\n  });\n  const total=entries.reduce(function(s,e){ return s+e.wt; },0);\n  document.getElementById('stats').textContent=entries.length+' lifts. Total: '+total+' lb   Best (PR): '+best+' lb';\n}\ndocument.getElementById('save').addEventListener('click',function(){\n  entries.push({lift:document.getElementById('lift').value,wt:Number(document.getElementById('wt').value)});\n  render();\n});\nrender();",
+   needs:[['splice\\(',1,'splice() to delete'],['createElement\\([\'"]button',1,'creating a delete button'],['entries\\.length',1,'entries.length for the count']]}]},
+ {id:'coachbot',icon:'🤖',name:'My Coach Bot',blurb:'A chatbot you program. It knows keywords, remembers your name, and hypes you up.',parts:[
+  {title:'Chat box',goal:'Build the chat window and a reply() function that answers every message.',steps:['Add a <div id="chat">, an <input id="msg"> and a <button id="send">.','Write function say(who,text) that adds a line to #chat.','Write function reply(text) that returns a string. For now it always says the same thing.'],
+   html:'<h1>🤖 Coach Bot</h1>\n<div id="chat"></div>\n<input id="msg" placeholder="Say something">\n<button id="send">Send</button>',
+   js:"const chat=document.getElementById('chat');\nfunction say(who,text){\n  const p=document.createElement('p');\n  p.textContent=who+': '+text;\n  chat.appendChild(p);\n}\nfunction reply(text){\n  return 'Keep working!';\n}\ndocument.getElementById('send').addEventListener('click',function(){\n  const box=document.getElementById('msg');\n  const text=box.value; box.value='';\n  say('You',text);\n  say('Bot',reply(text));\n});",
+   needs:[['function\\s+reply',1,'a function called reply'],['<input',1,'an <input>'],['<button',1,'a <button>'],['addEventListener|onclick',1,'a click handler'],['createElement|innerHTML',1,'adding lines to the chat']]},
+  {title:'Keywords',goal:'Make the bot answer differently when you say certain words.',steps:['Inside reply(), make a lowercase copy: const t = text.toLowerCase().','Use if (t.includes("hungry")) return "..." for at least three different keywords.','End with a default return.'],
+   js:"const chat=document.getElementById('chat');\nfunction say(who,text){\n  const p=document.createElement('p');\n  p.textContent=who+': '+text;\n  chat.appendChild(p);\n}\nfunction reply(text){\n  const t=text.toLowerCase();\n  if(t.includes('hungry')) return 'Eat protein and carbs, then train.';\n  if(t.includes('tired')) return 'Sleep is part of training. Lights out on time.';\n  if(t.includes('football')) return 'Footwork first. Hips open, eyes up.';\n  return 'Keep working!';\n}\ndocument.getElementById('send').addEventListener('click',function(){\n  const box=document.getElementById('msg');\n  const text=box.value; box.value='';\n  say('You',text);\n  say('Bot',reply(text));\n});",
+   needs:[['toLowerCase\\(\\)',1,'toLowerCase()'],['includes\\(',3,'three different includes() checks'],['return\\s',3,'return statements']]},
+  {title:'Remember my name',goal:'Teach the bot to remember your name and use it.',steps:['Make a variable: let name = "".','If the message starts with "my name is", store the rest as the name.','Use a template string with ${name} in the replies.'],
+   js:"const chat=document.getElementById('chat');\nlet name='champ';\nfunction say(who,text){\n  const p=document.createElement('p');\n  p.textContent=who+': '+text;\n  chat.appendChild(p);\n}\nfunction reply(text){\n  const t=text.toLowerCase();\n  if(t.startsWith('my name is')){ name=text.slice(10).trim(); return `Nice to meet you, ${name}.`; }\n  if(t.includes('hungry')) return `Eat protein and carbs, ${name}.`;\n  if(t.includes('tired')) return `Sleep is training, ${name}.`;\n  if(t.includes('football')) return 'Footwork first. Hips open, eyes up.';\n  return 'Keep working!';\n}\ndocument.getElementById('send').addEventListener('click',function(){\n  const box=document.getElementById('msg');\n  const text=box.value; box.value='';\n  say('You',text);\n  say('Bot',reply(text));\n});",
+   needs:[['let\\s+name',1,'a let name variable'],['startsWith|includes\\([\'"]my name',1,'checking for "my name is"'],['\\$\\{',1,'a ${name} template string']]},
+  {title:'Hype man',goal:'Give the bot a list of motivational lines and pick a random one when it does not know the answer.',steps:['Make const hype = [ ... ] with 4 or more lines.','In the default return, pick one with Math.random().','Style the page in your colors.'],
+   css:'body{font-family:Arial,sans-serif;background:#0b1b3a;color:#fff;padding:16px}\n#chat{min-height:120px}',
+   js:"const chat=document.getElementById('chat');\nlet name='champ';\nconst hype=['Demand perfection from yourself.','Do it before you are told.','Hungry dogs eat.','Pride in who you are, every day.','Small steps, every single day.'];\nfunction say(who,text){\n  const p=document.createElement('p');\n  p.textContent=who+': '+text;\n  chat.appendChild(p);\n}\nfunction reply(text){\n  const t=text.toLowerCase();\n  if(t.startsWith('my name is')){ name=text.slice(10).trim(); return `Nice to meet you, ${name}.`; }\n  if(t.includes('hungry')) return `Eat protein and carbs, ${name}.`;\n  if(t.includes('tired')) return `Sleep is training, ${name}.`;\n  if(t.includes('football')) return 'Footwork first. Hips open, eyes up.';\n  return hype[Math.floor(Math.random()*hype.length)];\n}\ndocument.getElementById('send').addEventListener('click',function(){\n  const box=document.getElementById('msg');\n  const text=box.value; box.value='';\n  say('You',text);\n  say('Bot',reply(text));\n});",
+   needs:[['const\\s+\\w+\\s*=\\s*\\[',1,'an array of lines'],['Math\\.random',1,'Math.random()'],['<style',1,'a <style> block']]}]},
+ {id:'dodge',icon:'🎮',name:'Dodge The Defenders',blurb:'A real game. Slide your runner, dodge falling defenders, score points, and lose when you get tackled.',parts:[
+  {title:'Draw the field',goal:'Make a canvas, paint a green field and draw your runner.',steps:['Add <canvas id="g" width="300" height="400">.','Get the drawing tool: const ctx = c.getContext("2d").','Use ctx.fillRect to paint the field and a yellow runner. Put it in a draw() function and call it.'],
+   html:'<canvas id="g" width="300" height="400"></canvas>',
+   js:"const c=document.getElementById('g');\nconst ctx=c.getContext('2d');\nlet px=120;\nfunction draw(){\n  ctx.fillStyle='#166534'; ctx.fillRect(0,0,300,400);\n  ctx.fillStyle='#facc15'; ctx.fillRect(px,340,30,30);\n}\ndraw();",
+   needs:[['<canvas',1,'a <canvas>'],['getContext\\([\'"]2d',1,'getContext("2d")'],['fillRect',2,'two fillRect calls (field and runner)'],['function\\s+draw',1,'a draw() function']]},
+  {title:'Move your runner',goal:'Add left and right buttons and arrow-key controls.',steps:['Add two buttons, ◀ and ▶.','Write left() and right() that change px by 30 and call draw(). Keep px between 0 and 270.','Connect them with addEventListener, and also listen for keydown.'],
+   html:'<canvas id="g" width="300" height="400"></canvas>\n<div><button id="L">◀</button> <button id="R">▶</button></div>',
+   js:"const c=document.getElementById('g');\nconst ctx=c.getContext('2d');\nlet px=120;\nfunction draw(){\n  ctx.fillStyle='#166534'; ctx.fillRect(0,0,300,400);\n  ctx.fillStyle='#facc15'; ctx.fillRect(px,340,30,30);\n}\nfunction left(){ px=Math.max(0,px-30); draw(); }\nfunction right(){ px=Math.min(270,px+30); draw(); }\ndocument.getElementById('L').addEventListener('click',left);\ndocument.getElementById('R').addEventListener('click',right);\ndocument.addEventListener('keydown',function(e){\n  if(e.key==='ArrowLeft') left();\n  if(e.key==='ArrowRight') right();\n});\ndraw();",
+   needs:[['<button',2,'two <button>s'],['addEventListener',2,'two or more event listeners'],['px\\s*=',2,'changing px'],['keydown|touchstart',1,'keyboard or touch controls']]},
+  {title:'Defenders!',goal:'Make a defender fall from the top on a timer and test when it hits you.',steps:['Make variables dx and dy for the defender. Pick dx with Math.random.','Use setInterval to add to dy every 40ms and call draw().','Draw the defender in red. If dy is near your runner and dx equals px, that is a tackle.'],
+   js:"const c=document.getElementById('g');\nconst ctx=c.getContext('2d');\nlet px=120;\nlet dx=Math.floor(Math.random()*10)*30, dy=0;\nfunction draw(){\n  ctx.fillStyle='#166534'; ctx.fillRect(0,0,300,400);\n  ctx.fillStyle='#facc15'; ctx.fillRect(px,340,30,30);\n  ctx.fillStyle='#ef4444'; ctx.fillRect(dx,dy,30,30);\n}\nfunction left(){ px=Math.max(0,px-30); draw(); }\nfunction right(){ px=Math.min(270,px+30); draw(); }\ndocument.getElementById('L').addEventListener('click',left);\ndocument.getElementById('R').addEventListener('click',right);\ndocument.addEventListener('keydown',function(e){\n  if(e.key==='ArrowLeft') left();\n  if(e.key==='ArrowRight') right();\n});\nfunction tick(){\n  dy+=10;\n  if(dy>400){ dy=0; dx=Math.floor(Math.random()*10)*30; }\n  if(dy>320&&dy<370&&dx===px){ dy=0; dx=Math.floor(Math.random()*10)*30; }\n  draw();\n}\nsetInterval(tick,40);\ndraw();",
+   needs:[['setInterval|requestAnimationFrame',1,'a game loop with setInterval'],['\\bdx\\b',3,'a defender x (dx)'],['\\bdy\\b',3,'a defender y (dy)'],['if\\s*\\([^)]*&&',1,'an if with && for the tackle check']]},
+  {title:'Score and game over',goal:'Add a score for each dodge and a GAME OVER when you get tackled.',steps:['Make let score = 0 and let over = false.','When a defender passes the bottom, add 1 to score.','When tackled, set over to true, stop the timer with clearInterval and draw GAME OVER with ctx.fillText.'],
+   js:"const c=document.getElementById('g');\nconst ctx=c.getContext('2d');\nlet px=120, score=0, over=false;\nlet dx=Math.floor(Math.random()*10)*30, dy=0;\nfunction draw(){\n  ctx.fillStyle='#166534'; ctx.fillRect(0,0,300,400);\n  ctx.fillStyle='#facc15'; ctx.fillRect(px,340,30,30);\n  ctx.fillStyle='#ef4444'; ctx.fillRect(dx,dy,30,30);\n  ctx.fillStyle='#ffffff'; ctx.font='20px Arial'; ctx.fillText('Score: '+score,10,24);\n  if(over){ ctx.font='34px Arial'; ctx.fillText('GAME OVER',60,200); }\n}\nfunction left(){ if(over) return; px=Math.max(0,px-30); draw(); }\nfunction right(){ if(over) return; px=Math.min(270,px+30); draw(); }\ndocument.getElementById('L').addEventListener('click',left);\ndocument.getElementById('R').addEventListener('click',right);\ndocument.addEventListener('keydown',function(e){\n  if(e.key==='ArrowLeft') left();\n  if(e.key==='ArrowRight') right();\n});\nconst timer=setInterval(function(){\n  dy+=10;\n  if(dy>400){ score++; dy=0; dx=Math.floor(Math.random()*10)*30; }\n  if(dy>320&&dy<370&&dx===px){ over=true; clearInterval(timer); }\n  draw();\n},40);\ndraw();",
+   needs:[['score',3,'a score variable used in a few places'],['fillText',1,'fillText to draw words'],['clearInterval|over\\s*=\\s*true',1,'stopping the game when tackled'],['GAME OVER',1,'a GAME OVER message']]}]}
+];
+function v42ProjAssemble(P,k){
+ let css='',html='',js='';
+ for(let i=0;i<k&&i<P.parts.length;i++){ const x=P.parts[i]; if(x.css) css+=(css?'\n':'')+x.css; if(x.html) html=x.html; if(x.js) js=x.js; }
+ if(!html) html='<!-- Stage 1: build your page here -->';
+ return '<!doctype html>\n<html>\n<head>\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<style>\n'+css+'\n</style>\n</head>\n<body>\n'+html+'\n<script>\n'+js+'\n<\/script>\n</body>\n</html>';
+}
+function v42ProjStarter(P){
+ return '<!doctype html>\n<html>\n<head>\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<style>\n/* your styles go here */\n</style>\n</head>\n<body>\n<!-- '+P.parts[0].title+': '+P.parts[0].goal+' -->\n\n<script>\n// your JavaScript goes here\n<\/script>\n</body>\n</html>';
+}
+function v42ProjGet(id){ const V=v42(); id=id||V.proj.sel; return V42_PROJECTS.find(function(p){return p.id===id;})||null; }
+function v42ProjItem(id){ const V=v42(); let it=V.proj.items[id]; if(!it){ const P=v42ProjGet(id); it=V.proj.items[id]={code:P?v42ProjStarter(P):'',stage:0,passed:{},submitted:{},approved:{},usedEx:{}}; } ['passed','submitted','approved','usedEx'].forEach(function(k){ if(!it[k]||typeof it[k]!=='object') it[k]={}; }); if(typeof it.stage!=='number') it.stage=0; return it; }
+function v42ProjDone(id){ const P=v42ProjGet(id), it=v42().proj.items[id]; if(!P||!it) return 0; let n=0; P.parts.forEach(function(x,i){ if(it.passed[i]) n++; }); return n; }
+function v42ProjMinsToday(){ return Math.round((v42().proj.mins[localDateKey()]||0)*10)/10; }
+function v42ProjAllowed(){ return v42Locked(localDateKey()); }
+function v42ProjOpen(){
+ if(!v42ProjAllowed()&&!v42ProjParentOK){ alert('Build projects open on lockdown days. Keep your day clean and you will not need them.'); return; }
+ FSV.view=v42().proj.sel?'proj':'projList'; FSV.msg=''; showScreen('skills'); renderSkills();
+}
+let v42ProjParentOK=false;
+function v42ProjParentOpen(){ if(!v34Guard('open the build projects')) return; v42ProjParentOK=true; FSV.view='projList'; showScreen('skills'); renderSkills(); }
+function v42ProjListHTML(){
+ let h='<h2>🛠️ Build Projects</h2><p class="small">Real coding. Pick one project and work through it one stage at a time. Each stage is 30 to 45 minutes. When you pass a stage, send it to Dad.</p>';
+ V42_PROJECTS.forEach(function(P){ const done=v42ProjDone(P.id), n=P.parts.length; const it=v42().proj.items[P.id];
+  h+='<button class="v42ProjCard" onclick="v42ProjPick(\''+P.id+'\')"><span class="v42PI">'+P.icon+'</span><span class="v42PT"><b>'+escapeHTML(P.name)+'</b><span class="tiny">'+escapeHTML(P.blurb)+'</span><span class="v42PBar"><i style="width:'+Math.round(done/n*100)+'%"></i></span><span class="tiny">'+(done>=n?'🏆 Built!':(it?'Stage '+Math.min(n,done+1)+' of '+n:'Not started'))+'</span></span></button>'; });
+ return h;
+}
+function v42ProjPick(id){ const V=v42(); V.proj.sel=id; const it=v42ProjItem(id); it.stage=Math.min(it.stage,v42ProjGet(id).parts.length-1); FSV.view='proj'; save(); renderSkills(); window.scrollTo(0,0); }
+function v42ProjStage(i){ const P=v42ProjGet(); if(!P) return; const it=v42ProjItem(P.id); if(i>0&&!it.passed[i-1]) return; it.stage=i; save(); renderSkills(); }
+function v42ProjHTML(){
+ const P=v42ProjGet(); if(!P) return v42ProjListHTML(); const it=v42ProjItem(P.id), k=it.stage, S=P.parts[k]; const n=P.parts.length;
+ let h='<h2>'+P.icon+' '+escapeHTML(P.name)+'</h2><div class="fsChips">'+P.parts.map(function(x,i){ const ok=!!it.passed[i], lock=i>0&&!it.passed[i-1]; return '<button class="fsChip'+(i===k?' on':'')+'" '+(lock?'disabled':'')+' onclick="v42ProjStage('+i+')">'+(ok?'✅ ':(lock?'🔒 ':''))+(i+1)+'. '+escapeHTML(x.title)+'</button>'; }).join('')+'</div>';
+ h+='<div class="inner"><div class="tiny">Stage '+(k+1)+' of '+n+(it.approved[k]?' · approved by Dad ✅':(it.submitted[k]?' · waiting for Dad':''))+'</div><h3 style="margin:2px 0">'+escapeHTML(S.title)+'</h3><p class="small">'+escapeHTML(S.goal)+'</p><ol class="small" style="padding-left:18px">'+S.steps.map(function(x){ return '<li>'+escapeHTML(x)+'</li>'; }).join('')+'</ol><button class="chip" onclick="v38Say(\''+escapeHTML((S.goal+' '+S.steps.join(' ')).replace(/'/g,'').replace(/[\r\n]+/g,' '))+'\',\'proj\')">🔊 Read it to me</button></div>';
+ h+='<div class="label" style="margin-top:8px">Your code</div><textarea id="v42Code" class="fsCode v42Code" spellcheck="false" autocapitalize="off" autocomplete="off" oninput="v42ProjInput(this)">'+escapeHTML(it.code)+'</textarea>';
+ h+='<div class="fsRow" style="margin:6px 0"><button class="green" onclick="v42ProjRun()">▶ Run preview</button><button class="gold" onclick="v42ProjCheck()">✔ Check my work</button></div>';
+ h+='<div id="v42Res" class="v42Res"></div>';
+ h+='<iframe id="v42Frame" class="v42Frame" sandbox="allow-scripts" title="Preview"></iframe>';
+ h+='<div class="fsRow" style="margin:8px 0">'+(it.passed[k]&&!it.submitted[k]?'<button class="green" style="flex:2" onclick="v42ProjSubmit()">📨 Send this stage to Dad</button>':'')+(k<n-1&&it.passed[k]?'<button class="gold" onclick="v42ProjStage('+(k+1)+')">Next stage ▶</button>':'')+'</div>';
+ h+='<details class="v40Det"><summary>Stuck? Help</summary><p class="small">Read the error in the red box first. Fix one thing at a time and run again. If you are really stuck, you can load the example for this stage. It replaces your code, and Dad will see that you used it.</p><button onclick="v42ProjExample()">Load the example for this stage</button> <button onclick="v42ProjReset()">Start this stage over</button></details>';
+ h+='<p class="tiny">Time on your project today: <b id="v42Min">'+v42ProjMinsToday()+'</b> min (30 needed for the lockdown card).</p>';
+ return h;
+}
+function v42ProjInput(el){ const P=v42ProjGet(); if(!P) return; v42ProjItem(P.id).code=el.value; clearTimeout(v42ProjInput.t); v42ProjInput.t=setTimeout(function(){ try{ save(); }catch(e){} },800); }
+function v42ProjExample(){ const P=v42ProjGet(); if(!P) return; const it=v42ProjItem(P.id); if(!confirm('This replaces your code with the example for this stage. Dad will see you used it. Continue?')) return; it.code=v42ProjAssemble(P,it.stage+1); it.usedEx[it.stage]=true; save(); renderSkills(); }
+function v42ProjReset(){ const P=v42ProjGet(); if(!P) return; const it=v42ProjItem(P.id); if(!confirm('Start this stage over? Your code for it will be erased.')) return; it.code=it.stage===0?v42ProjStarter(P):v42ProjAssemble(P,it.stage); save(); renderSkills(); }
+let V42_ERRS=[];
+window.addEventListener('message',function(ev){ try{ const f=document.getElementById('v42Frame'); if(f&&ev.source===f.contentWindow&&ev.data&&ev.data.v42err) V42_ERRS.push(String(ev.data.v42err)); }catch(e){} });
+function v42ProjRun(){
+ const el=document.getElementById('v42Code'), f=document.getElementById('v42Frame'); if(!el||!f) return;
+ const code=el.value; V42_ERRS=[];
+ const guard='<script>window.onerror=function(m,s,l){parent.postMessage({v42err:String(m)+" (line "+l+")"},"*");return true;};<\/script>';
+ f.srcdoc=guard+code; return code;
+}
+function v42ProjCheck(){
+ const P=v42ProjGet(); if(!P) return; const it=v42ProjItem(P.id), k=it.stage, S=P.parts[k];
+ const el=document.getElementById('v42Code'); const code=el?el.value:it.code; it.code=code;
+ v42ProjRun();
+ setTimeout(function(){
+  const rows=S.needs.map(function(n){ let c=0; try{ c=(code.match(new RegExp(n[0],'g'))||[]).length; }catch(e){} return {ok:c>=n[1],label:n[2]}; });
+  const errs=V42_ERRS.slice(0,3); const allOK=rows.every(function(r){return r.ok;})&&!errs.length;
+  let h=rows.map(function(r){ return '<div class="v42Row '+(r.ok?'ok':'no')+'">'+(r.ok?'✅':'❌')+' '+escapeHTML(r.label)+'</div>'; }).join('');
+  if(errs.length) h+='<div class="v42Err">🛑 Your code has an error: '+escapeHTML(errs.join(' | '))+'</div>';
+  if(allOK){ it.passed[k]=true; h='<div class="v42Row ok"><b>🎉 Stage passed!</b></div>'+h; save(); }
+  else h='<div class="v42Row no"><b>Not there yet.</b> Fix the red items and press Check again.</div>'+h;
+  const r=document.getElementById('v42Res'); if(r) r.innerHTML=h;
+  if(allOK) setTimeout(function(){ try{ if(FSV.view==='proj') renderSkills(); const r2=document.getElementById('v42Res'); if(r2) r2.innerHTML=h; }catch(e){} },400);
+ },900);
+}
+function v42ProjSubmit(){
+ const P=v42ProjGet(); if(!P) return; const it=v42ProjItem(P.id), k=it.stage; if(!it.passed[k]||it.submitted[k]) return;
+ it.submitted[k]=Date.now(); auditLog('project',null,'Project stage sent: '+P.name+' stage '+(k+1)); save();
+ try{ if(syncConnected()&&window.JrSync&&window.JrSync.submitApproval){ window.JrSync.submitApproval(state.sync.householdId,state.sync.role,'proj_'+P.id+'_'+(k+1),('🛠️ Project stage ready: '+P.name+' stage '+(k+1)+' ('+P.parts[k].title+')').slice(0,140),localDateKey(),[]).catch(function(e){ console.error(e); }); } }catch(e){}
+ renderSkills();
+}
+setInterval(function(){ try{ if(document.hidden||state.screen!=='skills'||FSV.view!=='proj'||!document.getElementById('v42Code')) return; const V=v42(); const k=localDateKey(); V.proj.mins[k]=(V.proj.mins[k]||0)+0.25; const ks=Object.keys(V.proj.mins).sort(); if(ks.length>40) delete V.proj.mins[ks[0]]; const m=document.getElementById('v42Min'); if(m) m.textContent=v42ProjMinsToday(); if(Math.round(V.proj.mins[k]*4)%8===0) save(); }catch(e){} },15000);
+function v42ProjTaskHTML(t){
+ const mins=v42ProjMinsToday(); const P=v42ProjGet();
+ if(t.status==='completed') return '<div class="inner"><h3>'+escapeHTML(t.name)+'</h3><div class="coachBubble"><strong>Project time done ✅</strong><p class="small">You worked '+mins+' minutes today.</p></div></div>';
+ return '<div class="inner"><h3>'+escapeHTML(t.name)+'</h3><p class="small">You are locked today, so this is how you spend the evening. Work on your build project for at least 30 minutes.</p><p class="small"><b>'+mins+' of 30 minutes</b> so far today.</p><div class="v42PBar"><i style="width:'+Math.min(100,Math.round(mins/30*100))+'%"></i></div>'
+  +'<button class="gold full" style="margin-top:8px" onclick="v42ProjOpen()">🛠️ '+(P?'Continue: '+escapeHTML(P.name):'Pick a project')+'</button>'
+  +(mins>=30?'<button class="green full" style="margin-top:8px" onclick="quickComplete(\'project\')">Submit project time</button>':'<p class="tiny">The Submit button shows up after 30 minutes.</p>')+'</div>';
+}
+function v42ProjParentHTML(){
+ const V=v42(); let h='<div class="label" style="margin-top:12px">🛠️ Build projects</div>';
+ const pend=[]; V42_PROJECTS.forEach(function(P){ const it=V.proj.items[P.id]; if(!it) return; P.parts.forEach(function(S,i){ if(it.submitted[i]&&!it.approved[i]) pend.push({P:P,S:S,i:i,ex:!!it.usedEx[i]}); }); });
+ h+=pend.length?pend.map(function(x){ return '<div class="inner"><b>'+x.P.icon+' '+escapeHTML(x.P.name)+', stage '+(x.i+1)+': '+escapeHTML(x.S.title)+'</b>'+(x.ex?'<div class="tiny" style="color:#fdba74">He loaded the example for this stage.</div>':'')+'<div class="fsRow" style="margin-top:6px"><button class="green" onclick="v42ProjApprove(\''+x.P.id+'\','+x.i+',true)">Approve</button><button onclick="v42ProjApprove(\''+x.P.id+'\','+x.i+',false)">Needs more work</button><button onclick="v42ProjView(\''+x.P.id+'\')">View his code</button></div></div>'; }).join(''):'<p class="tiny">No stages waiting for you.</p>';
+ h+=V42_PROJECTS.map(function(P){ const d=v42ProjDone(P.id); const ap=Object.keys((V.proj.items[P.id]||{}).approved||{}).length; return '<div class="tiny">'+P.icon+' '+escapeHTML(P.name)+': '+d+' of '+P.parts.length+' passed, '+ap+' approved</div>'; }).join('');
+ h+='<div class="fsRow" style="margin-top:8px"><button onclick="v42ProjParentOpen()">Open the projects as a parent</button></div>';
+ return h;
+}
+function v42ProjApprove(id,i,ok){ if(!v34Guard('review this stage')) return; const it=v42ProjItem(id); if(ok){ it.approved[i]=Date.now(); } else { delete it.submitted[i]; delete it.passed[i]; } auditLog('project',null,(ok?'Approved ':'Sent back ')+id+' stage '+(i+1)); save(); render(); }
+function v42ProjView(id){ const it=v42ProjItem(id); alert((it.code||'').slice(0,3000)); }
+
+
+/* =====================================================================
+   V42: calmer screens. Today's Fuel (nutrition), Trading Floor with search,
+   Grades in folders, plus the styles for everything new in V42.
+   ===================================================================== */
+(function(){
+ const css=[
+ /* text can never run off the screen */
+ '#screen_skills,#screen_today,#screen_grades,#screen_nutrition,#screen_rewards{overflow-wrap:anywhere}',
+ '.arcRule{flex-wrap:wrap}.arcT{min-width:0;overflow-wrap:anywhere;flex:1 1 150px}.arcRes p,.fsToast,.tiny,.small{overflow-wrap:anywhere}',
+ '.v42Lv{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.v42Lv .fsChip{white-space:normal;padding:8px 4px;font-size:13px;line-height:1.2;text-align:center;min-width:0}',
+ '.fsRow>button{min-width:0}.fsRow{flex-wrap:wrap}',
+ /* pause + lock */
+ '.v42Pause{display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(148,163,184,.12);border-radius:12px;padding:8px 10px;margin:6px 0;font-size:14px}.v42Pause button{padding:8px 12px;border-radius:10px}.v42Pause.on{background:rgba(250,204,21,.18);border:1px solid #facc15}.v42Pause.on b{font-size:22px}',
+ '.v42Lock{background:rgba(239,68,68,.15);border:2px solid #ef4444;border-radius:14px;padding:12px;margin:8px 0}.v42LockH{font-size:20px;font-weight:800;color:#fecaca}.v42Note{font-size:13px;opacity:.85;margin:6px 0}',
+ /* projects */
+ '.v42ProjCard{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:rgba(148,163,184,.1);border:1px solid #334155;border-radius:14px;padding:12px;margin:8px 0}.v42PI{font-size:34px}.v42PT{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}',
+ '.v42PBar{display:block;height:6px;background:rgba(148,163,184,.25);border-radius:99px;overflow:hidden}.v42PBar i{display:block;height:100%;background:#22c55e}',
+ '.v42Code{min-height:240px;font-size:13px;line-height:1.4;white-space:pre;overflow:auto}.v42Frame{width:100%;height:260px;border:1px solid #334155;border-radius:12px;background:#fff;margin-top:8px}',
+ '.v42Res{margin:6px 0}.v42Row{padding:6px 8px;border-radius:8px;margin:3px 0;font-size:13px}.v42Row.ok{background:rgba(34,197,94,.15)}.v42Row.no{background:rgba(239,68,68,.15)}.v42Err{background:#7f1d1d;color:#fff;border-radius:8px;padding:8px;font-size:13px;margin:4px 0;overflow-wrap:anywhere}',
+ /* fuel */
+ '.v42Fuel{background:linear-gradient(135deg,#0f2a4a,#10213a);border:1px solid #1e3a5f;border-radius:18px;padding:14px;margin:8px 0}.v42Big{font-size:34px;font-weight:800;line-height:1.1}.v42Big small{font-size:14px;font-weight:600;opacity:.7}',
+ '.v42Bar{height:8px;background:rgba(148,163,184,.25);border-radius:99px;overflow:hidden;margin:8px 0}.v42Bar i{display:block;height:100%;background:#22c55e;border-radius:99px}.v42Bar.p i{background:#38bdf8}.v42Bar.w i{background:#a78bfa}',
+ '.v42Stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}.v42Stats div{background:rgba(148,163,184,.1);border-radius:10px;padding:8px;text-align:center;font-size:12px}.v42Stats b{display:block;font-size:16px}',
+ '.v42Meal{background:rgba(148,163,184,.08);border:1px solid #243247;border-radius:14px;margin:8px 0;overflow:hidden}.v42Meal>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer}.v42Meal>summary::-webkit-details-marker{display:none}',
+ '.v42MI{font-size:26px}.v42MT{flex:1;min-width:0;display:flex;flex-direction:column}.v42MS{font-size:12px;font-weight:700;padding:4px 8px;border-radius:99px;background:rgba(148,163,184,.2);white-space:nowrap}.v42MS.done{background:rgba(34,197,94,.25);color:#86efac}.v42MS.now{background:#facc15;color:#000}.v42MS.late{background:rgba(239,68,68,.25);color:#fecaca}',
+ '.v42Meal .detailBody{padding:4px 12px 12px}.v42Meal.now{border-color:#facc15}',
+ '.v42Plate{background:rgba(250,204,21,.08);border:1px solid rgba(250,204,21,.4);border-radius:12px;padding:10px;margin:8px 0}.v42PlateH{display:flex;justify-content:space-between;gap:8px;font-weight:800;flex-wrap:wrap}.v42PlateH span{font-size:12px;font-weight:600;opacity:.8}.v42Plate ul{margin:6px 0 6px 18px;padding:0}.v42Plate li{margin:3px 0;font-size:15px}',
+ /* market */
+ '.v42Search input{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:14px;font-size:16px}.v42SR{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:10px 12px;border-radius:12px;margin:4px 0;background:rgba(148,163,184,.12)}.v42SR b{font-size:15px}.v42SR span{font-size:12px;opacity:.8;min-width:0;overflow-wrap:anywhere;flex:1}',
+ '.v42Tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.v42Tabs button{padding:10px 4px;border-radius:12px;font-weight:700;font-size:14px}.v42Tabs button.on{background:#22c55e;color:#04210f}',
+ '.v42Quote{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.v42QP{font-size:34px;font-weight:800}',
+ /* grades */
+ '.v42Tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.v42Tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:rgba(148,163,184,.1);border:1px solid #243247;border-radius:16px;padding:14px;min-width:0}.v42Tile .v42TI{font-size:28px}.v42Tile b{font-size:16px}.v42Tile span{font-size:12px;opacity:.75;overflow-wrap:anywhere}',
+ ].join('\n');
+ if(!document.getElementById('v42Css')){ const st=document.createElement('style'); st.id='v42Css'; st.textContent=css; document.head.appendChild(st); }
+})();
+
+/* ===================== TODAY'S FUEL (nutrition) ===================== */
+function v35RecipeHTML(slot){
+ try{
+  nutri2Ensure(); if(!state.nutri2.on) return '';
+  const r=V35_RECIPES[slot]; if(!r) return '';
+  const half=nutri2Half(); let items=r.items.slice();
+  if(half&&(slot==='shake1'||slot==='shake2')) items[1]=items[1].replace('1 scoop protein powder (about 1/3 cup)','1/2 scoop protein powder (about 2 tablespoons plus 2 teaspoons, a lighter setting for your size)');
+  return '<div class="v42Plate"><div class="v42PlateH"><span style="font-size:15px;opacity:1">'+r.icon+' '+escapeHTML(r.title)+'</span><span>'+r.kcal+' cal · '+r.protein+' g protein</span></div><div class="tiny">⏰ '+escapeHTML(r.when)+'</div>'
+   +'<div class="small" style="margin-top:6px"><b>YOU EAT THIS MUCH</b></div><ul>'+items.map(function(x){ return '<li>'+escapeHTML(x)+'</li>'; }).join('')+'</ul>'
+   +'<details class="clean"><summary>How to make it</summary><div class="detailBody">'+r.steps.map(function(x,i){ return '<p class="small">'+(i+1)+'. '+escapeHTML(x)+'</p>'; }).join('')+'<p class="tiny">Food values are typical, so check them against your protein powder label.</p></div></details></div>';
+ }catch(e){ return ''; }
+}
+function v42FuelTotals(){
+ const ml=mealLogFor(); return mealTotals(Object.keys(ml).map(function(k){ const m=(ml[k]&&ml[k].macros)||{}; return {cal:m.cal||0,p:m.protein||0,c:m.carb||0,f:m.fat||0,s:m.sugar||0,fi:m.fiber||0}; }));
+}
+function v42Pct(a,b){ return b>0?Math.max(0,Math.min(100,Math.round(a/b*100))):0; }
+function v42FuelHTML(){
+ const T=v35NutriTargets(), nt=nutritionTargets(), l=logFor(), tot=v42FuelTotals(), ml=mealLogFor();
+ let sched=null; try{ sched=computeTodaySchedule(); }catch(e){}
+ const order=v35MealOrder(sched); const water=Number(l.waterOz)||0; const wt=nt?nt.water:100;
+ const done=order.filter(function(s){return ml[s];}).length; const now=nowMinutes();
+ let h='<div class="row" style="justify-content:space-between"><div><div class="small">Fuel for speed and size</div><h2 style="margin:0">Today\u2019s Fuel</h2></div><span class="badge goldTxt">'+(nt?nt.weight+' lb':'')+'</span></div>';
+ h+='<div class="v42Fuel"><div class="tiny">Calories logged</div><div class="v42Big">'+Math.round(tot.cal).toLocaleString()+' <small>of '+T.cal.toLocaleString()+' goal</small></div><div class="v42Bar"><i style="width:'+v42Pct(tot.cal,T.cal)+'%"></i></div>'
+  +'<div class="tiny">Protein '+Math.round(tot.protein)+' of '+T.protein+' g</div><div class="v42Bar p"><i style="width:'+v42Pct(tot.protein,T.protein)+'%"></i></div>'
+  +'<div class="v42Stats"><div><b>'+done+' / '+order.length+'</b>feedings</div><div><b>'+Math.round(water)+'</b>of '+wt+' oz water</div><div><b>'+Math.round(tot.carb)+' g</b>carbs</div></div></div>';
+ h+='<p class="small">Tap a feeding to see exactly what to eat, how to make it, and to log it.</p>';
+ order.forEach(function(s){
+  const r=V35_RECIPES[s]||{icon:MEAL_INFO[s].icon,title:MEAL_INFO[s].name,kcal:0,protein:0}; const info=MEAL_INFO[s]; const due=mealDueMin(s,sched);
+  const logged=!!ml[s]; let st='Later',cls=''; if(logged){ st='✓ Logged'; cls='done'; } else if(now>=due-10&&now<due+90){ st='Eat now'; cls='now'; } else if(now>=due+90){ st='Not logged'; cls='late'; }
+  const open=(nutriActiveSlot===s)||(!nutriActiveSlot&&cls==='now'&&false);
+  h+='<details class="v42Meal '+cls+'" '+(open?'open':'')+' ontoggle="if(this.open){nutriActiveSlot=\''+s+'\';}else if(nutriActiveSlot===\''+s+'\'){nutriActiveSlot=null;}"><summary><span class="v42MI">'+r.icon+'</span><span class="v42MT"><b>'+escapeHTML(info.name)+'</b><span class="tiny">'+v34Clk(due)+' · '+r.kcal+' cal · '+r.protein+' g protein</span></span><span class="v42MS '+cls+'">'+st+'</span></summary><div class="detailBody">'
+   +v35RecipeHTML(s)
+   +'<div class="mealPanel" data-slot="'+s+'" data-from="nutrition">'+mealPanelInner(s,{fromNutrition:true})+'</div>'
+   +(!ml[s]?'<details class="clean" style="margin-top:8px"><summary>Need an idea? Get a suggested plate</summary><div class="detailBody">'+(isShakeSlot(s)?shakeBuilderHTML(s):solidMealBuilderHTML(s))+'</div></details>':'')
+   +'</div></details>';
+ });
+ h+='<details class="clean" style="margin-top:10px"><summary>⚖️ Weekly weigh-in and body</summary><div class="detailBody">'+v35WeighHTML()+'</div></details>';
+ h+='<details class="clean"><summary>💧 Water</summary><div class="detailBody">'+waterHTML(l,nt||{water:wt})+'</div></details>';
+ h+='<details class="clean"><summary>🎯 Targets and Jr\u2019s setup</summary><div class="detailBody">'+(nt?'<table class="dataTable"><tr><td>Calories</td><td>'+T.cal+' (about 19.5 per pound)</td></tr><tr><td>Protein</td><td>'+T.protein+' g (1.4 g per pound)</td></tr><tr><td>Water</td><td>'+nt.water+' oz</td></tr></table>':'')+nutriProfileHTML()+'</div></details>';
+ h+=nutriShopHTML();
+ h+='<details class="clean"><summary>📝 Notes and treats</summary><div class="detailBody"><div class="label">Added sugar or treats (grams, optional)</div><input type="number" data-log="addedSugar" value="'+(l.addedSugar||'')+'" oninput="stageInput(this)" placeholder="0 if none"><div class="label" style="margin-top:8px">Notes</div><textarea data-log="mealNotes" oninput="stageInput(this)" placeholder="Anything worth remembering about today\u2019s eating?">'+escapeHTML(l.mealNotes||'')+'</textarea></div></details>';
+ return h;
+}
+function renderNutrition(){
+ const nt=nutritionTargets();
+ if(!nt){ return renderNutritionOld(); }
+ document.getElementById('screen_nutrition').innerHTML=v42FuelHTML();
+}
+
+/* ===================== TRADING FLOOR: search, tabs ===================== */
+const MKT_DIR_RAW='AAPL:Apple|MSFT:Microsoft|GOOGL:Alphabet (Google)|AMZN:Amazon|META:Meta (Facebook, Instagram)|TSLA:Tesla|NVDA:Nvidia|NFLX:Netflix|DIS:Disney|NKE:Nike|UAA:Under Armour|LULU:Lululemon|DKS:Dick\'s Sporting Goods|FL:Foot Locker|ADDYY:Adidas|EA:Electronic Arts (Madden, FC)|TTWO:Take-Two (NBA 2K, GTA)|ATVI:Activision|RBLX:Roblox|SONY:Sony (PlayStation)|NTDOY:Nintendo|MSGS:Madison Square Garden Sports|WBD:Warner Bros. Discovery|PARA:Paramount|FOXA:Fox (NFL on Fox)|CMCSA:Comcast (NBC, Peacock)|T:AT&T|VZ:Verizon|TMUS:T-Mobile|WMT:Walmart|TGT:Target|COST:Costco|HD:Home Depot|LOW:Lowe\'s|MCD:McDonald\'s|SBUX:Starbucks|CMG:Chipotle|YUM:Yum Brands (Taco Bell, KFC)|DPZ:Domino\'s|WING:Wingstop|KO:Coca-Cola|PEP:PepsiCo (Gatorade, Pepsi, Lay\'s)|MNST:Monster Beverage|CELH:Celsius|HSY:Hershey|MDLZ:Mondelez (Oreo)|GIS:General Mills|K:Kellanova (Pringles)|KHC:Kraft Heinz|PG:Procter & Gamble|CL:Colgate|JNJ:Johnson & Johnson|PFE:Pfizer|MRK:Merck|LLY:Eli Lilly|UNH:UnitedHealth|CVS:CVS Health|WBA:Walgreens|JPM:JPMorgan Chase|BAC:Bank of America|WFC:Wells Fargo|C:Citigroup|GS:Goldman Sachs|MS:Morgan Stanley|V:Visa|MA:Mastercard|PYPL:PayPal|SQ:Block (Cash App)|COIN:Coinbase|HOOD:Robinhood|SCHW:Charles Schwab|BRK.B:Berkshire Hathaway|AXP:American Express|F:Ford|GM:General Motors|RIVN:Rivian|LCID:Lucid|TM:Toyota|HMC:Honda|STLA:Stellantis|UBER:Uber|LYFT:Lyft|ABNB:Airbnb|DASH:DoorDash|SPOT:Spotify|SNAP:Snapchat|PINS:Pinterest|RDDT:Reddit|ZM:Zoom|CRM:Salesforce|ORCL:Oracle|ADBE:Adobe|INTC:Intel|AMD:AMD|QCOM:Qualcomm|AVGO:Broadcom|MU:Micron|TSM:Taiwan Semiconductor|ASML:ASML|IBM:IBM|CSCO:Cisco|DELL:Dell|HPQ:HP|PLTR:Palantir|SNOW:Snowflake|SHOP:Shopify|ETSY:Etsy|EBAY:eBay|BABA:Alibaba|BA:Boeing|LMT:Lockheed Martin|RTX:RTX (Raytheon)|GE:General Electric|CAT:Caterpillar|DE:John Deere|HON:Honeywell|UPS:UPS|FDX:FedEx|DAL:Delta Air Lines|UAL:United Airlines|AAL:American Airlines|LUV:Southwest|CCL:Carnival|MAR:Marriott|HLT:Hilton|XOM:Exxon Mobil|CVX:Chevron|COP:ConocoPhillips|NEE:NextEra Energy|DUK:Duke Energy|SPY:S&P 500 fund (SPY)|VOO:S&P 500 fund (Vanguard)|IVV:S&P 500 fund (iShares)|QQQ:Nasdaq-100 fund|DIA:Dow Jones fund|IWM:Russell 2000 small companies fund|VTI:Total US stock market fund|VXUS:World stocks outside the US fund|BND:US bond fund|GLD:Gold fund|SLV:Silver fund|USO:Oil fund|XLK:Tech companies fund|XLF:Banks fund|XLE:Energy fund|XLV:Health care fund|ARKK:ARK Innovation fund|VIG:Dividend growth fund|SCHD:Dividend fund|BITO:Bitcoin futures fund';
+const MKT_DIR=MKT_DIR_RAW.split('|').map(function(x){ const i=x.indexOf(':'); return [x.slice(0,i),x.slice(i+1)]; });
+MKT_DIR.forEach(function(d){ if(!MKT_SYMS[d[0]]) MKT_SYMS[d[0]]=[d[1],'A company or fund you searched for. In practice mode its price is pretend.',20+(fsHash(d[0])%380)]; });
+let MKT_LIVEQ=null, MKT_LQT=null;
+function mktSearchLocal(q){
+ q=String(q||'').trim().toLowerCase(); if(!q) return [];
+ const out=[]; MKT_DIR.forEach(function(d){ const s=d[0].toLowerCase(), n=d[1].toLowerCase(); let sc=0; if(s===q) sc=100; else if(s.indexOf(q)===0) sc=80; else if(n.indexOf(q)===0) sc=70; else if(n.split(/[\s(),.]+/).some(function(w){return w.indexOf(q)===0;})) sc=60; else if(n.indexOf(q)>=0) sc=40; if(sc) out.push({s:d[0],n:d[1],sc:sc}); });
+ out.sort(function(a,b){ return b.sc-a.sc||a.s.localeCompare(b.s); }); return out.slice(0,8);
+}
+function mktSearchRows(list){ return list.map(function(x){ return '<button class="v42SR" onclick="mktPickSearch(\''+x.s.replace(/'/g,'')+'\')"><b>'+escapeHTML(x.s)+'</b><span>'+escapeHTML(x.n)+'</span><i class="tiny">View</i></button>'; }).join(''); }
+function mktSearch(q){
+ const box=document.getElementById('mktRes'); if(!box) return;
+ const loc=mktSearchLocal(q); let h=mktSearchRows(loc);
+ if(String(q||'').trim()&&!loc.length) h='<p class="tiny">No match in the built-in list. '+(mktEnsure().key?'Searching the live service…':'Try the company name or its ticker letters. Dad can add a live data key to search every stock.')+'</p>';
+ box.innerHTML=h;
+ const M=mktEnsure(); clearTimeout(MKT_LQT);
+ if(M.key&&M.prov==='finnhub'&&String(q||'').trim().length>=2){ MKT_LQT=setTimeout(function(){ mktSearchLive(q); },450); }
+}
+async function mktSearchLive(q){
+ try{
+  const M=mktEnsure(); const r=await fetch('https://finnhub.io/api/v1/search?q='+encodeURIComponent(q)+'&token='+encodeURIComponent(M.key)); const j=await r.json();
+  const rows=((j&&j.result)||[]).filter(function(x){ return x&&x.symbol&&!/[.:]/.test(x.symbol)&&(x.type==='Common Stock'||x.type==='ETP'||x.type===''); }).slice(0,6).map(function(x){ return {s:x.symbol,n:x.description||x.displaySymbol||x.symbol}; });
+  const box=document.getElementById('mktRes'); const cur=document.getElementById('mktQ'); if(!box||!cur||cur.value!==q) return;
+  const have={}; mktSearchLocal(q).forEach(function(x){ have[x.s]=1; }); const extra=rows.filter(function(x){return !have[x.s];});
+  if(extra.length) box.innerHTML=mktSearchRows(mktSearchLocal(q).concat(extra)); else if(!mktSearchLocal(q).length) box.innerHTML='<p class="tiny">No stock found for that. Check the spelling.</p>';
+ }catch(e){}
+}
+function mktPickSearch(sym){
+ const M=mktEnsure(); if(!MKT_SYMS[sym]){ const d=MKT_DIR.find(function(x){return x[0]===sym;}); MKT_SYMS[sym]=[d?d[1]:sym,'A stock you searched for.',20+(fsHash(sym)%380)]; }
+ if(M.watch.indexOf(sym)<0){ if(M.watch.length>=30) M.watch.splice(12,1); M.watch.push(sym); }
+ M.tab='trade'; save(); mktPick(sym); window.scrollTo(0,0);
+}
+function mktAddSym(){ const el=document.getElementById('mktQ'); if(el){ el.focus(); el.scrollIntoView({block:'center'}); } }
+function mktTabSet(t){ const M=mktEnsure(); M.tab=t; save(); mktRender(); }
+function mktHTML(){
+ const M=mktEnsure(), mode=mktMode(), book=M.books[mode], q=mktQuote(M.sym), info=MKT_SYMS[M.sym]||[M.sym,'A stock you added.',100]; let h='';
+ const open=mktOpenNow(); const tab=M.tab||'trade';
+ h+='<h2 style="margin-bottom:4px">📈 Trading Floor</h2>';
+ h+='<div class="mktStat '+(mode==='live'?'live':'prac')+'">'+(mode==='live'?'🟢 LIVE data':'🎲 PRACTICE prices (pretend, not the real market)')+' · '+(open?'Market is open':'Market is closed')+'<div class="tiny">'+(mode==='live'?glWrap('Prices may be delayed by up to 15 minutes. '+(M.lastOK?'Updated '+new Date(M.lastOK).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.':''),2):(M.key?'The live service did not answer, so practice prices are showing. '+escapeHTML(M.err||''):'Ask Dad to add a free data key in Parent to see real prices. Until then everything works with practice prices.'))+'</div>'
+  +(M.key?'<div class="fsRow" style="margin-top:6px"><button onclick="mktRefresh(true)">🔄 Refresh</button><button onclick="mktMode2()">'+(mode==='live'?'Switch to practice':'Try live')+'</button></div>':'')+'</div>';
+ h+='<div class="v42Search"><input id="mktQ" class="fsIn" placeholder="🔎 Search a company or ticker (Nike, EA, TSLA…)" oninput="mktSearch(this.value)" autocomplete="off" autocapitalize="off"><div id="mktRes"></div></div>';
+ if(M.msg){ h+='<div class="fsToast">'+glWrap(escapeHTML(M.msg),3)+'</div>'; }
+ h+=mktTickerHTML();
+ h+='<div class="inner"><div class="tiny">'+escapeHTML(info[0])+'</div><div class="v42Quote"><b style="font-size:20px">'+M.sym+'</b>'+(q?'<span class="v42QP">'+mktUSD(q.p)+'</span><span class="'+(q.pct>=0?'up':'dn')+'">'+mktPct(q.pct)+' ('+(q.chg>=0?'+':'')+mktUSD(q.chg).replace('-','−')+')</span>':'<span class="tiny">no price yet</span>')+'</div><p class="small">'+glWrap(escapeHTML(info[1]),2)+'</p>'+(q?'<div class="tiny">'+glWrap('Previous close '+mktUSD(q.pc)+(q.hi?' · High '+mktUSD(q.hi):'')+(q.lo?' · Low '+mktUSD(q.lo):''),3)+'</div>':'')+mktChartHTML(M.sym)+'</div>';
+ h+='<div class="v42Tabs">'+[['trade','🛒 Trade'],['port','💼 Portfolio'],['learn','📖 Learn']].map(function(t){ return '<button class="'+(tab===t[0]?'on':'')+'" onclick="mktTabSet(\''+t[0]+'\')">'+t[1]+'</button>'; }).join('')+'</div>';
+ const eq=mktEquity(book,mode);
+ if(tab==='trade'){
+  const U=M.ui; const sh=Math.max(1,Math.floor(Number(U.sh)||1)); const cost=q?sh*q.p:0;
+  const stopP=(q&&U.stop>0)?q.p*(1-U.stop/100):0, riskPct=(q&&U.stop>0)?sh*(q.p-stopP)/eq*100:null; const held=book.pos[M.sym];
+  h+='<div class="inner"><h3 style="margin:0">🛒 Make a paper trade</h3><div class="tiny">'+glWrap('Pretend money only. You can lose it all and it costs nothing, so learn the habits now.',2)+'</div>';
+  h+='<div class="label" style="margin-top:8px">1. How many shares?</div><div class="fsChips">'+[1,2,5,10,25].map(function(n){ return '<button class="fsChip'+(sh===n?' on':'')+'" onclick="mktSel(\'sh\','+n+')">'+n+'</button>'; }).join('')+'<input id="mktSh" type="number" inputmode="numeric" min="1" class="fsIn" style="width:80px" value="'+sh+'" onchange="mktSel(\'sh\',this.value)"></div><div class="tiny">Cost '+mktUSD(cost)+' · cash '+mktUSD(book.cash)+'</div>';
+  h+='<div class="label" style="margin-top:8px">2. Why are you buying?</div>'+MKT_REASONS.map(function(r){ return '<button class="arcChip'+(U.reason===r[0]?' on':'')+'" style="display:block;width:100%;text-align:left;margin:4px 0" onclick="mktSel(\'reason\',\''+r[0]+'\')"><span style="display:inline;font-size:20px">'+r[1]+'</span> '+escapeHTML(r[2])+'</button>'; }).join('');
+  h+='<div class="label" style="margin-top:8px">3. Your stop-loss (where you get out)</div><div class="fsChips">'+MKT_STOPS.map(function(s){ return '<button class="fsChip'+(U.stop===s[0]?' on':'')+'" onclick="mktSel(\'stop\','+s[0]+')">'+s[1]+'</button>'; }).join('')+'</div>'+(U.stop>0&&q?'<div class="tiny">'+glWrap('You would sell if the price falls to '+mktUSD(stopP)+'. That risks '+riskPct.toFixed(2)+'% of your account'+(riskPct>2?'. Too big. Smart traders keep risk at 2% or less. Try fewer shares or a tighter stop.':'. Nice and small.'),2)+'</div>':'');
+  h+='<button class="green full" style="margin-top:8px" '+(q?'':'disabled')+' onclick="mktBuy()">Buy '+sh+' '+M.sym+'</button>'+(held?'<button class="full" style="margin-top:6px" onclick="mktSell(\''+M.sym+'\')">Sell all '+held.sh+' '+M.sym+'</button>':'')+'</div>';
+ } else if(tab==='port'){
+  const posKeys=Object.keys(book.pos); const total=eq-10000;
+  h+='<div class="inner"><h3 style="margin:0">💼 My portfolio ('+(mode==='live'?'live':'practice')+')</h3><div class="v42Quote"><span class="v42QP">'+mktUSD(eq)+'</span><span class="'+(total>=0?'up':'dn')+'">'+(total>=0?'+':'')+mktUSD(total).replace('-','−')+' overall</span></div><div class="small">'+glWrap('Cash '+mktUSD(book.cash)+' · Equity '+mktUSD(eq),2)+'</div>';
+  h+=posKeys.length?posKeys.map(function(s){ const p=book.pos[s]; const qq=mktQuote(s); const pr=qq?qq.p:p.avg; const pl=(pr-p.avg)*p.sh; return '<div class="v40Item" style="display:block"><div class="fsRow" style="justify-content:space-between"><b>'+s+'</b><span>'+p.sh+' @ '+mktUSD(p.avg)+'</span><span class="'+(pl>=0?'up':'dn')+'">'+(pl>=0?'+':'')+mktUSD(pl).replace('-','−')+' ('+mktPct((pr-p.avg)/p.avg*100)+')</span></div><div class="tiny">Now '+mktUSD(pr)+' · '+(p.stop>0?'stop at '+mktUSD(p.stop):'no stop')+'</div><button class="chip" onclick="mktSell(\''+s+'\')">Sell all</button></div>'; }).join(''):'<p class="tiny">No stocks yet. Make your first paper trade on the Trade tab.</p>';
+  h+='</div>';
+  const D=mktDiscipline(book);
+  if(D) h+='<div class="inner" style="margin-top:8px"><h3 style="margin:0">🎯 Discipline score: '+D.score+' / 100</h3><div class="tiny">Stop on '+D.stops+' of '+D.n+' buys · small risk on '+D.risk+' · good reason on '+D.good+'. Pros care about this more than profit.</div></div>';
+  if(book.log.length) h+='<details class="v40Det"><summary>🧾 My trades ('+book.log.length+')</summary>'+book.log.slice(0,15).map(function(x){ return '<div class="exRow"><b>'+(x.side==='buy'?'BUY':'SELL')+' '+x.sh+' '+x.sym+'</b> at '+mktUSD(x.price)+(x.side==='sell'?' · '+(x.pl>=0?'profit ':'loss ')+mktUSD(Math.abs(x.pl))+(x.why==='stop'?' (stop-loss)':''):'')+'<div class="tiny">'+new Date(x.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</div></div>'; }).join('')+'</details>';
+ } else {
+  h+='<div class="inner"><h3 style="margin:0">📖 Learn</h3><p class="small">'+glWrap('A stock is a tiny piece of a company. A stop-loss is your exit plan. Tap any dotted word to see what it means.',3)+'</p><div class="fsRow"><button onclick="FSV.view=\'glossary\';renderSkills()">📖 Money words</button><button onclick="FSV.view=\'trade\';renderSkills()">🎲 Practice charts</button></div></div>';
+  h+='<div class="inner" style="margin-top:8px"><b>How your score works</b><p class="small">'+glWrap('Your discipline score is out of 100: a stop-loss on every buy, a small risk (2% or less of your account), and a real reason instead of a hunch or FOMO.',3)+'</p></div>';
+ }
+ h+='<p class="tiny">'+escapeHTML(FS_STONE.disclaimer)+'</p>';
+ return h;
+}
+
+/* ===================== GRADES IN FOLDERS ===================== */
+let V42_GRPAGE='';
+const V42_GRGROUPS=[
+ ['grade','🎓','My grade',['gr_how','gr_week','gr_cmt']],
+ ['points','⭐','Points & rewards',['gr_pts','gr_extra']],
+ ['school','📚','School & XP',['gr_xp','gr_part','gr_film']],
+ ['body','⚡','Training & food',['gr_train','gr_nut']],
+ ['more','📈','Trends & settings',['gr_trend','gr_set']]
+];
+function v42GrPage(k){ V42_GRPAGE=k; render(); window.scrollTo(0,0); }
+function v42GradesWrap(html){
+ try{
+  const box=document.createElement('div'); box.innerHTML=html; const det={};
+  box.querySelectorAll('details.grBox').forEach(function(d){ const m=(d.getAttribute('ontoggle')||'').match(/grToggle\('([^']+)'/); if(m) det[m[1]]=d; });
+  const top=[]; Array.from(box.children).forEach(function(c){ if(!(c.tagName==='DETAILS'&&c.classList.contains('grBox'))) top.push(c.outerHTML); });
+  const title=function(k){ const s=det[k]&&det[k].querySelector('summary span'); return s&&s.firstChild?String(s.firstChild.textContent).replace(/^[^A-Za-z0-9]+/,''):''; };
+  if(V42_GRPAGE){
+   const g=V42_GRGROUPS.find(function(x){return x[0]===V42_GRPAGE;}); if(g){
+    const keys=g[3].filter(function(k){return det[k];}); keys.forEach(function(k,i){ if(i===0||keys.length<=2) det[k].setAttribute('open',''); });
+    return '<button class="chip" onclick="v42GrPage(\'\')">← My report card</button><h2 style="margin-top:8px">'+g[1]+' '+g[2]+'</h2>'+keys.map(function(k){ return det[k].outerHTML; }).join('');
+   }
+  }
+  const tiles=V42_GRGROUPS.map(function(g){ const keys=g[3].filter(function(k){return det[k];}); return '<button class="v42Tile" onclick="v42GrPage(\''+g[0]+'\')"><span class="v42TI">'+g[1]+'</span><b>'+g[2]+'</b><span>'+escapeHTML(keys.map(title).filter(Boolean).join(' · '))+'</span></button>'; }).join('');
+  return top.join('')+'<div class="v42Tiles">'+tiles+'</div>';
+ }catch(e){ console.error('v42GradesWrap',e); return html; }
+}
 
 
 try{ v35Ensure(); }catch(e){ console.error(e); }

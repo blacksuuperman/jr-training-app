@@ -1,7 +1,7 @@
 // Jr Level 13 Athlete Hub — service worker
 // Bump CACHE_NAME any time index.html/approver.html or the icons change so
 // devices pick up the new version instead of serving a stale offline copy.
-const CACHE_NAME = 'jr-level13-shell-v41-trading-xp';
+const CACHE_NAME = 'jr-level13-shell-v42-independence';
 const CORE_ASSETS = [
   './',
   './index.html',
