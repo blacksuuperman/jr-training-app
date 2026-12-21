@@ -500,7 +500,7 @@ const DAYS_TOTAL=30;
 // must survive every future update instead of getting wiped. Any new state
 // field a future round adds gets backfilled by an explicit migration line
 // below (state.x = state.x || ...) instead of relying on a full reset.
-const BUILD_VERSION='v42-independence';
+const BUILD_VERSION='v43-live-market';
 const FORCE_RESET_ON_UPDATE=false;
 const baseWeight=0;
 
@@ -9114,7 +9114,7 @@ function tutSteps(){
    +'<p>Points over 90, extra jobs, projects and the Friday tests go in your <b>saved bank</b>. Spend it in <b>🏆 Rewards</b> on extra hours, Fortnite and PS5 credit, snacks and day-off passes. Missed points can only be collected until <b>10 AM the next day</b>.</p>'
    +'<p><b>You police yourself now.</b> Nobody chases you. If you do not follow the schedule and do things the right way, you do not get rewarded. Read your Code of Honor in Rewards.</p>'}
   ,{icon:'🔒',title:'Be independent: checkpoint, breaks, laundry',html:
-   '<p>At <b>3 PM</b> the app checks your morning Footwork and every card that was due. Miss something and you are <b>locked</b>: no games, no TV, no phone for fun. A code goes to Dad. You work on a real coding project instead.</p>'
+   '<p>At <b>5 PM</b> the app checks your morning Footwork and every card that was due. Miss something and you are <b>locked</b>: no games, no TV, no phone for fun. A code goes to Dad. You work on a real coding project instead.</p>'
    +'<p>Need the bathroom? Tap <b>Pause my clock</b> on Today. It gives you 10 minutes, 3 times a day, and it is logged.</p>'
    +'<p>Laundry is yours: start the wash, then dry, fold and put it away. <b>Football Touches</b> with your football and tennis ball are required every day too.</p>'
    +'<p>The goal: by freshman year you do it all before anyone tells you.</p>'}
@@ -14850,7 +14850,7 @@ function mktSell(sym,why){
  const M=mktEnsure(), mode=mktMode(), book=M.books[mode], pos=book.pos[sym]; if(!pos) return; const q=mktQuote(sym); if(!q){ M.msg='No price yet. Tap Refresh.'; mktRender(); return; }
  const price=(why==='stop'&&pos.stop>0)?Math.min(q.p,pos.stop):q.p; book.cash+=pos.sh*price; const pl=(price-pos.avg)*pos.sh;
  book.log.unshift({id:'t'+Date.now().toString(36),at:Date.now(),side:'sell',sym:sym,sh:pos.sh,price:price,pl:pl,why:why||'sell',mode:mode}); delete book.pos[sym];
- M.msg=(why==='stop'?'🛑 Your stop-loss sold '+sym+' at '+mktUSD(price)+'. That is the stop doing its job.':'Sold '+sym+' at '+mktUSD(price))+'. '+(pl>=0?'Profit ':'Loss ')+mktUSD(Math.abs(pl))+'.';
+ M.msg=(why==='stop'?'🛑 Your stop-loss sold '+sym+' at '+mktUSD(price)+'. That is the stop doing its job.':'Sold '+sym+' at '+mktUSD(price)+'.')+' '+(pl>=0?'Profit ':'Loss ')+mktUSD(Math.abs(pl))+'.';
  save(); mktRender();
 }
 function mktStops(){ const M=mktEnsure(), mode=mktMode(), book=M.books[mode]; Object.keys(book.pos).forEach(function(s){ const p=book.pos[s]; const q=mktQuote(s); if(p.stop>0&&q&&q.p<=p.stop) mktSell(s,'stop'); }); }
@@ -14951,7 +14951,7 @@ function fsAfter(){ try{ mktAfterRender(); }catch(e){ console.error(e); } }
 
 /* =====================================================================
    V42: independence. Bathroom pause, laundry, mandatory Football Touches,
-   3 PM checkpoint lockdown with a code sent to the parent.
+   5 PM checkpoint lockdown with a code sent to the parent.
    ===================================================================== */
 function v42(){
  if(!state.v42||typeof state.v42!=='object') state.v42={};
@@ -14966,7 +14966,7 @@ function v42(){
  if(typeof V.touchesOn!=='boolean') V.touchesOn=true;
  if(!V.lock||typeof V.lock!=='object') V.lock={};
  if(typeof V.lock.on!=='boolean') V.lock.on=true;
- if(typeof V.lock.hour!=='number') V.lock.hour=15;
+ if(typeof V.lock.hour!=='number'||V.lock.hv!==2){ V.lock.hour=17; V.lock.hv=2; } // v42.1: final check moved to 5 PM
  if(!V.lock.days||typeof V.lock.days!=='object') V.lock.days={};
  if(!V.proj||typeof V.proj!=='object') V.proj={sel:'',items:{},mins:{}};
  if(!V.proj.items||typeof V.proj.items!=='object') V.proj.items={};
@@ -15083,7 +15083,7 @@ function v42PauseHTML(){
  return '<div class="v42Pause"><span>🚽 Need the bathroom?</span><button '+(n>0?'':'disabled')+' onclick="v42PauseStart()">Pause my clock ('+Math.max(0,n)+' left)</button></div>';
 }
 
-/* ---------- 3 PM checkpoint ---------- */
+/* ---------- 5 PM checkpoint (parent can pick 3, 4 or 5) ---------- */
 function v42Today(){ return localDateKey(); }
 function v42Applies(key){ try{ return v42Types(resolvedDayType(keyToLocalDate(key||localDateKey()))); }catch(e){ return false; } }
 function v42Rec(key){ return v42().lock.days[key||localDateKey()]||null; }
@@ -15172,7 +15172,7 @@ function v42ParentHTML(){
  const V=v42(), key=localDateKey(), r=v42Rec(key);
  let h='<p class="small">At '+(V.lock.hour>12?(V.lock.hour-12)+' PM':V.lock.hour+' AM')+' the app checks the morning training and every card that was due by then. If something was missed, games, TV and phone fun are locked for the rest of the day, Jr works on a build project instead, and a 4-digit code is sent to your phone. Give him the code only if you decide to lift it. The app cannot lock the iPhone or PS5 for you, so keep Screen Time and the PlayStation limits on.</p>';
  h+='<div class="inner"><b>Today</b><div class="small">'+(r?(r.status==='locked'?'🔒 Locked. Code <b style="font-size:22px;letter-spacing:3px">'+escapeHTML(r.code)+'</b><br>Missed: '+escapeHTML(r.reasons.join(', '))+'<br>'+(r.sent?'Sent to the parent phones.':'Not sent to the parent phones yet (needs sync).')+'<div class="fsRow" style="margin-top:8px"><button class="gold" onclick="v42Unlock(\'parent\')">Lift the lock now</button></div>':(r.status==='lifted'?'🔓 Lifted':'✅ Passed the checkpoint')):'Not checked yet.')+'</div>'+(r&&r.status!=='locked'?'':'')+'<div class="fsRow" style="margin-top:8px"><button onclick="v42ForceLock()">Start a lock for today</button></div></div>';
- h+='<div class="label" style="margin-top:10px">Settings</div><div class="fsRow"><button class="fsChip'+(V.lock.on?' on':'')+'" onclick="v42().lock.on=!v42().lock.on;save();render()">Checkpoint '+(V.lock.on?'ON':'OFF')+'</button>'+[14,15,16].map(function(hh){ return '<button class="fsChip'+(V.lock.hour===hh?' on':'')+'" onclick="v42().lock.hour='+hh+';save();render()">'+(hh-12)+' PM</button>'; }).join('')+'</div>';
+ h+='<div class="label" style="margin-top:10px">Settings</div><div class="fsRow"><button class="fsChip'+(V.lock.on?' on':'')+'" onclick="v42().lock.on=!v42().lock.on;save();render()">Checkpoint '+(V.lock.on?'ON':'OFF')+'</button>'+[15,16,17].map(function(hh){ return '<button class="fsChip'+(V.lock.hour===hh?' on':'')+'" onclick="v42().lock.hour='+hh+';save();render()">'+(hh-12)+' PM</button>'; }).join('')+'</div>';
  h+='<div class="label" style="margin-top:10px">Bathroom breaks</div><div class="fsRow"><button class="fsChip'+(V.pause.on?' on':'')+'" onclick="v42().pause.on=!v42().pause.on;save();render()">Pause button '+(V.pause.on?'ON':'OFF')+'</button><button class="fsChip" onclick="v42Stepper(\'max\')">'+V.pause.max+' a day</button><button class="fsChip" onclick="v42Stepper(\'capMin\')">'+V.pause.capMin+' min each</button></div>';
  const days=Object.keys(V.pause.log).sort().reverse().slice(0,7);
  h+=days.length?days.map(function(k){ const a=V.pause.log[k]; return '<div class="tiny">'+k+': '+a.length+' break'+(a.length===1?'':'s')+', '+Math.round(a.reduce(function(s,x){return s+x.mins;},0))+' min</div>'; }).join(''):'<div class="tiny">No breaks yet.</div>';
@@ -15547,6 +15547,338 @@ function v42GradesWrap(html){
   return top.join('')+'<div class="v42Tiles">'+tiles+'</div>';
  }catch(e){ console.error('v42GradesWrap',e); return html; }
 }
+
+
+/* =====================================================================
+   V43 TRADING FLOOR v2: market hours that match today's exchanges,
+   real timeframes (1m, 5m, 15m, 30m, 1h, 1D), the real EMAs
+   (9, 21, 50, 100, 200), live ticks when a service allows it, and
+   daily candles saved so the day is always right.
+   ===================================================================== */
+FS_EMA_COL[100]='#f472b6'; FS_EMA_COL[200]='#f87171'; FS_EMA_COL[20]='#38bdf8'; FS_EMA_COL[5]='#fde047';
+const MKT_TFS=[['1m','Live 1m',1,'1min'],['5m','5 min',5,'5min'],['15m','15 min',15,'15min'],['30m','30 min',30,'30min'],['1h','1 hour',60,'1h'],['1D','1 day',1440,'1day']];
+const MKT_EMAS=[9,21,50,100,200];
+const MKT_EMA_NOTE={9:'very fast, hugs the price',21:'short-term trend',50:'medium trend, many traders watch it',100:'longer trend',200:'the big long-term trend line'};
+function mkt2(){ const M=mktEnsure(); if(typeof M.fkey!=='string') M.fkey=''; if(!M.tf) M.tf='5m'; if(!Array.isArray(M.emas)) M.emas=[9,21]; if(!M.dayc||typeof M.dayc!=='object') M.dayc={}; return M; }
+let MKT_LASTERR='';
+let MKT_CD={}, MKT_PCACHE={}, MKT_TICKN=0, MKT_DIRTY=false, MKT_BUSY2=false;
+
+/* ---------- market clock (US Eastern). Based on news reports of the 23-hour, 5-day schedule that began in December 2026. ---------- */
+function mktSession(){
+ const t=mktET(); const wd=t.wd, m=t.min; let open=false, regular=false, label='Closed';
+ if(wd==='Sat'){ label='Closed for the weekend'; }
+ else if(wd==='Sun'){ if(m>=1260){ open=true; label='Open (overnight session)'; } else label='Closed, opens tonight at 9 PM ET'; }
+ else if(wd==='Fri'&&m>=1200){ label='Closed for the weekend'; }
+ else if(m>=1200&&m<1260){ label='Closed for the daily 8 to 9 PM ET break'; }
+ else { open=true; regular=(m>=570&&m<960); label=regular?'Open (regular hours)':'Open (extended hours, fewer traders so prices jump more)'; }
+ return {open:open,regular:regular,label:label,wd:wd,min:m};
+}
+function mktOpenNow(){ return mktSession().open; }
+
+/* ---------- practice prices: a believable pretend market that moves every few seconds ---------- */
+function mktPracticeChain(sym){
+ const dk=localDateKey(), key=sym+'|'+dk; if(MKT_PCACHE[key]) return MKT_PCACHE[key];
+ Object.keys(MKT_PCACHE).forEach(function(k){ if(k.split('|')[1]!==dk) delete MKT_PCACHE[k]; });
+ const info=MKT_SYMS[sym]; const base=info?info[2]:100; const r0=fsRng(fsHash(sym+'start')); let p=base*(0.92+r0()*0.16); const pts=[]; const DAYS=9;
+ for(let d=DAYS;d>=0;d--){ const k=d===0?dk:dkAgo(d); const r=fsRng(fsHash(sym+k)); const drift=(r()-0.5)*0.00002; p*=1+(r()-0.5)*0.01; p+=(base-p)*0.03; for(let i=0;i<1440;i++){ p*=1+drift+(r()-0.5)*0.0016; pts.push(p); } }
+ const ch={pts:pts,todayStart:DAYS*1440}; MKT_PCACHE[key]=ch; return ch;
+}
+function mktPracticeIdx(){ const t=mktET(); return Math.max(0,Math.min(1439,t.min)); }
+function mktPracticeSeries(sym){ const C=mktPracticeChain(sym); return {series:C.pts.slice(C.todayStart),pc:C.pts[C.todayStart-1]}; }
+function mktPNoise(sym){ return (fsRng(fsHash(sym+'n'+MKT_TICKN))()-0.5)*0.0012; }
+function mktPracticeQuote(sym){
+ const C=mktPracticeChain(sym), i0=mktPracticeIdx(), idx=C.todayStart+i0, pc=C.pts[C.todayStart-1];
+ const a=C.pts[idx], b2=C.pts[Math.min(C.todayStart+1439,idx+1)], f=(new Date().getSeconds()+new Date().getMilliseconds()/1000)/60;
+ const p=(a+(b2-a)*f)*(1+mktPNoise(sym));
+ let hi=-Infinity, lo=Infinity; for(let i=C.todayStart;i<=idx;i++){ const v=C.pts[i]; if(v>hi) hi=v; if(v<lo) lo=v; }
+ hi=Math.max(hi,p); lo=Math.min(lo,p);
+ return {p:p,pc:pc,chg:p-pc,pct:(p-pc)/pc*100,at:Date.now(),src:'practice',hi:hi,lo:lo};
+}
+function mktAgg(pts,endIdx,m,count){
+ const out=[]; const first=Math.max(0,endIdx-count*m+1); const start=first-(first%m);
+ for(let s=start;s<=endIdx;s+=m){ const e=Math.min(endIdx,s+m-1); let hi=-Infinity, lo=Infinity; for(let i=s;i<=e;i++){ if(pts[i]>hi) hi=pts[i]; if(pts[i]<lo) lo=pts[i]; }
+  let o=pts[s-1]!=null?pts[s-1]:pts[s], c=pts[e]; if(m===1){ const w=(fsRng(fsHash('w'+s))()*0.0004); hi=Math.max(o,c)*(1+w); lo=Math.min(o,c)*(1-w); } else { hi=Math.max(hi,o); lo=Math.min(lo,o); }
+  out.push({o:o,h:hi,l:lo,c:c,v:0,i:s}); }
+ return out;
+}
+let MKT_DAILY={};
+function mktPracticeDaily(sym){
+ const dkey=sym+'|'+localDateKey(); if(MKT_DAILY[dkey]) return MKT_DAILY[dkey].map(function(k){return {o:k.o,h:k.h,l:k.l,c:k.c,v:0};});
+ const info=MKT_SYMS[sym]; const base=info?info[2]:100; const C=mktPracticeChain(sym); const out=[]; let p=base*(0.9+fsRng(fsHash(sym+'D0'))()*0.2);
+ for(let i=260;i>=1;i--){ const r=fsRng(fsHash(sym+'d'+dkAgo(i))); const o=p; p*=1+(r()-0.5)*0.03+(base-p)/base*0.02; const c=p; out.push({o:o,h:Math.max(o,c)*(1+r()*0.006),l:Math.min(o,c)*(1-r()*0.006),c:c,v:0}); }
+ const f=C.pts[C.todayStart-1]/out[out.length-1].c; out.forEach(function(k){ k.o*=f; k.h*=f; k.l*=f; k.c*=f; });
+ MKT_DAILY={}; MKT_DAILY[dkey]=out.map(function(k){return {o:k.o,h:k.h,l:k.l,c:k.c};});
+ return out;
+}
+function mktPracticeCandles(sym,tf){
+ tf=tf||mkt2().tf; const def=MKT_TFS.find(function(x){return x[0]===tf;})||MKT_TFS[1]; const C=mktPracticeChain(sym); const end=C.todayStart+mktPracticeIdx(); const q=mktPracticeQuote(sym);
+ if(def[2]===1440){ const d=mktPracticeDaily(sym); const t=C.pts.slice(C.todayStart,end+1); t.push(q.p,q.pc); d.push({o:q.pc,h:Math.max.apply(null,t),l:Math.min.apply(null,t),c:q.p,v:0}); return d; }
+ const c=mktAgg(C.pts,end,def[2],320); if(c.length) c[c.length-1].c=q.p, c[c.length-1].h=Math.max(c[c.length-1].h,q.p), c[c.length-1].l=Math.min(c[c.length-1].l,q.p); return c;
+}
+
+/* ---------- candles from collected ticks (Finnhub only) ---------- */
+function mktTickCandles(sym,tf){
+ const def=MKT_TFS.find(function(x){return x[0]===tf;})||MKT_TFS[1]; const h=mktEnsure().hist[sym]||[]; const ms=def[2]*60000; const out=[]; let cur=null;
+ h.forEach(function(x){ const b=Math.floor(x.t/ms); if(!cur||cur.b!==b){ cur={b:b,o:x.p,h:x.p,l:x.p,c:x.p,v:0}; out.push(cur); } else { if(x.p>cur.h) cur.h=x.p; if(x.p<cur.l) cur.l=x.p; cur.c=x.p; } });
+ return out;
+}
+function mktCandles(sym,tf){
+ const M=mkt2(); tf=tf||M.tf;
+ if(mktMode()==='live'){
+  const k=sym+'|'+tf; const e=MKT_CD[k]; if(e&&e.c&&e.c.length) return e.c;
+  if(tf==='1D'&&M.dayc[sym]&&M.dayc[sym].c&&M.dayc[sym].c.length) return M.dayc[sym].c;
+  return mktTickCandles(sym,tf);
+ }
+ return mktPracticeCandles(sym,tf);
+}
+
+/* ---------- live data: Twelve Data candles, quotes, Finnhub ticks ---------- */
+function mktTdParseQuote(j){ if(!j||j.status==='error'||j.code>=400) throw new Error((j&&j.message)||'The data service said no'); const p=parseFloat(j.close), pc=parseFloat(j.previous_close); if(!(p>0)) throw new Error('No price for '+(j.symbol||'that stock')); return {p:p,pc:pc>0?pc:p,chg:j.change!=null?parseFloat(j.change):p-pc,pct:j.percent_change!=null?parseFloat(j.percent_change):(p-pc)/pc*100,at:Date.now(),src:'live',hi:parseFloat(j.high)||0,lo:parseFloat(j.low)||0}; }
+async function mktTdSeries(sym,tf){
+ const M=mkt2(); const def=MKT_TFS.find(function(x){return x[0]===tf;}); if(!def) return;
+ const ctl=(typeof AbortController!=='undefined')?new AbortController():null; const to=setTimeout(function(){ try{ ctl&&ctl.abort(); }catch(e){} },10000);
+ try{
+  const res=await fetch('https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(sym)+'&interval='+def[3]+'&outputsize='+(tf==='1D'?300:240)+'&apikey='+encodeURIComponent(M.key),ctl?{signal:ctl.signal}:{}); const j=await res.json();
+  if(!j||j.status==='error'||j.code>=400) throw new Error((j&&j.message)||'The data service said no');
+  const vals=(j.values||[]).slice().reverse().map(function(v){ return {o:parseFloat(v.open),h:parseFloat(v.high),l:parseFloat(v.low),c:parseFloat(v.close),v:parseFloat(v.volume)||0,t:v.datetime}; }).filter(function(k){ return k.c>0; });
+  if(!vals.length) throw new Error('No candles for '+sym);
+  MKT_CD[sym+'|'+tf]={at:Date.now(),c:vals};
+  if(tf==='1D'){ M.dayc[sym]={d:localDateKey(),c:vals.slice(-260).map(function(k){ return {o:k.o,h:k.h,l:k.l,c:k.c,v:0,t:k.t}; })}; const ks=Object.keys(M.dayc); if(ks.length>10){ ks.filter(function(s){return s!==M.sym&&!M.books.live.pos[s];}).slice(0,ks.length-10).forEach(function(s){ delete M.dayc[s]; }); } }
+  const last=vals[vals.length-1]; let pc=last.o;
+  const d=(MKT_CD[sym+'|1D']&&MKT_CD[sym+'|1D'].c)||(M.dayc[sym]&&M.dayc[sym].c); if(d&&d.length>=2){ const today=String(d[d.length-1].t||'').slice(0,10); const nowD=new Date().toISOString().slice(0,10); pc=(today&&today>=nowD.slice(0,8))&&d.length>=2?d[d.length-2].c:d[d.length-1].c; }
+  const prev=M.cache[sym]; const p=(prev&&prev.src==='live'&&Date.now()-prev.at<45000)?prev.p:last.c;
+  M.cache[sym]={p:p,pc:pc,chg:p-pc,pct:(p-pc)/pc*100,at:Date.now(),src:'live',hi:Math.max.apply(null,vals.slice(-80).map(function(k){return k.h;})),lo:Math.min.apply(null,vals.slice(-80).map(function(k){return k.l;}))};
+  M.lastOK=Date.now(); M.calls.n++; mktPush(sym,M.cache[sym].p);
+ } finally { clearTimeout(to); }
+}
+function mktCdStale(sym,tf){
+ const e=MKT_CD[sym+'|'+tf]; if(!e) return true; const open=mktOpenNow(); const age=Date.now()-e.at;
+ const lim={'1m':60000,'5m':150000,'15m':300000,'30m':480000,'1h':720000,'1D':1800000}[tf]||300000; return age>(open?lim:Math.max(lim,6*3600000));
+}
+async function mktRefresh(force){
+ const M=mkt2(); if(MKT_BUSY2) return; if(!M.key){ mktRender(); return; }
+ if(!force&&!mktOpenNow()&&M.lastOK&&Date.now()-M.lastOK<6*3600000){ return; }
+ MKT_BUSY2=true; M.err='';
+ try{
+  if(M.fkey||M.prov==='finnhub') mktWsStart();
+  const book=M.books.live;
+  if(M.prov==='twelve'){
+   const need=[];
+   if(mktCdStale(M.sym,M.tf)||force) need.push([M.sym,M.tf]);
+   if(M.tf!=='1D'&&(!MKT_CD[M.sym+'|1D']&&!(M.dayc[M.sym]&&M.dayc[M.sym].d===localDateKey()))) need.push([M.sym,'1D']);
+   for(let i=0;i<need.length;i++){ if(!mktCallBudget()){ M.err='Today\'s data limit was reached. Practice prices are showing.'; break; } try{ await mktTdSeries(need[i][0],need[i][1]); }catch(e){ M.err=(e&&e.name==='AbortError')?'The market data service is too slow right now.':String(e&&e.message||'Could not reach the market data service.'); break; } }
+   if(!M.err){
+    const open=mktOpenNow(); const hot=[M.sym].concat(Object.keys(book.pos)).filter(function(x,i,a){return a.indexOf(x)===i;});
+    const rest=M.watch.filter(function(x){return hot.indexOf(x)<0;});
+    const stale=hot.filter(function(x){ const c=M.cache[x]; return !c||c.src!=='live'||Date.now()-c.at>(open?30000:6*3600000); }).concat(rest.filter(function(x){ const c=M.cache[x]; return !c||c.src!=='live'||Date.now()-c.at>(open?600000:6*3600000); })).slice(0,force?8:6);
+    if(stale.length&&mktCallBudget()){
+     try{ M.calls.n+=stale.length; const res=await fetch('https://api.twelvedata.com/quote?symbol='+encodeURIComponent(stale.join(','))+'&apikey='+encodeURIComponent(M.key)); const j=await res.json();
+      if(stale.length===1){ M.cache[stale[0]]=mktTdParseQuote(j); M.lastOK=Date.now(); mktPush(stale[0],M.cache[stale[0]].p); }
+      else if(j&&(j.status==='error'||j.code>=400)){ throw new Error(j.message||'The data service said no'); }
+      else stale.forEach(function(x){ try{ if(j&&j[x]){ M.cache[x]=mktTdParseQuote(j[x]); M.lastOK=Date.now(); mktPush(x,M.cache[x].p); } }catch(e){} });
+     }catch(e){ if(!M.cache[M.sym]) M.err=String(e&&e.message||'Could not reach the market data service.'); }
+    }
+   }
+  } else {
+   const want=[M.sym].concat(Object.keys(book.pos)).concat(M.watch).filter(function(s,i,a){return a.indexOf(s)===i;});
+   const due=want.filter(function(s){ const c=M.cache[s]; return !c||c.src!=='live'||Date.now()-c.at>(c.tick?600000:45000)||force; }).slice(0,force?14:8);
+   for(let i=0;i<due.length;i++){ if(!mktCallBudget()){ M.err='Today\'s data limit was reached. Practice prices are showing.'; break; }
+    try{ M.calls.n++; const q=await mktFetchLive(due[i]); const old=M.cache[due[i]]; if(!(old&&old.tick&&Date.now()-old.at<30000)){ M.cache[due[i]]=q; } else if(old) old.pc=q.pc; M.lastOK=Date.now(); mktPush(due[i],M.cache[due[i]].p); }catch(e){ if(due[i]===M.sym||!M.lastOK){ M.err=(e&&e.name==='AbortError')?'The market data service is too slow right now.':String(e&&e.message||'Could not reach the market data service.'); } if(!M.lastOK) break; } }
+  }
+  mktStops();
+ } finally { MKT_BUSY2=false; save(); MKT_DIRTY=true; MKT_CHARTDIRTY=true; if(M.err!==MKT_LASTERR){ MKT_LASTERR=M.err; mktRender(); } }
+}
+function mktPush(sym,p){ const M=mktEnsure(); const h=M.hist[sym]=M.hist[sym]||[]; const t=Date.now(); if(h.length&&t-h[h.length-1].t<1500){ h[h.length-1].p=p; return; } h.push({t:t,p:p}); if(h.length>3000) h.splice(0,h.length-3000); }
+function mktLiveCandles(sym){ return mktTickCandles(sym,mkt2().tf); }
+
+/* Finnhub WebSocket (real-time trades) */
+let MKT_WS=null, MKT_WSRT=null, MKT_WSSUBS={};
+function mktWsKey(){ const M=mkt2(); return M.prov==='finnhub'?M.key:M.fkey; }
+function mktWsOK(){ return !!(MKT_WS&&MKT_WS.readyState===1); }
+function mktWsStart(){
+ const M=mkt2(); const key=mktWsKey(); if(!key||typeof WebSocket==='undefined') return;
+ if(MKT_WS&&MKT_WS.readyState<2) { mktWsSubs(); return; }
+ try{
+  const ws=new WebSocket('wss://ws.finnhub.io?token='+encodeURIComponent(key)); MKT_WS=ws; MKT_WSSUBS={};
+  ws.onopen=function(){ mktWsSubs(); MKT_DIRTY=true; };
+  ws.onmessage=function(ev){ try{ const j=JSON.parse(ev.data); if(j&&j.type==='trade'&&Array.isArray(j.data)){ j.data.forEach(function(tr){ mktTick(tr.s,tr.p,tr.t); }); } else if(j&&j.type==='error'){ M.err=String(j.msg||'Live ticks refused'); } }catch(e){} };
+  ws.onclose=function(){ MKT_WSSUBS={}; if(MKT_WS===ws) MKT_WS=null; clearTimeout(MKT_WSRT); if(state.screen==='skills'&&FSV.view==='market'&&mktMode()==='live') MKT_WSRT=setTimeout(function(){ try{ mktWsStart(); }catch(e){} },6000); MKT_DIRTY=true; };
+  ws.onerror=function(){ try{ ws.close(); }catch(e){} };
+ }catch(e){ console.error('ws',e); }
+}
+function mktWsSubs(){
+ const M=mkt2(); if(!mktWsOK()) return; const want=[M.sym].concat(Object.keys(M.books.live.pos)).filter(function(s,i,a){return a.indexOf(s)===i;}).slice(0,40);
+ want.forEach(function(s){ if(!MKT_WSSUBS[s]){ try{ MKT_WS.send(JSON.stringify({type:'subscribe',symbol:s})); MKT_WSSUBS[s]=1; }catch(e){} } });
+ Object.keys(MKT_WSSUBS).forEach(function(s){ if(want.indexOf(s)<0){ try{ MKT_WS.send(JSON.stringify({type:'unsubscribe',symbol:s})); }catch(e){} delete MKT_WSSUBS[s]; } });
+}
+function mktWsStop(){ clearTimeout(MKT_WSRT); try{ if(MKT_WS){ const w=MKT_WS; MKT_WS=null; w.onclose=null; w.close(); } }catch(e){} MKT_WSSUBS={}; }
+function mktTick(sym,p,t){
+ const M=mkt2(); p=Number(p); if(!(p>0)||!sym) return; const old=M.cache[sym]; const pc=old&&old.pc>0?old.pc:p;
+ M.cache[sym]={p:p,pc:pc,chg:p-pc,pct:(p-pc)/pc*100,at:Date.now(),src:'live',tick:true,hi:Math.max(old&&old.hi||p,p),lo:Math.min(old&&old.lo||p,p)};
+ M.lastOK=Date.now(); mktPush(sym,p);
+ const tcd=MKT_CD[sym+'|'+M.tf]; if(tcd&&tcd.c&&tcd.c.length){ const last=tcd.c[tcd.c.length-1]; last.c=p; if(p>last.h) last.h=p; if(p<last.l) last.l=p; }
+ MKT_DIRTY=true; MKT_CHARTDIRTY=true;
+}
+
+/* ---------- the live screen: quote, timeframes, chart, EMAs, and YOUR POSITION that ticks ---------- */
+let MKT_CHARTDIRTY=false;
+function mktTfSet(tf){ const M=mkt2(); M.tf=tf; save(); if(mktMode()==='live'&&M.key&&M.prov==='twelve') mktRefresh(true); mktLiveRender(); }
+function mktEmaToggle(p){ const M=mkt2(); const i=M.emas.indexOf(p); if(i>=0) M.emas.splice(i,1); else M.emas.push(p); M.emas.sort(function(a,b){return a-b;}); save(); mktLiveRender(); }
+function mktLiveRender(){ const el=document.getElementById('mktLive'); if(!el||state.screen!=='skills'||FSV.view!=='market'){ return; } el.innerHTML=mktLiveBlockHTML(); mktTickUpdate(true); }
+function mktChartSVG(sym){
+ const M=mkt2(); const tf=M.tf; const live=mktMode()==='live'; const all=mktCandles(sym,tf); const def=MKT_TFS.find(function(x){return x[0]===tf;})||MKT_TFS[1];
+ if(all.length<6) return '<div class="tiny">'+(live?'The chart fills in as prices come in. '+(M.prov==='twelve'?'Waiting for candles from the data service.':'This service gives live prices but no history on the free plan, so candles build while this screen is open. Add a Twelve Data key for full history.'):'No candles yet.')+'</div>';
+ const cl=all.map(function(k){return k.c;}); const show=all.slice(-70);
+ const emas=M.emas.filter(function(p){ return cl.length>=p; }).map(function(p){ return {p:p,v:fsEMA(cl,p).slice(-show.length)}; });
+ const pos=mktBook().pos[sym]; const lines=[]; if(pos){ lines.push({p:pos.avg,col:'#facc15',label:'Your entry'}); if(pos.stop>0) lines.push({p:pos.stop,col:'#ef4444',label:'Your stop'}); }
+ return fsChart(show,{emas:emas,lines:lines,label:sym+' '+def[1]+' candles',vol:false,h:190});
+}
+function mktChartRefresh(){ const el=document.getElementById('mktChart'); if(el) el.innerHTML=mktChartSVG(mkt2().sym); MKT_CHARTDIRTY=false; }
+function mktLiveBlockHTML(){
+ const M=mkt2(); const sym=M.sym, tf=M.tf; const all=mktCandles(sym,tf); const cl=all.map(function(k){return k.c;}); const def=MKT_TFS.find(function(x){return x[0]===tf;})||MKT_TFS[1];
+ let h='<div class="v42Quote"><b style="font-size:20px">'+sym+'</b><span class="v42QP" id="mq_p">…</span><span id="mq_c"></span></div><div class="tiny" id="mq_st"></div><div class="tiny" id="mq_hl"></div>';
+ h+='<div class="v42Tabs" style="grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:6px 0">'+MKT_TFS.map(function(x){ return '<button class="'+(tf===x[0]?'on':'')+'" style="font-size:12px;padding:8px 2px" onclick="mktTfSet(\''+x[0]+'\')">'+x[1].replace('Live ','')+'</button>'; }).join('')+'</div>';
+ h+='<div id="mktChart">'+mktChartSVG(sym)+'</div>';
+ h+='<div class="fsChips" style="margin-top:4px">'+MKT_EMAS.map(function(p){ const on=M.emas.indexOf(p)>=0; return '<button class="fsChip'+(on?' on':'')+'" onclick="mktEmaToggle('+p+')"><span style="color:'+(on?'#111':FS_EMA_COL[p])+'">●</span> '+p+' EMA</button>'; }).join('')+'</div>';
+ const miss=M.emas.filter(function(p){ return cl.length<p; });
+ if(all.length>=6&&miss.length) h+='<div class="tiny">'+glWrap('Not enough candles yet for the '+miss.join(', ')+' EMA. An EMA needs at least that many candles to be trustworthy (this chart has '+cl.length+').',3)+'</div>';
+ const shown=M.emas.filter(function(p){ return cl.length>=p; }); if(shown.length&&all.length>=6) h+='<div class="tiny">'+shown.map(function(p){ return '<span style="color:'+FS_EMA_COL[p]+'">●</span> '+p+': '+MKT_EMA_NOTE[p]; }).join(' · ')+'</div>';
+ if(all.length>=6) h+='<div class="tiny">Each candle is '+(tf==='1D'?'one day':(tf==='1m'?'one minute':def[1]))+'. Green means it closed higher than it opened. Yellow dashed line = your entry price. Red dashed = your stop.</div>';
+ return h;
+}
+/* YOUR POSITION: updates every tick so you can watch it grow or shrink */
+function mktPLHTML(pl,pct){ return (pl>=0?'+':'−')+mktUSD(Math.abs(pl))+' ('+mktPct(pct)+')'; }
+function mktPosPanelHTML(){
+ const M=mkt2(), mode=mktMode(), book=M.books[mode]; const keys=Object.keys(book.pos);
+ let h='<div class="inner mktPosBox"><div class="fsRow" style="justify-content:space-between"><h3 style="margin:0">💼 My money, live</h3><span class="tiny" id="ma_t"></span></div>';
+ h+='<div class="mktAcct"><div><span class="tiny">Total</span><b id="ma_eq">…</b></div><div><span class="tiny">Cash</span><b id="ma_cash">…</b></div><div><span class="tiny">Stocks</span><b id="ma_inv">…</b></div><div><span class="tiny">Overall</span><b id="ma_pl">…</b></div></div>';
+ if(!keys.length) return h+'<p class="tiny">'+glWrap('You do not own any stocks yet. When you buy one, it shows up here and its value moves with the price every second, so you can watch it grow or shrink.',3)+'</p></div>';
+ keys.forEach(function(s){ const sel=s===M.sym;
+  h+='<div class="mktHold'+(sel?' sel':'')+'"><div class="fsRow" style="justify-content:space-between"><b onclick="mktPick(\''+s+'\')" style="cursor:pointer">'+(sel?'👉 ':'')+s+' <span class="tiny" id="mh_n_'+s+'"></span></b><span class="mktHV" id="mh_v_'+s+'">…</span></div>'
+   +'<div class="mktPLbig" id="mh_p_'+s+'">…</div><div class="tiny" id="mh_d_'+s+'"></div><div class="mktStopBar"><i id="mh_b_'+s+'"></i></div><div class="tiny" id="mh_s_'+s+'"></div>'
+   +'<div class="fsRow" style="margin-top:6px"><button class="chip" onclick="mktSell(\''+s+'\')">Sell all</button>'+(book.pos[s].sh>=2?'<button class="chip" onclick="mktSellHalf(\''+s+'\')">Sell half</button>':'')+'</div></div>'; });
+ return h+'</div>';
+}
+function mktSellHalf(sym){
+ const M=mkt2(), mode=mktMode(), book=M.books[mode], pos=book.pos[sym]; if(!pos||pos.sh<2){ mktSell(sym); return; }
+ const q=mktQuote(sym); if(!q){ M.msg='No price yet.'; mktRender(); return; } const n=Math.floor(pos.sh/2), price=q.p, pl=(price-pos.avg)*n;
+ book.cash+=n*price; pos.sh-=n; book.log.unshift({id:'t'+Date.now().toString(36),at:Date.now(),side:'sell',sym:sym,sh:n,price:price,pl:pl,why:'half',mode:mode}); if(book.log.length>200) book.log.length=200;
+ M.msg='Sold '+n+' of your '+(n+pos.sh)+' '+sym+' at '+mktUSD(price)+'. '+(pl>=0?'Profit ':'Loss ')+mktUSD(Math.abs(pl))+' on that part. You still hold '+pos.sh+'.'; save(); mktRender();
+}
+function mktSet(id,txt,cls){ const e=document.getElementById(id); if(!e) return null; if(e.textContent!==txt) e.textContent=txt; if(cls!==undefined&&e.className!==cls) e.className=cls; return e; }
+function mktFlash(e,up){ if(!e) return; e.classList.remove('flUp','flDn'); void e.offsetWidth; e.classList.add(up?'flUp':'flDn'); }
+let MKT_LASTP={};
+function mktTickUpdate(first){
+ const el=document.getElementById('mktLive'); if(!el) return; const M=mkt2(), mode=mktMode(), book=M.books[mode]; const sym=M.sym, q=mktQuote(sym), S=mktSession();
+ const keys=Object.keys(book.pos).sort().join(',');
+ const box=document.getElementById('mktPosWrap'); if(box&&box.getAttribute('data-keys')!==keys+'|'+M.sym){ box.innerHTML=mktPosPanelHTML(); box.setAttribute('data-keys',keys+'|'+M.sym); }
+ if(q){ const pe=mktSet('mq_p',mktUSD(q.p)); const last=MKT_LASTP[sym]; if(pe&&last!=null&&q.p!==last&&!first) mktFlash(pe,q.p>last); MKT_LASTP[sym]=q.p;
+  mktSet('mq_c',mktPct(q.pct)+' ('+(q.chg>=0?'+':'−')+mktUSD(Math.abs(q.chg))+') today',q.pct>=0?'up':'dn');
+  mktSet('mq_hl','Previous close '+mktUSD(q.pc)+(q.hi?' · High '+mktUSD(q.hi):'')+(q.lo?' · Low '+mktUSD(q.lo):'')); }
+ let st; if(mode==='live'){ const ticking=q&&q.tick&&Date.now()-q.at<120000; st=(ticking?'🟢 Live ticks':'🟢 Live data')+(q?' · updated '+new Date(q.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}):'')+(ticking?'':(M.prov==='twelve'?' · refreshes every 30 to 60 seconds (free plan)':' · may be delayed up to 15 minutes'))+' · '+S.label; }
+ else st='🎲 Practice prices (pretend) · moves every second · the practice market never closes. Real market: '+S.label;
+ mktSet('mq_st',st);
+ let eq=book.cash, inv=0;
+ Object.keys(book.pos).forEach(function(s){ const p=book.pos[s], qq=mktQuote(s), pr=qq?qq.p:p.avg, val=p.sh*pr, pl=(pr-p.avg)*p.sh, pct=(pr-p.avg)/p.avg*100; inv+=val;
+  mktSet('mh_n_'+s,p.sh+' share'+(p.sh===1?'':'s')+' · bought at '+mktUSD(p.avg)); const ve=mktSet('mh_v_'+s,mktUSD(val)); const lp=MKT_LASTP['h'+s]; if(ve&&lp!=null&&pr!==lp&&!first) mktFlash(ve,pr>lp); MKT_LASTP['h'+s]=pr;
+  mktSet('mh_p_'+s,(pl>=0?'▲ ':'▼ ')+mktPLHTML(pl,pct),'mktPLbig '+(pl>=0?'up':'dn'));
+  mktSet('mh_d_'+s,'Price now '+mktUSD(pr)+' · you paid '+mktUSD(p.avg*p.sh)+' in total');
+  if(p.stop>0){ const dist=(pr-p.stop)/pr*100; const span=Math.max(0.0001,p.avg-p.stop); const w=Math.max(0,Math.min(100,(pr-p.stop)/(span*2)*100)); const b=document.getElementById('mh_b_'+s); if(b){ b.style.width=w.toFixed(0)+'%'; b.className=dist<1.5?'bad':(dist<3?'warn':''); }
+   mktSet('mh_s_'+s,'Stop-loss at '+mktUSD(p.stop)+' · price is '+dist.toFixed(1)+'% above it'+(dist<1.5?' ⚠️ close to selling itself':'')); }
+  else { const b=document.getElementById('mh_b_'+s); if(b) b.style.width='0%'; mktSet('mh_s_'+s,'No stop-loss. Nothing will sell this for you.'); }
+ });
+ eq=book.cash+inv; const tot=eq-10000;
+ mktSet('ma_eq',mktUSD(eq)); mktSet('ma_cash',mktUSD(book.cash)); mktSet('ma_inv',mktUSD(inv)); mktSet('ma_pl',(tot>=0?'+':'−')+mktUSD(Math.abs(tot)),tot>=0?'up':'dn');
+ mktSet('ma_t','updated '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}));
+ const U=M.ui, shn=Math.max(1,Math.floor(Number(U.sh)||1)); mktSet('mt_cost','Cost '+mktUSD(q?shn*q.p:0)+' · cash '+mktUSD(book.cash));
+}
+function mktSellBtn(){ const M=mkt2(), held=M.books[mktMode()].pos[M.sym]; return held?'<button class="full" style="margin-top:6px" onclick="mktSell(\''+M.sym+'\')">Sell all '+held.sh+' '+M.sym+'</button>':''; }
+function mktChartHTML(sym){ return mktChartSVG(sym||mkt2().sym); }
+
+/* the whole Trading Floor screen */
+function mktHTML(){
+ const M=mkt2(), mode=mktMode(), book=M.books[mode], q=mktQuote(M.sym), info=MKT_SYMS[M.sym]||[M.sym,'A stock you added.',100]; let h=''; const tab=M.tab||'trade'; const S=mktSession();
+ h+='<h2 style="margin-bottom:4px">📈 Trading Floor</h2>';
+ h+='<div class="mktStat '+(mode==='live'?'live':'prac')+'">'+(mode==='live'?'🟢 LIVE data':'🎲 PRACTICE prices (pretend, not the real market)')+' · '+escapeHTML(S.label)+'<div class="tiny">'+(mode==='live'?glWrap((M.prov==='twelve'?'Real candles from Twelve Data. The price refreshes every 30 to 60 seconds on the free plan.':'Real trades streamed live when the market is trading.')+' '+(M.lastOK?'Last update '+new Date(M.lastOK).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.':''),3):(M.key?'The live service did not answer, so practice prices are showing. '+escapeHTML(M.err||''):'Ask Dad to add a free data key in Parent to see real prices. Until then everything works with practice prices that move every second.'))+'</div>'
+  +(M.key?'<div class="fsRow" style="margin-top:6px"><button onclick="mktRefresh(true)">🔄 Refresh</button><button onclick="mktMode2()">'+(mode==='live'?'Switch to practice':'Try live')+'</button></div>':'')+'</div>';
+ h+='<div class="v42Search"><input id="mktQ" class="fsIn" placeholder="🔎 Search a company or ticker (Nike, EA, TSLA…)" oninput="mktSearch(this.value)" autocomplete="off" autocapitalize="off"><div id="mktRes"></div></div>';
+ if(M.msg){ h+='<div class="fsToast">'+glWrap(escapeHTML(M.msg),3)+'</div>'; }
+ h+=mktTickerHTML();
+ h+='<div class="inner"><div class="tiny">'+escapeHTML(info[0])+'</div><p class="small" style="margin:2px 0 4px">'+glWrap(escapeHTML(info[1]),2)+'</p><div id="mktLive" data-sym="'+M.sym+'">'+mktLiveBlockHTML()+'</div></div>';
+ const keys=Object.keys(book.pos).sort().join(',');
+ h+='<div id="mktPosWrap" data-keys="'+keys+'|'+M.sym+'" style="margin-top:8px">'+mktPosPanelHTML()+'</div>';
+ h+='<div class="v42Tabs" style="margin-top:8px">'+[['trade','🛒 Trade'],['port','🧾 History'],['learn','📖 Learn']].map(function(t){ return '<button class="'+((tab===t[0]||(tab==='port'&&t[0]==='port'))?'on':'')+'" onclick="mktTabSet(\''+t[0]+'\')">'+t[1]+'</button>'; }).join('')+'</div>';
+ const eq=mktEquity(book,mode);
+ if(tab==='trade'||tab==='port'&&false){
+  const U=M.ui; const sh=Math.max(1,Math.floor(Number(U.sh)||1)); const cost=q?sh*q.p:0; const stopP=(q&&U.stop>0)?q.p*(1-U.stop/100):0, riskPct=(q&&U.stop>0)?sh*(q.p-stopP)/eq*100:null;
+  h+='<div class="inner"><h3 style="margin:0">🛒 Make a paper trade</h3><div class="tiny">'+glWrap('Pretend money only. You can lose it all and it costs nothing, so learn the habits now.',2)+'</div>';
+  h+='<div class="label" style="margin-top:8px">1. How many shares?</div><div class="fsChips">'+[1,2,5,10,25].map(function(n){ return '<button class="fsChip'+(sh===n?' on':'')+'" onclick="mktSel(\'sh\','+n+')">'+n+'</button>'; }).join('')+'<input id="mktSh" type="number" inputmode="numeric" min="1" class="fsIn" style="width:80px" value="'+sh+'" onchange="mktSel(\'sh\',this.value)"></div><div class="tiny" id="mt_cost">Cost '+mktUSD(cost)+' · cash '+mktUSD(book.cash)+'</div>';
+  h+='<div class="label" style="margin-top:8px">2. Why are you buying?</div>'+MKT_REASONS.map(function(r){ return '<button class="arcChip'+(U.reason===r[0]?' on':'')+'" style="display:block;width:100%;text-align:left;margin:4px 0" onclick="mktSel(\'reason\',\''+r[0]+'\')"><span style="display:inline;font-size:20px">'+r[1]+'</span> '+escapeHTML(r[2])+'</button>'; }).join('');
+  h+='<div class="label" style="margin-top:8px">3. Your stop-loss (where you get out)</div><div class="fsChips">'+MKT_STOPS.map(function(s){ return '<button class="fsChip'+(U.stop===s[0]?' on':'')+'" onclick="mktSel(\'stop\','+s[0]+')">'+s[1]+'</button>'; }).join('')+'</div>'+(U.stop>0&&q?'<div class="tiny">'+glWrap('You would sell if the price falls to '+mktUSD(stopP)+'. That risks '+riskPct.toFixed(2)+'% of your account'+(riskPct>2?'. Too big. Smart traders keep risk at 2% or less. Try fewer shares or a tighter stop.':'. Nice and small.'),2)+'</div>':'');
+  h+='<button class="green full" style="margin-top:8px" '+(q?'':'disabled')+' onclick="mktBuy()">Buy '+sh+' '+M.sym+'</button>'+mktSellBtn()+'</div>';
+  const D=mktDiscipline(book); if(D) h+='<div class="inner" style="margin-top:8px"><h3 style="margin:0">🎯 Discipline score: '+D.score+' / 100</h3><div class="tiny">Stop on '+D.stops+' of '+D.n+' buys · small risk on '+D.risk+' · good reason on '+D.good+'. Pros care about this more than profit.</div></div>';
+ } else if(tab==='port'){
+  h+='<div class="inner"><h3 style="margin:0">🧾 My trades</h3>'+(book.log.length?book.log.slice(0,25).map(function(x){ return '<div class="exRow"><b>'+(x.side==='buy'?'BUY':'SELL')+' '+x.sh+' '+x.sym+'</b> at '+mktUSD(x.price)+(x.side==='sell'?' · '+(x.pl>=0?'profit ':'loss ')+mktUSD(Math.abs(x.pl))+(x.why==='stop'?' (stop-loss)':''):'')+'<div class="tiny">'+new Date(x.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</div></div>'; }).join(''):'<p class="tiny">No trades yet.</p>')+'</div>';
+  const D=mktDiscipline(book); if(D) h+='<div class="inner" style="margin-top:8px"><h3 style="margin:0">🎯 Discipline score: '+D.score+' / 100</h3><div class="tiny">Stop on '+D.stops+' of '+D.n+' buys · small risk on '+D.risk+' · good reason on '+D.good+'.</div></div>';
+ } else {
+  h+='<div class="inner"><h3 style="margin:0">📖 Learn</h3><p class="small">'+glWrap('A stock is a tiny piece of a company. A stop-loss is your exit plan. An EMA is a smooth line that follows the price and reacts fast to new moves. Tap any dotted word to see what it means.',3)+'</p><div class="fsRow"><button onclick="FSV.view=\'glossary\';renderSkills()">📖 Money words</button></div></div>';
+  h+='<div class="inner" style="margin-top:8px"><b>How your score works</b><p class="small">'+glWrap('Your discipline score is out of 100: a stop-loss on every buy, a small risk (2% or less of your account), and a real reason instead of a hunch or FOMO.',3)+'</p></div>';
+ }
+ h+='<p class="tiny">'+escapeHTML(FS_STONE.disclaimer)+'</p>';
+ return h;
+}
+
+/* ---------- loop: pretend ticks, live refresh, ticker strip ---------- */
+function mktTickerRefresh(){ const strip=document.querySelector('.mktTick'); if(!strip) return; const sl=strip.scrollLeft; strip.outerHTML=mktTickerHTML(); const ns=document.querySelector('.mktTick'); if(ns) ns.scrollLeft=sl; }
+function mktTimer(){
+ if(FSV.mktT) return; let n=0;
+ FSV.mktT=setInterval(function(){ try{
+  if(state.screen!=='skills'||FSV.view!=='market'){ clearInterval(FSV.mktT); FSV.mktT=null; mktWsStop(); return; }
+  n++; const M=mkt2();
+  if(mktMode()==='practice'){ MKT_TICKN++; try{ mktStops(); }catch(e){} mktTickUpdate(); if(n%5===0) mktChartRefresh(); if(n%12===0) mktTickerRefresh(); }
+  else {
+   if(M.key&&n%5===0) mktRefresh(false);
+   if(M.key&&(M.prov==='finnhub'||M.fkey)&&!mktWsOK()&&!MKT_WSRT) mktWsStart();
+   if(MKT_DIRTY||n%2===0){ MKT_DIRTY=false; try{ mktStops(); }catch(e){} mktTickUpdate(); }
+   if(MKT_CHARTDIRTY&&n%3===0) mktChartRefresh();
+   if(n%20===0) mktTickerRefresh();
+  }
+ }catch(e){ console.error('mktTimer',e); } },1000);
+}
+function mktAfterRender(){
+ if(FSV.view==='market'){ if(FSV._mv!=='market'){ mkt2().msg=''; } mktTimer(); const M=mkt2(); if(M.key&&!FSV._mk){ FSV._mk=1; setTimeout(function(){ FSV._mk=0; mktRefresh(false); },200); } if(M.key&&(M.prov==='finnhub'||M.fkey)) mktWsStart(); }
+ if(FSV.view==='market'){ try{ mktTickUpdate(true); }catch(e){ console.error(e); } }
+ FSV._mv=FSV.view;
+}
+const _mktPickBase=mktPick;
+mktPick=function(sym){ _mktPickBase(sym); try{ mktWsSubs(); }catch(e){} };
+
+/* ---------- parent: which service, and the honest facts ---------- */
+function mktParentHTML(){
+ const M=mkt2(); const live=mktLiveOK(); const tw=M.prov==='twelve';
+ return '<p class="small">Jr\'s Trading Floor shows <b>practice prices</b> (pretend, they move every few seconds) until you add a free key. With a key it shows real prices for the stocks he searches. It is pretend money either way.</p>'
+  +'<div class="label">Main data service</div><div class="fsRow"><button class="fsChip'+(tw?' on':'')+'" onclick="state.skills.mkt.prov=\'twelve\';save();render()">Twelve Data: best charts</button><button class="fsChip'+(!tw?' on':'')+'" onclick="state.skills.mkt.prov=\'finnhub\';save();render()">Finnhub: live ticks</button></div>'
+  +'<div class="tiny">'+(tw?'Twelve Data (twelvedata.com): real candles for 1m, 5m, 15m, 30m, 1h and 1 day with history, so every EMA draws right away. Free plan: 8 calls a minute and 800 a day, so the app refreshes the stock he is viewing about once a minute and stops asking at 700 calls a day. Its pages say US stocks are real-time on the free plan; I could not confirm that or that browsers may call it directly, so use Save and test.':'Finnhub (finnhub.io): a free live stream of trades (real-time ticks) for up to 50 symbols, and 60 calls a minute. The free plan has no candle history, so charts build up while the screen is open and the long EMAs take a while to appear. A third-party site says its quote calls can be 15 minutes behind; I could not confirm that on Finnhub\'s own pages.')+'</div>'
+  +'<input id="mktKey" type="password" class="fsIn" style="width:100%;margin:8px 0" placeholder="Paste the '+(tw?'Twelve Data':'Finnhub')+' API key" autocomplete="off" value="'+escapeHTML(M.key)+'">'
+  +(tw?'<div class="label">Optional: Finnhub key for live ticks</div><input id="mktFKey" type="password" class="fsIn" style="width:100%;margin:4px 0 8px" placeholder="Finnhub key (optional) for real-time ticks" autocomplete="off" value="'+escapeHTML(M.fkey)+'">':'')
+  +'<div class="fsRow"><button class="gold" onclick="mktSaveKey()">Save and test</button><button onclick="state.skills.mkt.key=\'\';state.skills.mkt.fkey=\'\';state.skills.mkt.lastOK=0;mktWsStop();save();render()">Remove keys</button></div>'
+  +'<div id="mktKeyMsg" class="tiny" style="margin-top:6px">'+(M.key?(live?'🟢 Working. Last price '+new Date(M.lastOK).toLocaleTimeString()+'.':'Key saved. Tap Save and test.'):'No key yet. Practice prices only.')+'</div>'
+  +'<p class="tiny"><b>About the hours:</b> the market is not open 24/7. News reports say NYSE and Nasdaq began a 23-hour weekday schedule in December 2026 (closed 8 to 9 PM ET each day and on weekends and holidays). Regular hours are still 9:30 AM to 4 PM ET. The app shows which part of the day it is, but it does not know holidays. Crypto is the market that never closes.</p>'
+  +'<p class="tiny">Free plans from both services are for personal use. If a key stops working or hits its daily limit, Jr is moved to practice prices and nothing else breaks.</p>';
+}
+async function mktSaveKey(){
+ const M=mkt2(); const el=document.getElementById('mktKey'), fe=document.getElementById('mktFKey'); M.key=((el&&el.value)||'').trim(); if(fe) M.fkey=(fe.value||'').trim(); M.lastOK=0; M.err=''; save(); const out=document.getElementById('mktKeyMsg');
+ if(!M.key){ if(out) out.textContent='Key removed.'; return; }
+ if(out) out.textContent='Testing… (this fetches SPY)';
+ try{ const q=await mktFetchLive('SPY'); M.cache.SPY=q; M.lastOK=Date.now(); M.calls.n++; save(); if(out) out.textContent='🟢 It works. SPY is '+mktUSD(q.p)+' ('+mktPct(q.pct)+'). '+(M.prov==='twelve'?'Charts will use real candles.':'Prices may be delayed; live ticks need the market to be open.'); }
+ catch(e){ M.err=String(e&&e.message||e); save(); if(out) out.textContent='⚠️ Did not work: '+M.err+'. Check the key and the service, or stay on practice prices.'; }
+}
+
+(function(){ const css='.mktAcct{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0}.mktAcct>div{background:#0f172a;border:1px solid #334155;border-radius:10px;padding:6px 4px;text-align:center;min-width:0}.mktAcct span{display:block}.mktAcct b{font-size:14px;overflow-wrap:anywhere}'
+ +'.mktHold{border:1px solid #334155;border-radius:12px;padding:8px;margin-top:8px;background:#0b1220}.mktHold.sel{border-color:#facc15}.mktHV{font-size:20px;font-weight:800}.mktPLbig{font-size:22px;font-weight:800}'
+ +'.mktStopBar{height:6px;background:#1e293b;border-radius:4px;margin:6px 0 2px;overflow:hidden}.mktStopBar i{display:block;height:100%;width:0;background:#22c55e;transition:width .4s}.mktStopBar i.warn{background:#f59e0b}.mktStopBar i.bad{background:#ef4444}'
+ +'@keyframes mktUp{0%{background:rgba(34,197,94,.55)}100%{background:transparent}}@keyframes mktDn{0%{background:rgba(239,68,68,.55)}100%{background:transparent}}.flUp{animation:mktUp .7s}.flDn{animation:mktDn .7s}'; 
+ if(!document.getElementById('mktCss2')){ const st=document.createElement('style'); st.id='mktCss2'; st.textContent=css; document.head.appendChild(st); } })();
 
 
 try{ v35Ensure(); }catch(e){ console.error(e); }
